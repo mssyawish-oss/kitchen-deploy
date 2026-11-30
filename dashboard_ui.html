@@ -2339,6 +2339,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="modal-header"><div class="modal-title">PRINT PREP LABELS</div><button class="modal-close" onclick="closeModal('label-modal')">Close</button></div>
     <div class="lbl-layout">
       <div class="lbl-main">
+        <button class="btn" style="width:100%;margin-bottom:12px;" onclick="closeModal('label-modal');openCaterLabels()">Catering labels (salads, baked, chicken, dressings) &rarr;</button>
         <div class="lbl-step-h">1 · What did you prep?</div>
         <input class="input" id="lbl-search" placeholder="Search items…" oninput="renderLabelItems()" style="margin-bottom:10px;">
         <div id="lbl-item-grid" class="prep-grid"></div>
@@ -2456,6 +2457,27 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     </div>
     <div class="pl2-lab" style="margin-top:16px;margin-bottom:6px;">Saved packs</div>
     <div id="dg-list" class="prep-grid" style="max-height:34vh;overflow-y:auto;"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="cater-modal">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">Catering Labels</div><button class="modal-close" onclick="closeModal('cater-modal')">&times;</button></div>
+    <div id="ct-list"></div>
+    <div class="pl2-lab" style="margin:10px 0 5px;">Size</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn ct-size" id="ct-size-100" style="flex:1;line-height:1.25;" onclick="_ctSetSize('100')"><b>100 mm</b><br><span style="font-size:var(--fs-sm);">Large trays</span></button>
+      <button class="btn ct-size" id="ct-size-62" style="flex:1;line-height:1.25;" onclick="_ctSetSize('62')"><b>62 mm square</b><br><span style="font-size:var(--fs-sm);">Small containers</span></button>
+    </div>
+    <div class="pl2-prev" id="ct-prev" style="margin-top:10px;"><span class="pl2-prev-wait">Pick a label&hellip;</span></div>
+    <div class="pl2-row">
+      <span class="pl2-lab">Labels</span>
+      <div class="pl2-qty"><button onclick="_ctStep(-1)">&minus;</button><span id="ct-qty">1</span><button onclick="_ctStep(1)">+</button></div>
+    </div>
+    <div class="pl2-status" id="ct-status"></div>
+    <div class="pl2-actions">
+      <button class="btn" onclick="closeModal('cater-modal')">Close</button>
+      <button class="btn btn-primary" id="ct-print" onclick="_ctPrint()">Print</button>
+    </div>
   </div>
 </div>
 <div class="modal-overlay" id="sauce-modal">
@@ -9366,6 +9388,41 @@ function openDryGoods(prefill,banner){
 // ---- Sauce bottle labels (31 Oct): pick sauce + who's printing → Brother. Name/date print small; the sauce
 // name, badge letter and border pattern are what tell the bottles apart. Same clocked-on rule as the other labels.
 let _slKey='',_slQty=1,_slStaff='';
+// Catering labels (Marcel 1 Dec 2026): pick an item, pick 100 mm (large trays) or 62 mm square (small containers), print.
+let _ctId='',_ctSize='100',_ctQty=1,_ctItems=[];
+function openCaterLabels(){
+  const g=i=>document.getElementById(i);
+  _ctId='';_ctQty=1;if(g('ct-qty'))g('ct-qty').textContent='1';if(g('ct-status'))g('ct-status').textContent='';
+  if(g('ct-prev'))g('ct-prev').innerHTML='<span class="pl2-prev-wait">Pick a label&hellip;</span>';
+  _ctSizeBtns();
+  const box=g('ct-list');
+  if(box)fetch('/api/cater_labels').then(r=>r.json()).then(d=>{
+    _ctItems=(d&&d.items)||[];const groups=[];_ctItems.forEach(x=>{if(!groups.includes(x.group))groups.push(x.group);});
+    box.innerHTML=groups.map(gr=>'<div class="pl2-lab" style="margin:8px 0 5px;">'+_mEsc(gr)+'</div><div class="pl2-staff">'
+      +_ctItems.filter(x=>x.group===gr).map(x=>'<div class="lbl-chip" data-k="'+_mEsc(x.id)+'" onclick="_ctPick('+_jsq(x.id)+')">'+_mEsc(x.name)+'</div>').join('')+'</div>').join('');
+  }).catch(()=>{box.innerHTML='<span class="pl2-prev-wait">Could not load the list</span>';});
+  openModal('cater-modal');
+}
+function _ctSizeBtns(){[['ct-size-100','100'],['ct-size-62','62']].forEach(function(a){const b=document.getElementById(a[0]);if(b){const on=a[1]===_ctSize;b.style.background=on?'var(--amber)':'';b.style.color=on?'#000':'';}});}
+function _ctPick(id){_ctId=id;const it=_ctItems.find(x=>x.id===id);if(it&&it.size)_ctSize=String(it.size);   // dressings start on 62 mm, the rest on 100 mm
+  const box=document.getElementById('ct-list');if(box)[...box.querySelectorAll('.lbl-chip')].forEach(c=>c.classList.toggle('on',c.dataset.k===id));_ctSizeBtns();_ctPrev();}
+function _ctSetSize(v){_ctSize=v;_ctSizeBtns();_ctPrev();}
+function _ctStep(d){_ctQty=Math.max(1,Math.min(30,_ctQty+d));const q=document.getElementById('ct-qty');if(q)q.textContent=_ctQty;}
+function _ctPrev(){const el=document.getElementById('ct-prev');if(!el||!_ctId)return;
+  el.innerHTML='<span class="pl2-prev-wait">Loading preview&hellip;</span>';
+  const im=new Image();im.onload=()=>{el.innerHTML='';im.style.maxWidth='100%';im.style.maxHeight='30vh';im.style.border='1px solid var(--line)';im.style.borderRadius='6px';im.style.background='#fff';el.appendChild(im);};
+  im.onerror=()=>{el.innerHTML='<span class="pl2-prev-wait">Preview unavailable</span>';};
+  im.alt='Label preview';im.src='/api/cater_label_preview?id='+encodeURIComponent(_ctId)+'&size='+_ctSize+'&_='+Date.now();}
+function _ctPrint(){
+  const st=document.getElementById('ct-status'),btn=document.getElementById('ct-print');
+  if(!_ctId){if(st){st.textContent='Pick a label first.';st.style.color='var(--red)';}return;}
+  if(btn)btn.disabled=true;if(st){st.textContent='Sending '+_ctQty+' label'+(_ctQty>1?'s':'')+'…';st.style.color='var(--muted)';}
+  fetch('/api/cater_label_print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:_ctId,size:_ctSize,qty:_ctQty})}).then(r=>r.json()).then(d=>{
+    if(btn)btn.disabled=false;
+    if(d.ok&&d.printed){_toast('✓ '+(d.printed_count||_ctQty)+' catering label'+(_ctQty>1?'s':'')+' printed');if(st)st.textContent='';}
+    else{if(st){st.textContent='Print failed — '+(d.error||d.note||'the printer didn’t confirm.');st.style.color='var(--red)';}}
+  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+}
 function openSauceLabels(){
   const g=id=>document.getElementById(id);
   _slKey='';_slQty=1;_slStaff='';

@@ -12206,6 +12206,152 @@ def api_drygoods_print():
         note="Label didn't print%s. Is the Brother on + joined to the shop WiFi? Label saved (labels/last_drygoods.png)."%_why
     return jsonify({"ok":True,"printed":bool(printed),"printed_count":printed,"qty":qty,"note":note})
 
+# ── Catering labels (Marcel 1 Dec 2026): one style for every catering item, two sizes on the Brother.
+#    100 = 100 x 62 mm (large trays), 62 = 62 x 62 mm square (small containers / dressings).
+#    db["cater_labels"] (same shape) overrides this built-in list if it is ever set.
+CATER_LABELS=[
+ {"id":"greek","group":"Salads","name":"GREEK SALAD","desc":"Cos lettuce, cherry tomato, cucumber, capsicum, red onion, feta & kalamata olives","dressing":"Lemon & olive oil","diet":"GLUTEN FREE · VEGETARIAN","contains":"DAIRY","size":"100"},
+ {"id":"slaw","group":"Salads","name":"SLAW","desc":"Red & white cabbage, green apple & whole-egg mayonnaise","dressing":"","diet":"GLUTEN FREE · VEGETARIAN","contains":"EGG","size":"100"},
+ {"id":"pumpkin","group":"Salads","name":"PUMPKIN & BEETROOT","desc":"Roast pumpkin & beetroot, pearl couscous, feta, rocket & red onion","dressing":"Honey mustard","diet":"VEGETARIAN","contains":"GLUTEN · DAIRY","size":"100"},
+ {"id":"broccoli","group":"Salads","name":"BROCCOLI & GREENS","desc":"Broccoli, edamame, chickpeas, sugar snap peas, kale, green apple & currants","dressing":"Honey mustard","diet":"GLUTEN FREE · VEGAN","contains":"SOY","size":"100"},
+ {"id":"grains","group":"Salads","name":"ANCIENT GRAINS SALAD","desc":"Farro, tri-colour quinoa, parsley, red onion, almonds, pomegranate & capers","dressing":"Honey yoghurt","diet":"VEGETARIAN · VEGAN OPTION","contains":"GLUTEN · TREE NUTS","size":"100"},
+ {"id":"chickavo","group":"Salads","name":"CHICKEN AVOCADO SALAD","desc":"Pulled BBQ chicken, avocado, cos lettuce, cucumber, cherry tomato & whole-egg mayonnaise","dressing":"","diet":"GLUTEN FREE","contains":"EGG","size":"100"},
+ {"id":"mac","group":"Baked","name":"MAC & CHEESE","desc":"Macaroni baked in béchamel with cheddar, mozzarella & tasty cheese","dressing":"","diet":"VEGETARIAN","contains":"GLUTEN · DAIRY","size":"100"},
+ {"id":"scallop","group":"Baked","name":"SCALLOPED POTATOES","desc":"Sliced potato, garlic, cheddar & mozzarella baked in béchamel","dressing":"","diet":"VEGETARIAN","contains":"GLUTEN · DAIRY","size":"100"},
+ {"id":"roastveg","group":"Baked","name":"ROAST VEGETABLES","desc":"Roast potato, pumpkin & carrot with garlic & peri seasoning","dressing":"","diet":"GLUTEN FREE · VEGAN","contains":"","size":"100"},
+ {"id":"bbq","group":"Chicken","name":"BBQ CHICKEN","desc":"Seasoned & stuffed in house with fresh herbs & spices","dressing":"","diet":"DAIRY FREE","contains":"GLUTEN (STUFFING)","size":"100"},
+ {"id":"fried","group":"Chicken","name":"FRIED CHICKEN","desc":"Southern style, coated in our herb & spice mix","dressing":"","diet":"DAIRY FREE","contains":"GLUTEN","size":"100"},
+ {"id":"butterfly","group":"Chicken","name":"BUTTERFLIED CHICKEN","desc":"Marinated in lemon, garlic, herbs & peri sauce","dressing":"","diet":"GLUTEN FREE · DAIRY FREE","contains":"","size":"100"},
+ {"id":"gravy","group":"Chicken","name":"GRAVY","desc":"Rich house gravy, serve hot","dressing":"","diet":"DAIRY FREE","contains":"","size":"100"},
+ {"id":"d_lemon","group":"Dressings","name":"LEMON & OLIVE OIL","kind":"DRESSING","forwhat":"Greek Salad","diet":"VEGAN · GLUTEN FREE","contains":"MUSTARD","size":"62"},
+ {"id":"d_honeymus","group":"Dressings","name":"HONEY MUSTARD","kind":"DRESSING","forwhat":"Pumpkin & Beetroot · Broccoli & Greens","diet":"GLUTEN FREE · DAIRY FREE","contains":"MUSTARD","size":"62"},
+ {"id":"d_yoghurt","group":"Dressings","name":"HONEY YOGHURT","kind":"DRESSING","forwhat":"Ancient Grains Salad","diet":"VEGETARIAN · GLUTEN FREE","contains":"DAIRY","size":"62"},
+]
+def _cater_items():
+    x=db.get("cater_labels")
+    return x if isinstance(x,list) and x else CATER_LABELS
+def _render_cater_png(it,size="100"):
+    """Catering label artwork (landscape for 100 mm, square for 62 mm). Black on white for the Brother."""
+    from PIL import Image,ImageDraw,ImageFont
+    DPMM=300/25.4; TAPE=732
+    fdir="C:\\Windows\\Fonts"
+    def bahn(sz,style="Bold Condensed"):
+        for p in (os.path.join(fdir,"bahnschrift.ttf"),"bahnschrift.ttf"):
+            try:
+                f=ImageFont.truetype(p,sz)
+                try: f.set_variation_by_name(style)
+                except Exception: pass
+                return f
+            except Exception: pass
+        for p in (os.path.join(fdir,"arialbd.ttf"),"DejaVuSans-Bold.ttf"):
+            try: return ImageFont.truetype(p,sz)
+            except Exception: pass
+        return ImageFont.load_default()
+    def seg(sz,bold=False):
+        for c in (["segoeuib.ttf","arialbd.ttf","DejaVuSans-Bold.ttf"] if bold else ["segoeui.ttf","arial.ttf","DejaVuSans.ttf"]):
+            for p in (os.path.join(fdir,c),c):
+                try: return ImageFont.truetype(p,sz)
+                except Exception: pass
+        return ImageFont.load_default()
+    def wrap(d,text,f,maxw):
+        out=[];cur=""
+        for w in (text or "").split():
+            t=(cur+" "+w).strip()
+            if d.textlength(t,font=f)<=maxw or not cur: cur=t
+            else: out.append(cur); cur=w
+        if cur: out.append(cur)
+        return out
+    def fit(d,text,ffn,maxw,maxh,start,lines_max):
+        f=ffn(start);ls=[text];lh=start
+        for s in range(start,10,-2):
+            f=ffn(s); ls=wrap(d,text,f,maxw); lh=int(s*1.02)
+            if len(ls)<=lines_max and len(ls)*lh<=maxh and all(d.textlength(l,font=f)<=maxw for l in ls): break
+        return f,ls,lh
+    def ctext(d,y,lines,f,lh,W):
+        for l in lines:
+            bb=d.textbbox((0,0),l,font=f); d.text(((W-(bb[2]-bb[0]))//2-bb[0],y-bb[1]+(lh-(bb[3]-bb[1]))//2),l,font=f,fill=0); y+=lh
+        return y
+    def bar(d,W,H,text,M):
+        bh=int(9*DPMM); y0=H-M-bh
+        d.rectangle([M,y0,W-M,H-M],fill=0)
+        t=("CONTAINS: "+text) if text else "NO MAJOR ALLERGENS"
+        f=bahn(70)
+        for s in range(70,20,-2):
+            f=bahn(s)
+            if d.textlength(t,font=f)<=W-2*M-30: break
+        bb=d.textbbox((0,0),t,font=f); d.text(((W-(bb[2]-bb[0]))//2-bb[0],y0+(bh-(bb[3]-bb[1]))//2-bb[1]),t,font=f,fill=255)
+        return y0
+    try: lgo=Image.open(os.path.join(BASE_DIR,"static","cater_logo.png")).convert("L")
+    except Exception: lgo=None
+    def logo(h):
+        return lgo.resize((int(lgo.width*h/lgo.height),h),Image.LANCZOS) if lgo else None
+    sq=(str(size)=="62")
+    W=TAPE if sq else int(100*DPMM); H=TAPE; M=int(2.5*DPMM)
+    im=Image.new("L",(W,H),255); d=ImageDraw.Draw(im)
+    d.rectangle([4,4,W-5,H-5],outline=0,width=6)
+    lg=logo(int((9 if sq else 11)*DPMM)); y=M+6
+    if lg: im.paste(lg,((W-lg.width)//2,y)); y+=lg.height
+    y+=int(1.5*DPMM)
+    name=(it.get("name") or "").upper()
+    y0=bar(d,W,H,it.get("contains") or "",M)
+    if sq:
+        f,ls,lh=fit(d,name,bahn,W-2*M-30,int(16*DPMM),150,2); y=ctext(d,y,ls,f,lh,W)
+        if it.get("kind"): y=ctext(d,y,[it.get("kind")],bahn(70,"SemiBold Condensed"),int(8*DPMM),W)
+        d.line([M+60,y+8,W-M-60,y+8],fill=0,width=4); y+=int(2.4*DPMM)
+        sub=("For: "+it["forwhat"]) if it.get("forwhat") else (it.get("desc") or "")
+        room=y0-int(7*DPMM)-y
+        if sub and room>30:
+            fs,lss,lhs=fit(d,sub,lambda s:seg(s,bool(it.get("forwhat"))),W-2*M-40,room,42,3)
+            y=ctext(d,y,lss,fs,int(lhs*1.12),W)
+        if it.get("diet"): ctext(d,y0-int(6*DPMM),[it["diet"]],bahn(44,"SemiBold Condensed"),int(5.5*DPMM),W)
+    else:
+        f,ls,lh=fit(d,name,bahn,W-2*M-40,int(14*DPMM),190,1 if len(name)<16 else 2); y=ctext(d,y,ls,f,lh,W)+int(1*DPMM)
+        d.line([M+60,y,W-M-60,y],fill=0,width=4); y+=int(1.6*DPMM)
+        desc=it.get("desc") or (((it.get("kind")+" · " if it.get("kind") else "")+"For: "+it["forwhat"]) if it.get("forwhat") else "")
+        if desc:
+            fd,ld,lhd=fit(d,desc,lambda s:seg(s),W-2*M-60,int(10*DPMM),44,2); y=ctext(d,y,ld,fd,int(lhd*1.15),W)+int(1.2*DPMM)
+        if it.get("dressing"):
+            t="DRESSING: "+it["dressing"].upper()+" (ON THE SIDE)"; fdr=seg(44,True)
+            while d.textlength(t,font=fdr)>W-2*M-60 and fdr.size>20: fdr=seg(fdr.size-2,True)
+            y=ctext(d,y,[t],fdr,int(fdr.size*1.25),W)
+        if it.get("diet"):
+            dh=int(4.6*DPMM); ctext(d,max(y+int(0.8*DPMM),y0-dh-int(1.2*DPMM)) if y+dh<y0 else y,[it["diet"]],bahn(44,"SemiBold Condensed"),dh,W)
+    return im
+def _cater_by_id(cid):
+    return next((x for x in _cater_items() if str(x.get("id"))==str(cid)),None)
+@app.route("/api/cater_labels")
+def api_cater_labels():
+    return jsonify({"ok":True,"items":[{k:x.get(k) for k in ("id","group","name","size")} for x in _cater_items()]})
+@app.route("/api/cater_label_preview")
+def api_cater_label_preview():
+    it=_cater_by_id(request.args.get("id",""))
+    if not it: return ("Not found",404)
+    img=_render_cater_png(it,request.args.get("size") or it.get("size") or "100")
+    import io as _io
+    buf=_io.BytesIO(); img.save(buf,format="PNG")
+    return Response(buf.getvalue(),mimetype="image/png",headers={"Cache-Control":"no-store"})
+@app.route("/api/cater_label_print",methods=["POST"])
+def api_cater_label_print():
+    d=request.get_json(silent=True) or {}
+    it=_cater_by_id(d.get("id",""))
+    if not it: return jsonify({"ok":False,"error":"Pick a label first"})
+    size="62" if str(d.get("size"))=="62" else "100"
+    try: qty=max(1,min(30,int(d.get("qty",1))))
+    except (TypeError,ValueError): qty=1
+    try:
+        img=_render_cater_png(it,size)
+        if size=="100": img=img.rotate(90,expand=True)    # the tape is 62 mm wide: a 100 mm label runs along it
+    except Exception as e: return jsonify({"ok":False,"error":"render: %s"%e})
+    printed=0; note=""
+    for _ in range(qty):
+        try:
+            if _print_label(img,1): printed+=1
+        except Exception as e: note="printer error: %s"%e; break
+    if not printed and not note:
+        _why=(" — "+_LAST_PRINT_ERR) if _LAST_PRINT_ERR else ""
+        note="Label didn't print%s. Is the Brother on + joined to the shop WiFi?"%_why
+    return jsonify({"ok":True,"printed":bool(printed),"printed_count":printed,"qty":qty,"note":note})
+
 def _recipe_by_id(rid):
     return next((r for r in (db.get("recipes") or []) if str(r.get("id"))==str(rid)),None)
 
