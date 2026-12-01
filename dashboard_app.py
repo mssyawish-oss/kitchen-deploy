@@ -6616,7 +6616,7 @@ def api_restart():
 ALARM_SOUNDS_DIR=os.path.join(BASE_DIR,"alarm_sounds")
 try: os.makedirs(ALARM_SOUNDS_DIR,exist_ok=True)
 except Exception: pass
-_ALARM_KEYS={"probecharge","probeoffline","probe","probeAlmost","probeReady","probeOverdone","stock","prodoff","timer","ktimer","rotstopped","orders","service","walkin","prepcarry","checklist","preptasks","prepimportant","display","tables","intables","frontdoor","ovenstep","packev"}   # MUST match the UI's _ALARM_DEF — a key missing here is SILENTLY dropped on save (the "my probe tones never stick" bug, 3 Aug 2026)
+_ALARM_KEYS={"probecharge","probeoffline","probe","probeAlmost","probeReady","probeOverdone","stock","prodoff","timer","ktimer","rotstopped","orders","service","walkin","prepcarry","checklist","preptasks","prepimportant","display","tables","intables","frontdoor","ovenstep","packev","orderdue"}   # MUST match the UI's _ALARM_DEF — a key missing here is SILENTLY dropped on save (the "my probe tones never stick" bug, 3 Aug 2026)
 _SND_OK=("mp3","wav","ogg","webm","m4a","aac")
 _SND_EXT={"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/wave":"wav","audio/ogg":"ogg","audio/webm":"webm","audio/mp4":"m4a","audio/x-m4a":"m4a","audio/aac":"aac"}
 
@@ -13684,6 +13684,17 @@ def _order_log_add(sup,items,days_str):
             db["order_log"]=log[-_ORDER_LOG_KEEP:]; save_data(db)
     except Exception as e:
         print("order_log:",e)
+
+@app.route("/api/order_mark",methods=["POST"])
+def api_order_mark():
+    """An order placed outside the dash (supplier website / Fresho / phone) - logged so the order-due
+    reminder knows it's done and the order history stays complete (Marcel 1 Dec 2026)."""
+    d=request.get_json(silent=True) or {}
+    sid=str(d.get("supplier_id") or "").strip()[:60]
+    if not sid: return jsonify({"ok":False,"error":"no supplier"})
+    items=[i for i in (d.get("items") or []) if isinstance(i,dict)][:300]
+    _order_log_add({"id":sid,"name":str(d.get("supplier") or "")[:80]},items,"placed outside the dash")
+    return jsonify({"ok":True})
 
 @app.route("/api/order_log")
 def api_order_log():
