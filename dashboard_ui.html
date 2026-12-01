@@ -6405,11 +6405,18 @@ function _o2RemindTick(){
         if(hm>t.replace(/^(\d\d):(\d\d)$/,function(m,h,mi){const x=+h*60+(+mi)+90;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');}))return;   // too late for this slot (screen was off)
         fetch('/api/order_log?supplier_id='+encodeURIComponent(s.id)).then(x=>x.json()).then(function(d){
           if(((d&&d.orders)||[]).some(o=>o.date===ds))return;   // already ordered today
-          triggerAlarmKey('orderdue','ORDER '+s.name,'Place the order by '+(r.by||s.cutoff||'the cut-off'));
+          triggerAlarmKey('orderdue','ORDER '+s.name,'Place the order by '+(r.by||s.cutoff||'the cut-off'),
+            {label:'ORDER ALREADY PLACED',fn:function(){_o2MarkPlaced(s);}},
+            {label:'ORDER NOW',fn:function(){silenceAlarm();try{navTo('stock');}catch(e){}setTimeout(function(){try{_o2Open(s.id);}catch(e){}},400);}});
         }).catch(function(){});
       });
     });
   });
+}
+// 'Order already placed' on the alarm popup: logs it for today (so no other screen rings for it) and closes the alarm.
+function _o2MarkPlaced(s){
+  fetch('/api/order_mark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({supplier_id:s.id,supplier:s.name,items:[]})}).catch(function(){});
+  silenceAlarm();_toast('✓ '+s.name+' marked as ordered for today');
 }
 setTimeout(function(){_o2RemindTick();setInterval(_o2RemindTick,60000);},20000);
 function renderOrd2(){
