@@ -6476,7 +6476,7 @@ function _o2Review(){
 function _o2Send(){
   const s=_o2Sup,lines=_o2Lines(s.id),btn=document.getElementById('o2-send'),st=document.getElementById('o2-rst');
   if(btn)btn.disabled=true;if(st)st.textContent='Sending…';
-  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email}],days:''})})
+  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email,cc:s.cc||[]}],copy_to:_o2Cat.copy_to||[],days:''})})
    .then(r=>r.json()).then(d=>{if(d.ok&&d.sent){_toast('✓ Order emailed to '+s.name);_o2Done(true);}else{if(btn)btn.disabled=false;if(st)st.textContent='Not sent — '+(d.error||'try again');}})
    .catch(()=>{if(btn)btn.disabled=false;if(st)st.textContent='Could not reach the server.';});
 }

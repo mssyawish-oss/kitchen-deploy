@@ -1007,13 +1007,15 @@ async def ble_loop():
             print(f"BLE:{e}")
             ble_status.update({"connected":False,"message":"Retrying..."});await asyncio.sleep(3)
 
-def send_email(to,subject,body):
+def send_email(to,subject,body,cc=None):
     cfg=db.get("email_config",{})
     if not cfg.get("smtp_user"): raise Exception("Email not configured")
     sender=cfg.get("from_addr") or cfg["smtp_user"]
+    cc=[c for c in (cc or []) if c and c.strip().lower()!=(to or "").strip().lower()]
     msg=MIMEText(body);msg["Subject"]=subject;msg["From"]=sender;msg["To"]=to
+    if cc: msg["Cc"]=", ".join(cc)
     with smtplib.SMTP(cfg.get("smtp_host","smtp.gmail.com"),cfg.get("smtp_port",587)) as s:
-        s.ehlo();s.starttls(context=SSL_CTX);s.login(cfg["smtp_user"],cfg["smtp_pass"]);s.sendmail(sender,to,msg.as_string())
+        s.ehlo();s.starttls(context=SSL_CTX);s.login(cfg["smtp_user"],cfg["smtp_pass"]);s.sendmail(sender,[to]+cc,msg.as_string())
 
 # ── SQUARE POS — poll recent payments to gauge how busy we are ──
 SQUARE_BASE="https://connect.squareup.com"        # sandbox: https://connect.squareupsandbox.com
@@ -13661,7 +13663,9 @@ def send_orders():
         when=f"for delivery on {delivery}" if delivery else "for NEXT DAY DELIVERY"
         body=(f"Hi {sup['name']},\n\nPlease process the following order {when}:\n\n"
               f"{lines}\n\n{deliver}\n\nOrder placed: {now}\n\nThank you.\n{shop}")
-        try: send_email(sup["email"],f"Stock Order — {shop}"+(f" — delivery {delivery}" if delivery else " — next day delivery"),body);sent+=1
+        # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
+        cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
+        try: send_email(sup["email"],f"Stock Order — {shop}"+(f" — delivery {delivery}" if delivery else " — next day delivery"),body,cc=cc);sent+=1
         except Exception as e: errors.append(f"{sup['name']}: {e}"); continue
         _order_log_add(sup,items,days_str)   # keep it: the dash had no memory of what was ordered
     return jsonify({"ok":not errors,"error":"; ".join(errors),"sent":sent})
