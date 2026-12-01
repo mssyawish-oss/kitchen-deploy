@@ -1863,6 +1863,46 @@ body.style-v2 .modal{border-radius:20px;}
 body.style-v2 .input,body.style-v2 select,body.style-v2 textarea{border-radius:10px;}
 body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 /* Stock page supplier landing (21 Aug) — pick who you're ordering from before seeing an order run */
+.o2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;}
+.o2-card{background:var(--card);border:2px solid var(--border2);border-radius:var(--radius-lg);padding:16px;text-align:left;cursor:pointer;color:var(--text);display:flex;flex-direction:column;gap:6px;min-height:130px;}
+.o2-card.due{border-color:var(--amber);}
+.o2-cn{font-size:var(--fs-lg);font-weight:800;}
+.o2-cs,.o2-ch{font-size:var(--fs-sm);color:var(--muted);}.o2-ch{margin-top:auto;}
+.o2-cart{font-size:var(--fs-sm);font-weight:700;color:var(--amber);}
+.o2-badge{display:inline-block;width:max-content;font-size:12px;font-weight:800;padding:4px 10px;border-radius:20px;}
+.o2-badge.due{background:var(--amber);color:#000;}.o2-badge.g{background:var(--surface2);color:var(--muted);}
+.o2-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;}
+.o2-title{font-size:var(--fs-lg);font-weight:800;}
+.o2-tabs{display:flex;gap:6px;}.o2-tab{border:none;border-radius:20px;padding:8px 16px;background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;}
+.o2-tab.on{background:var(--amber);color:#000;}
+.o2-search{max-width:240px;margin-left:auto;}
+.o2-info{font-size:var(--fs-sm);color:var(--muted);margin:0 2px 10px;line-height:1.5;}
+.o2-note{color:var(--muted);}.o2-stand{color:var(--amber);font-weight:700;}
+.o2-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border2);border-radius:var(--radius);padding:8px 10px;margin-bottom:8px;}
+.o2-row.has{border-color:var(--amber);}
+.o2-ph{width:64px;height:64px;border-radius:8px;background:#fff;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#999;font-weight:800;font-size:24px;}
+.o2-ph img{max-width:100%;max-height:100%;}
+.o2-info2{flex:1;min-width:0;}
+.o2-d{font-size:var(--fs-md);font-weight:700;}
+.o2-m{font-size:var(--fs-sm);color:var(--muted);}
+.o2-usual{background:none;border:none;padding:2px 0;color:var(--muted);font-size:var(--fs-sm);cursor:pointer;text-align:left;}
+.o2-usual b{color:var(--amber);text-decoration:underline dotted;}
+.o2-uom{display:flex;border-radius:8px;overflow:hidden;background:var(--surface2);}
+.o2-uom button,.o2-uom span{border:none;background:none;color:var(--muted);font-weight:800;padding:10px 12px;font-size:14px;cursor:pointer;}
+.o2-uom button.on{background:var(--border2);color:var(--text);}
+.o2-qty{display:flex;align-items:center;gap:4px;}
+.o2-qty button{width:48px;height:48px;border-radius:10px;border:none;background:var(--surface2);color:var(--text);font-size:26px;font-weight:800;cursor:pointer;}
+.o2-qty span{width:48px;text-align:center;font-size:22px;font-weight:800;}.o2-qty span.z{color:var(--muted);}
+.o2-pr{width:96px;text-align:right;font-weight:700;}.o2-pr small{display:block;font-weight:400;font-size:12px;color:var(--muted);}
+.o2-foot{position:sticky;bottom:0;background:var(--bg);padding:8px 0 4px;}
+.o2-fbar{display:flex;align-items:center;gap:10px;}.o2-fbar>div{flex:1;}
+.o2-warn{background:var(--red);color:#fff;font-weight:800;border-radius:8px;padding:8px 12px;margin-bottom:6px;}
+.o2-rev-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;}
+.o2-rev-card{background:var(--card);border-radius:var(--radius-lg);padding:18px;width:min(640px,100%);max-height:85vh;overflow:auto;}
+.o2-rev-h{font-size:var(--fs-lg);margin-bottom:10px;}
+.o2-rl{padding:6px 0;border-bottom:1px solid var(--border2);}
+.o2-ract{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap;}
+@media (max-width:700px){.o2-pr{display:none;}.o2-search{max-width:none;width:100%;}}
 .sup-land-lead{font-size:var(--fs-lg);font-weight:800;color:var(--text);margin:6px 2px 12px;}
 .sup-land-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;}
 .sup-land-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:20px 18px;text-align:left;cursor:pointer;color:var(--text);display:flex;flex-direction:column;gap:7px;transition:border-color .15s,transform .08s;box-shadow:var(--shadow);}
@@ -1992,6 +2032,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     </div>
     <div class="page" id="page-stock">
       <div class="page-header"><div class="page-title">Stock &amp; Ordering</div><div class="row" style="gap:6px;"><button class="btn" onclick="openStockAdmin()">Setup</button></div></div>
+      <div id="ord2" style="display:none;"></div>
       <div id="orun-sups" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px;"></div>
       <div id="orun-landing" style="display:none;"></div>
       <div id="orun-header"></div>
@@ -6333,7 +6374,111 @@ function resetStockCounts(){
 function stepStock(id,delta){appData.stock_on_hand=appData.stock_on_hand||{};const cur=parseFloat(appData.stock_on_hand[id]||0)||0;const _p=(appData.products||[]).find(x=>x.id===id);const _stp=_countStep(_p);let v=_snapCount(cur+delta*_stp,_stp);if(v<0)v=0;appData.stock_on_hand[id]=v;const card=document.querySelector('.stk-card[data-id="'+id+'"]');if(card){const inp=card.querySelector('input');if(inp)inp.value=v;}saveStockSoon();_refreshStockRow(id);updateStockSummary();}
 function _refreshStockRow(id){const p=(appData.products||[]).find(x=>x.id===id);if(!p)return;const card=document.querySelector('.stk-card[data-id="'+id+'"]');if(!card)return;const st=stockStatusFor(p);card.className='stk-card '+st.cls;const pill=card.querySelector('.stk-pill');if(pill){pill.className='stk-pill '+st.cls;pill.textContent=st.label;}const sub=card.querySelector('.stk-sub');if(sub)sub.textContent=st.sub;}
 function updateStockSummary(){const el=document.getElementById('stock-summary');if(el)el.style.display='none';}   // retired: supplier order buttons replace this
+// ── Simple ordering (Marcel 1 Dec 2026): suppliers -> the supplier's own items, order in their units, no stock maths.
+// The old count-and-calculate screen + batches are HIDDEN, not deleted: appData.ordering_classic=true brings them back.
+let _o2Cat=null,_o2Sup=null,_o2List='fav',_o2Search='',_o2Cart={};
+function _o2Load(cb){if(_o2Cat)return cb();fetch('/static/order_catalog.json?_='+Date.now()).then(r=>r.json()).then(d=>{_o2Cat=d;cb();}).catch(()=>{const b=document.getElementById('ord2');if(b)b.innerHTML='<div class="empty-state">Could not load the supplier list.</div>';});}
+function _o2SaveCart(){try{localStorage.setItem('o2cart',JSON.stringify(_o2Cart));}catch(e){}}
+function _o2LoadCart(){try{_o2Cart=JSON.parse(localStorage.getItem('o2cart')||'{}')||{};}catch(e){_o2Cart={};}}
+function _o2Key(it){return it.sup+'|'+(it.code||'')+'|'+it.name;}
+function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
+function _o2Usual(it){const u=it.usual||{};const t=String(_todayIdx());if(u[t])return {q:u[t].qty,u:u[t].uom,day:''};if(u['*'])return {q:u['*'].qty,u:u['*'].uom,day:''};
+  const k=Object.keys(u)[0];return k?{q:u[k].qty,u:u[k].uom,day:_WD[+k]}:null;}
+function _o2Price(it,uom){const p=it.price||{};if(p[uom]!=null)return p[uom];if(uom==='CTN'&&it.ctn&&p.UNIT!=null)return Math.round(p.UNIT*it.ctn*100)/100;return null;}
+function _o2Total(sid){let t=0,n=0,unk=0;_o2Items(sid).forEach(it=>{const c=_o2Cart[_o2Key(it)];if(!c||!c.qty)return;n++;const pr=_o2Price(it,c.uom);if(pr==null)unk++;else t+=pr*c.qty;});return {t,n,unk};}
+function _o2Money(v){return '$'+(Math.round(v*100)/100).toFixed(2);}
+function renderOrd2(){
+  ['orun-sups','orun-header','orun-runs','orun-list','orun-send','orun-status','orun-hint','orun-batches','orun-landing','stock-empty'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
+  const box=document.getElementById('ord2');if(!box)return;box.style.display='';
+  _o2LoadCart();
+  _o2Load(()=>{_o2Sup?_o2RenderSup():_o2RenderLanding();});
+}
+function _o2RenderLanding(){
+  const box=document.getElementById('ord2');const today=_todayIdx();
+  const cards=(_o2Cat.suppliers||[]).map(s=>{
+    const due=(s.order_days||[]).includes(today);const cnt=_o2Items(s.id).length;const tot=_o2Total(s.id);
+    let badge;
+    if(s.auto)badge='<span class="o2-badge g">Automatic</span>';
+    else if(due)badge='<span class="o2-badge due">ORDER TODAY'+(s.cutoff?' · '+_mEsc(s.cutoff):'')+'</span>';
+    else if((s.order_days||[]).length){let nx=null;for(let k=1;k<=7;k++){if(s.order_days.includes((today+k)%7)){nx=(today+k)%7;break;}}badge='<span class="o2-badge g">Next order '+_WD[nx]+'</span>';}
+    else badge='<span class="o2-badge g">When needed</span>';
+    const how={website:'Website',fresho:'Fresho',email:'Email',phone:'Phone'}[s.how]||'';
+    return '<button class="o2-card'+(due?' due':'')+'" onclick="_o2Open('+_jsq(s.id)+')"><div class="o2-cn">'+_mEsc(s.name)+'</div>'+badge
+      +'<div class="o2-cs">'+_mEsc(s.deliver||'')+'</div>'+(tot.n?'<div class="o2-cart">'+tot.n+' in this order</div>':'')
+      +'<div class="o2-ch">'+how+(cnt?' · '+cnt+' items':'')+'</div></button>';}).join('');
+  box.innerHTML='<div class="o2-grid">'+cards+'</div>';
+}
+function _o2Open(id){_o2Sup=(_o2Cat.suppliers||[]).find(s=>s.id===id)||null;_o2Search='';_o2List=_o2Items(id).some(i=>i.list==='fav')?'fav':'';_o2RenderSup();window.scrollTo(0,0);}
+function _o2Back(){_o2Sup=null;_o2RenderLanding();}
+function _o2RenderSup(){
+  const s=_o2Sup,box=document.getElementById('ord2');if(!s)return _o2RenderLanding();
+  const all=_o2Items(s.id);const hasLists=all.some(i=>i.list==='fav');
+  const tabs=hasLists?('<div class="o2-tabs"><button class="o2-tab'+(_o2List==='fav'?' on':'')+'" onclick="_o2SetList(\'fav\')">&#9733; Favourites ('+all.filter(i=>i.list==='fav').length+')</button>'
+      +'<button class="o2-tab'+(_o2List==='pantry'?' on':'')+'" onclick="_o2SetList(\'pantry\')">Pantry ('+all.filter(i=>i.pantry).length+')</button></div>'):'';
+  const info=[s.cutoff?'Cut-off: <b>'+_mEsc(s.cutoff)+'</b>':'',s.deliver?'Delivers: '+_mEsc(s.deliver):'',s.min_order?'Minimum order: <b>$'+s.min_order+'</b>':''].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  box.innerHTML='<div class="o2-top"><button class="btn" onclick="_o2Back()">&lsaquo; Suppliers</button><div class="o2-title">'+_mEsc(s.name)+'</div>'+tabs
+    +'<input class="input o2-search" placeholder="Search…" value="'+_mEsc(_o2Search)+'" oninput="_o2Search=this.value;_o2RenderRows()"></div>'
+    +'<div class="o2-info">'+info+(s.note?'<div class="o2-note">'+_mEsc(s.note)+'</div>':'')+(s.standing?'<div class="o2-stand">Standing order: '+_mEsc(s.standing)+'</div>':'')
+    +((s.phone||s.email)?'<div class="o2-note">'+_mEsc([s.phone,s.email].filter(Boolean).join(' · '))+'</div>':'')+'</div>'
+    +'<div id="o2-rows"></div><div class="o2-foot" id="o2-foot"></div>';
+  _o2RenderRows();
+}
+function _o2SetList(l){_o2List=l;_o2RenderSup();}
+function _o2RenderRows(){
+  const s=_o2Sup,el=document.getElementById('o2-rows');if(!el||!s)return;
+  const q=_o2Search.trim().toLowerCase();
+  let its=_o2Items(s.id);
+  if(q)its=its.filter(i=>(i.name+' '+(i.code||'')+' '+(i.brand||'')).toLowerCase().includes(q));
+  else if(its.some(i=>i.list==='fav'))its=its.filter(i=>_o2List==='fav'?i.list==='fav':i.pantry);
+  if(s.auto&&!its.length){el.innerHTML='';_o2Foot();return;}
+  el.innerHTML=its.map(it=>{
+    const k=_o2Key(it),c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};const us=_o2Usual(it);const pr=_o2Price(it,c.uom);
+    const img=it.img?'<img src="/static/'+it.img+'" alt="">':'<span>'+_mEsc((it.name||'?').charAt(0))+'</span>';
+    const uoms=(it.uoms||[]).length>1?'<div class="o2-uom">'+it.uoms.map(u=>'<button class="'+(u===c.uom?'on':'')+'" onclick="_o2Uom('+_jsq(k)+','+_jsq(u)+')">'+_mEsc(u)+'</button>').join('')+'</div>':'<div class="o2-uom one"><span>'+_mEsc((it.uoms||[''])[0])+'</span></div>';
+    const meta=[it.code,it.brand,(it.ctn?'CTN = '+it.ctn:'')].filter(Boolean).join(' · ');
+    const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' on '+us.day:'')+'</button>':'';
+    return '<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div>'+usual+'</div>'
+      +uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div>'
+      +'<div class="o2-pr">'+(pr!=null?(c.qty?_o2Money(pr*c.qty):'')+'<small>'+_o2Money(pr)+' / '+_mEsc(c.uom)+'</small>':'')+'</div></div>';}).join('')||'<div class="empty-state" style="padding:24px;">Nothing here.</div>';
+  _o2Foot();
+}
+function _o2ItemByKey(k){return (_o2Cat.items||[]).find(i=>_o2Key(i)===k);}
+function _o2Step(k,d){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};c.qty=Math.max(0,(c.qty||0)+d);if(c.qty)_o2Cart[k]=c;else delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
+function _o2Uom(k,u){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0};c.uom=u;_o2Cart[k]=c;if(!c.qty&&!c.uom)delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
+function _o2Fill(k,q,u){_o2Cart[k]={qty:q,uom:u};_o2SaveCart();_o2RenderRows();}
+function _o2Foot(){
+  const s=_o2Sup,f=document.getElementById('o2-foot');if(!f||!s)return;const t=_o2Total(s.id);
+  const warn=(s.min_order&&t.n&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum &mdash; add $'+(s.min_order-t.t).toFixed(2)+' more</div>':'';
+  f.innerHTML=warn+'<div class="o2-fbar"><div>'+t.n+' line'+(t.n===1?'':'s')+(t.t?' · <b>'+_o2Money(t.t)+'</b> ex GST':'')+(t.unk?' <span class="o2-m">('+t.unk+' without a price)</span>':'')+'</div>'
+    +(t.n?'<button class="btn" onclick="_o2Clear()">Clear</button>':'')+'<button class="btn btn-primary" '+(t.n?'':'disabled ')+'onclick="_o2Review()">Review order &rsaquo;</button></div>';
+}
+function _o2Clear(){_dlg({title:'Clear this order?',body:'All amounts for '+_o2Sup.name+' go back to 0.',yesLabel:'Clear',noLabel:'Keep',danger:true,onYes:()=>{_o2Items(_o2Sup.id).forEach(i=>delete _o2Cart[_o2Key(i)]);_o2SaveCart();_o2RenderRows();}});}
+function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).qty).map(i=>{const c=_o2Cart[_o2Key(i)];return {code:i.code||'',name:i.name,qty:c.qty,unit:c.uom};});}
+function _o2Review(){
+  const s=_o2Sup,lines=_o2Lines(s.id),t=_o2Total(s.id);if(!lines.length)return;
+  const list=lines.map(l=>'<div class="o2-rl"><b>'+l.qty+' '+_mEsc(l.unit)+'</b> &nbsp;'+_mEsc(l.name)+(l.code?' <span class="o2-m">'+_mEsc(l.code)+'</span>':'')+'</div>').join('');
+  const warn=(s.min_order&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
+  let act='';
+  if(s.how==='email'&&s.email)act='<button class="btn btn-primary" id="o2-send" style="flex:1;" onclick="_o2Send()">Email order to '+_mEsc(s.email)+'</button>';
+  else act='<div class="o2-m" style="flex:1;">'+({website:'Enter this on their website.',fresho:'Enter this on Fresho.',phone:'Phone it through.'}[s.how]||'')+'</div>'
+    +(s.web?'<a class="btn" href="'+_mEsc(s.web)+'" target="_blank" rel="noopener">Open website</a>':'')+'<button class="btn btn-primary" onclick="_o2Done()">Done &mdash; ordered</button>';
+  let o=document.getElementById('o2-rev');if(!o){o=document.createElement('div');o.id='o2-rev';o.className='o2-rev-ov';document.body.appendChild(o);}
+  o.innerHTML='<div class="o2-rev-card"><div class="o2-rev-h"><b>'+_mEsc(s.name)+'</b> &nbsp;'+lines.length+' line'+(lines.length===1?'':'s')+(t.t?' · '+_o2Money(t.t)+' ex GST':'')+'</div>'
+    +'<div class="o2-review">'+list+'</div>'+warn+'<div class="o2-ract"><button class="btn" onclick="_o2RevClose()">Back</button>'+act+'</div><div id="o2-rst" class="o2-m"></div></div>';
+  o.style.display='flex';o.onclick=e=>{if(e.target===o)_o2RevClose();};
+}
+function _o2Send(){
+  const s=_o2Sup,lines=_o2Lines(s.id),btn=document.getElementById('o2-send'),st=document.getElementById('o2-rst');
+  if(btn)btn.disabled=true;if(st)st.textContent='Sending…';
+  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email}],days:''})})
+   .then(r=>r.json()).then(d=>{if(d.ok&&d.sent){_toast('✓ Order emailed to '+s.name);_o2Done(true);}else{if(btn)btn.disabled=false;if(st)st.textContent='Not sent — '+(d.error||'try again');}})
+   .catch(()=>{if(btn)btn.disabled=false;if(st)st.textContent='Could not reach the server.';});
+}
+function _o2RevClose(){const o=document.getElementById('o2-rev');if(o)o.style.display='none';}
+function _o2Done(sent){_o2Items(_o2Sup.id).forEach(i=>delete _o2Cart[_o2Key(i)]);_o2SaveCart();if(!sent)_toast('✓ Marked as ordered');_o2RevClose();_o2Back();}
 function renderStockPage(){
+  if(!appData.ordering_classic){renderOrd2();return;}   // simple ordering (1 Dec 2026); the classic count screen is hidden, not deleted
+  {const e=document.getElementById('ord2');if(e)e.style.display='none';}
   // Landing first (owner, 21 Aug — reverses the 7 Aug "no landing page" call): opening the Stock
   // page shows a pick-a-supplier screen; auto-dropping staff into UNITED FOODS read as "already
   // mid-order" and confused people. Once a supplier is tapped, it's the one-screen order run.
