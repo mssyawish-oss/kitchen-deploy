@@ -1892,7 +1892,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 .o2-uom button.on{background:var(--border2);color:var(--text);}
 .o2-qty{display:flex;align-items:center;gap:4px;}
 .o2-qty button{width:48px;height:48px;border-radius:10px;border:none;background:var(--surface2);color:var(--text);font-size:26px;font-weight:800;cursor:pointer;}
-.o2-qty span{width:48px;text-align:center;font-size:22px;font-weight:800;}.o2-qty span.z{color:var(--muted);}
+.o2-qty span{min-width:48px;text-align:center;font-size:22px;font-weight:800;cursor:pointer;border-bottom:2px dashed var(--border2);}.o2-qty span.z{color:var(--muted);}
 .o2-pr{width:96px;text-align:right;font-weight:700;}.o2-pr small{display:block;font-weight:400;font-size:12px;color:var(--muted);}
 .o2-foot{position:sticky;bottom:0;background:var(--bg);padding:8px 0 4px;}
 .o2-fbar{display:flex;align-items:center;gap:10px;}.o2-fbar>div{flex:1;}
@@ -6385,7 +6385,7 @@ function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
 function _o2Usual(it){const u=it.usual||{};const t=String(_todayIdx());if(u[t])return {q:u[t].qty,u:u[t].uom,day:''};if(u['*'])return {q:u['*'].qty,u:u['*'].uom,day:''};
   const k=Object.keys(u)[0];return k?{q:u[k].qty,u:u[k].uom,day:_WD[+k]}:null;}
 function _o2Price(it,uom){const p=it.price||{};if(p[uom]!=null)return p[uom];if(uom==='CTN'&&it.ctn&&p.UNIT!=null)return Math.round(p.UNIT*it.ctn*100)/100;return null;}
-function _o2Total(sid){let t=0,n=0,unk=0;_o2Items(sid).forEach(it=>{const c=_o2Cart[_o2Key(it)];if(!c||!c.qty)return;n++;const pr=_o2Price(it,c.uom);if(pr==null)unk++;else t+=pr*c.qty;});return {t,n,unk};}
+function _o2Total(sid){let t=0,n=0,unk=0,qt=0;const mq=((_o2Cat.suppliers||[]).find(x=>x.id===sid)||{}).min_qty;_o2Items(sid).forEach(it=>{const c=_o2Cart[_o2Key(it)];if(!c||!c.qty)return;n++;if(mq&&c.uom===mq.uom)qt+=c.qty;const pr=_o2Price(it,c.uom);if(pr==null)unk++;else t+=pr*c.qty;});return {t,n,unk,qt};}
 function _o2Money(v){return '$'+(Math.round(v*100)/100).toFixed(2);}
 function renderOrd2(){
   ['orun-sups','orun-header','orun-runs','orun-list','orun-send','orun-status','orun-hint','orun-batches','orun-landing','stock-empty'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
@@ -6415,7 +6415,7 @@ function _o2RenderSup(){
   const all=_o2Items(s.id);const hasLists=all.some(i=>i.list==='fav');
   const tabs=hasLists?('<div class="o2-tabs"><button class="o2-tab'+(_o2List==='fav'?' on':'')+'" onclick="_o2SetList(\'fav\')">&#9733; Favourites ('+all.filter(i=>i.list==='fav').length+')</button>'
       +'<button class="o2-tab'+(_o2List==='pantry'?' on':'')+'" onclick="_o2SetList(\'pantry\')">Pantry ('+all.filter(i=>i.pantry).length+')</button></div>'):'';
-  const info=[s.cutoff?'Cut-off: <b>'+_mEsc(s.cutoff)+'</b>':'',s.deliver?'Delivers: '+_mEsc(s.deliver):'',s.min_order?'Minimum order: <b>$'+s.min_order+'</b>':''].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  const info=[s.cutoff?'Cut-off: <b>'+_mEsc(s.cutoff)+'</b>':'',s.deliver?'Delivers: '+_mEsc(s.deliver):'',s.min_order?'Minimum order: <b>$'+s.min_order+'</b>':'',s.min_qty?'Minimum: <b>'+_mEsc(s.min_qty.label)+'</b>':''].filter(Boolean).join(' &nbsp;·&nbsp; ');
   box.innerHTML='<div class="o2-top"><button class="btn" onclick="_o2Back()">&lsaquo; Suppliers</button><div class="o2-title">'+_mEsc(s.name)+'</div>'+tabs
     +'<input class="input o2-search" placeholder="Search…" value="'+_mEsc(_o2Search)+'" oninput="_o2Search=this.value;_o2RenderRows()"></div>'
     +'<div class="o2-info">'+info+(s.note?'<div class="o2-note">'+_mEsc(s.note)+'</div>':'')+(s.standing?'<div class="o2-stand">Standing order: '+_mEsc(s.standing)+'</div>':'')
@@ -6438,17 +6438,21 @@ function _o2RenderRows(){
     const meta=[it.code,it.brand,(it.ctn?'CTN = '+it.ctn:'')].filter(Boolean).join(' · ');
     const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' on '+us.day:'')+'</button>':'';
     return '<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div>'+usual+'</div>'
-      +uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div>'
+      +uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'" onclick="_o2Type('+_jsq(k)+')">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div>'
       +'<div class="o2-pr">'+(pr!=null?(c.qty?_o2Money(pr*c.qty):'')+'<small>'+_o2Money(pr)+' / '+_mEsc(c.uom)+'</small>':'')+'</div></div>';}).join('')||'<div class="empty-state" style="padding:24px;">Nothing here.</div>';
   _o2Foot();
 }
 function _o2ItemByKey(k){return (_o2Cat.items||[]).find(i=>_o2Key(i)===k);}
-function _o2Step(k,d){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};c.qty=Math.max(0,(c.qty||0)+d);if(c.qty)_o2Cart[k]=c;else delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
+function _o2Step(k,d){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};const st=it.step||1;const cur=c.qty||0;
+  c.qty=Math.max(0,d>0?(Math.floor(cur/st)+1)*st:(cur%st?Math.floor(cur/st)*st:cur-st));if(c.qty)_o2Cart[k]=c;else delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
+function _o2Type(k){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};
+  _askPrompt('How many '+c.uom+' of '+it.name+'?',c.qty||'',function(v){const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<0)return;c.qty=Math.round(n*100)/100;if(c.qty)_o2Cart[k]=c;else delete _o2Cart[k];_o2SaveCart();_o2RenderRows();},{numeric:true,yesLabel:'Set'});}
 function _o2Uom(k,u){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0};c.uom=u;_o2Cart[k]=c;if(!c.qty&&!c.uom)delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
 function _o2Fill(k,q,u){_o2Cart[k]={qty:q,uom:u};_o2SaveCart();_o2RenderRows();}
 function _o2Foot(){
   const s=_o2Sup,f=document.getElementById('o2-foot');if(!f||!s)return;const t=_o2Total(s.id);
-  const warn=(s.min_order&&t.n&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum &mdash; add $'+(s.min_order-t.t).toFixed(2)+' more</div>':'';
+  let warn=(s.min_order&&t.n&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum &mdash; add $'+(s.min_order-t.t).toFixed(2)+' more</div>':'';
+  if(s.min_qty&&t.n&&t.qt<s.min_qty.qty)warn+='<div class="o2-warn">Under the '+_mEsc(s.min_qty.label)+' minimum for delivery &mdash; add '+(s.min_qty.qty-t.qt)+' '+_mEsc(s.min_qty.uom)+' more</div>';
   f.innerHTML=warn+'<div class="o2-fbar"><div>'+t.n+' line'+(t.n===1?'':'s')+(t.t?' · <b>'+_o2Money(t.t)+'</b> ex GST':'')+(t.unk?' <span class="o2-m">('+t.unk+' without a price)</span>':'')+'</div>'
     +(t.n?'<button class="btn" onclick="_o2Clear()">Clear</button>':'')+'<button class="btn btn-primary" '+(t.n?'':'disabled ')+'onclick="_o2Review()">Review order &rsaquo;</button></div>';
 }
@@ -6457,7 +6461,8 @@ function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).q
 function _o2Review(){
   const s=_o2Sup,lines=_o2Lines(s.id),t=_o2Total(s.id);if(!lines.length)return;
   const list=lines.map(l=>'<div class="o2-rl"><b>'+l.qty+' '+_mEsc(l.unit)+'</b> &nbsp;'+_mEsc(l.name)+(l.code?' <span class="o2-m">'+_mEsc(l.code)+'</span>':'')+'</div>').join('');
-  const warn=(s.min_order&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
+  let warn=(s.min_order&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
+  if(s.min_qty&&t.qt<s.min_qty.qty)warn+='<div class="o2-warn">Under the '+_mEsc(s.min_qty.label)+' minimum ('+t.qt+' '+_mEsc(s.min_qty.uom)+')</div>';
   let act='';
   if(s.how==='email'&&s.email)act='<button class="btn btn-primary" id="o2-send" style="flex:1;" onclick="_o2Send()">Email order to '+_mEsc(s.email)+'</button>';
   else act='<div class="o2-m" style="flex:1;">'+({website:'Enter this on their website.',fresho:'Enter this on Fresho.',phone:'Phone it through.'}[s.how]||'')+'</div>'
