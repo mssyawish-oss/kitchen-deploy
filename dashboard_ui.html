@@ -1867,6 +1867,8 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 .o2-card{background:var(--card);border:2px solid var(--border2);border-radius:var(--radius-lg);padding:16px;text-align:left;cursor:pointer;color:var(--text);display:flex;flex-direction:column;gap:6px;min-height:130px;}
 .o2-card.due{border-color:var(--amber);}
 .o2-cn{font-size:var(--fs-lg);font-weight:800;}
+.o2-logo{height:52px;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;padding:6px;margin-bottom:2px;}
+.o2-logo.dk{background:#000;}.o2-logo img{max-height:40px;max-width:100%;object-fit:contain;}
 .o2-cs,.o2-ch{font-size:var(--fs-sm);color:var(--muted);}.o2-ch{margin-top:auto;}
 .o2-cart{font-size:var(--fs-sm);font-weight:700;color:var(--amber);}
 .o2-badge{display:inline-block;width:max-content;font-size:12px;font-weight:800;padding:4px 10px;border-radius:20px;}
@@ -6404,7 +6406,8 @@ function _o2RenderLanding(){
     else if((s.order_days||[]).length){let nx=null;for(let k=1;k<=7;k++){if(s.order_days.includes((today+k)%7)){nx=(today+k)%7;break;}}badge='<span class="o2-badge g">Next order '+_WD[nx]+'</span>';}
     else badge='<span class="o2-badge g">When needed</span>';
     const how={website:'Website',fresho:'Fresho',email:'Email',phone:'Phone'}[s.how]||'';
-    return '<button class="o2-card'+(due?' due':'')+'" onclick="_o2Open('+_jsq(s.id)+')"><div class="o2-cn">'+_mEsc(s.name)+'</div>'+badge
+    const logo=s.logo?'<div class="o2-logo '+(s.logo_bg==='dark'?'dk':'')+'"><img src="/static/'+s.logo+'" alt=""></div>':'';
+    return '<button class="o2-card'+(due?' due':'')+'" onclick="_o2Open('+_jsq(s.id)+')">'+logo+'<div class="o2-cn">'+_mEsc(s.name)+'</div>'+badge
       +'<div class="o2-cs">'+_mEsc(s.deliver||'')+'</div>'+(tot.n?'<div class="o2-cart">'+tot.n+' in this order</div>':'')
       +'<div class="o2-ch">'+how+(cnt?' · '+cnt+' items':'')+'</div></button>';}).join('');
   box.innerHTML='<div class="o2-grid">'+cards+'</div>';
