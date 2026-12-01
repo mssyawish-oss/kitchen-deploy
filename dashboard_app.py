@@ -12222,7 +12222,7 @@ CATER_LABELS=[
  {"id":"bbq","group":"Chicken","name":"BBQ CHICKEN","desc":"Seasoned & stuffed in house with fresh herbs & spices","dressing":"","diet":"DAIRY FREE","contains":"GLUTEN (STUFFING)","size":"100"},
  {"id":"fried","group":"Chicken","name":"FRIED CHICKEN","desc":"Southern style, coated in our herb & spice mix","dressing":"","diet":"DAIRY FREE","contains":"GLUTEN","size":"100"},
  {"id":"butterfly","group":"Chicken","name":"BUTTERFLIED CHICKEN","desc":"Marinated in lemon, garlic, herbs & peri sauce","dressing":"","diet":"GLUTEN FREE · DAIRY FREE","contains":"","size":"100"},
- {"id":"gravy","group":"Chicken","name":"GRAVY","desc":"Rich house gravy, serve hot","dressing":"","diet":"DAIRY FREE","contains":"","size":"100"},
+ {"id":"gravy","group":"Chicken","name":"GRAVY","desc":"Rich house gravy, serve hot","dressing":"","diet":"DAIRY FREE","contains":"GLUTEN","size":"100"},
  {"id":"d_lemon","group":"Dressings","name":"LEMON & OLIVE OIL","kind":"DRESSING","forwhat":"Greek Salad","diet":"VEGAN · GLUTEN FREE","contains":"MUSTARD","size":"62"},
  {"id":"d_honeymus","group":"Dressings","name":"HONEY MUSTARD","kind":"DRESSING","forwhat":"Pumpkin & Beetroot · Broccoli & Greens","diet":"GLUTEN FREE · DAIRY FREE","contains":"MUSTARD","size":"62"},
  {"id":"d_yoghurt","group":"Dressings","name":"HONEY YOGHURT","kind":"DRESSING","forwhat":"Ancient Grains Salad","diet":"VEGETARIAN · GLUTEN FREE","contains":"DAIRY","size":"62"},
