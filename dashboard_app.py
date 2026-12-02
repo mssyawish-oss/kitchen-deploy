@@ -13651,7 +13651,7 @@ def send_orders():
         if not (sup.get("email") or "").strip():   # email is optional now — no address = nothing to send to
             errors.append(f"{sup.get('name','This supplier')} has no order email — add one in Setup, or just read/print the order.")
             continue
-        lines="\n".join(f"  - {i['qty']} {i['unit']}  {i['name']}"+(f"  (code {i['code']})" if i.get('code') and any(ch.isdigit() for ch in str(i.get('code'))) else "") for i in items)
+        lines="\n".join(f"  - {i['qty']} {i['unit']}  {i['name']}"+(f"  (code {i['code']})" if i.get('code') else "") for i in items)
         # The supplier does not care which of OUR runs this covers — they need what, where and when
         # (owner, 13 Aug). Delivery details come from the shop settings so they stay correct.
         shop=(db.get("shop_name") or "Bruno's Chicken Shop").strip()
