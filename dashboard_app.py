@@ -13651,7 +13651,7 @@ def send_orders():
         if not (sup.get("email") or "").strip():   # email is optional now — no address = nothing to send to
             errors.append(f"{sup.get('name','This supplier')} has no order email — add one in Setup, or just read/print the order.")
             continue
-        lines="\n".join(f"  - {i['name']}: {i['qty']} x {i['unit']}" for i in items)
+        lines="\n".join(f"  - {i['qty']} x {i['unit']}  {i['name']}"+(f"  (code {i['code']})" if i.get('code') and any(ch.isdigit() for ch in str(i.get('code'))) else "") for i in items)
         # The supplier does not care which of OUR runs this covers — they need what, where and when
         # (owner, 13 Aug). Delivery details come from the shop settings so they stay correct.
         shop=(db.get("shop_name") or "Bruno's Chicken Shop").strip()
@@ -13661,11 +13661,13 @@ def send_orders():
         # Lead times differ per supplier (United next day, Baiada 2 business days), so name the actual
         # delivery day rather than promising "next day" to everyone (owner, 13 Aug).
         when=f"for delivery on {delivery}" if delivery else "for NEXT DAY DELIVERY"
-        body=(f"Hi {sup['name']},\n\nPlease process the following order {when}:\n\n"
-              f"{lines}\n\n{deliver}\n\nOrder placed: {now}\n\nThank you.\n{shop}")
+        acct=(sup.get("account") or "").strip()
+        body=(f"Hi {sup['name']},\n\nPlease process the following order from {shop} {when}"+(f" (account {acct})" if acct else "")+":\n\n"
+              f"{lines}\n\n{deliver}\n\nOrder placed: {now}\n\n"
+              f"Please reply to confirm this order and the delivery date. If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
         # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
         cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
-        try: send_email(sup["email"],f"Stock Order — {shop}"+(f" — delivery {delivery}" if delivery else " — next day delivery"),body,cc=cc);sent+=1
+        try: send_email(sup["email"],f"Order — {shop}"+(f" — delivery {delivery}" if delivery else " — next day delivery"),body,cc=cc);sent+=1
         except Exception as e: errors.append(f"{sup['name']}: {e}"); continue
         _order_log_add(sup,items,days_str)   # keep it: the dash had no memory of what was ordered
     return jsonify({"ok":not errors,"error":"; ".join(errors),"sent":sent})

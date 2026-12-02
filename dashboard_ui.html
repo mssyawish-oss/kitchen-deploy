@@ -6492,24 +6492,28 @@ function _o2Foot(){
 }
 function _o2Clear(){_dlg({title:'Clear this order?',body:'All amounts for '+_o2Sup.name+' go back to 0.',yesLabel:'Clear',noLabel:'Keep',danger:true,onYes:()=>{_o2Items(_o2Sup.id).forEach(i=>delete _o2Cart[_o2Key(i)]);_o2SaveCart();_o2RenderRows();}});}
 function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).qty).map(i=>{const c=_o2Cart[_o2Key(i)];return {code:i.code||'',name:i.name,qty:c.qty,unit:c.uom};});}
+// Next delivery day for this supplier: tomorrow or later, on one of its delivery days (Mon=0).
+function _o2DeliveryDate(s){const dd=s.deliver_days;if(!dd||!dd.length)return null;const d=new Date();for(let k=1;k<=14;k++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);if(dd.includes((x.getDay()+6)%7))return x;}return null;}
+function _o2DateLabel(x){return x?x.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'}):'';}
 function _o2Review(){
   const s=_o2Sup,lines=_o2Lines(s.id),t=_o2Total(s.id);if(!lines.length)return;
   const list=lines.map(l=>'<div class="o2-rl"><b>'+l.qty+' '+_mEsc(l.unit)+'</b> &nbsp;'+_mEsc(l.name)+(l.code?' <span class="o2-m">'+_mEsc(l.code)+'</span>':'')+'</div>').join('');
   let warn=(s.min_order&&t.t<s.min_order&&!t.unk)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
   if(s.min_qty&&t.qt<s.min_qty.qty)warn+='<div class="o2-warn">Under the '+_mEsc(s.min_qty.label)+' minimum ('+t.qt+' '+_mEsc(s.min_qty.uom)+')</div>';
   let act='';
-  if(s.how==='email'&&s.email)act='<button class="btn btn-primary" id="o2-send" style="flex:1;" onclick="_o2Send()">Email order to '+_mEsc(s.email)+'</button>';
+  const dl=_o2DateLabel(_o2DeliveryDate(s));
+  if(s.email)act='<button class="btn btn-primary" id="o2-send" style="flex:1;" onclick="_o2Send()">Email order to '+_mEsc(s.email)+'</button>'+(s.web?'<a class="btn" href="'+_mEsc(s.web)+'" target="_blank" rel="noopener">Open website</a>':'');
   else act='<div class="o2-m" style="flex:1;">'+({website:'Enter this on their website.',fresho:'Enter this on Fresho.',phone:'Phone it through.'}[s.how]||'')+'</div>'
     +(s.web?'<a class="btn" href="'+_mEsc(s.web)+'" target="_blank" rel="noopener">Open website</a>':'')+'<button class="btn btn-primary" onclick="_o2Done()">Done &mdash; ordered</button>';
   let o=document.getElementById('o2-rev');if(!o){o=document.createElement('div');o.id='o2-rev';o.className='o2-rev-ov';document.body.appendChild(o);}
   o.innerHTML='<div class="o2-rev-card"><div class="o2-rev-h"><b>'+_mEsc(s.name)+'</b> &nbsp;'+lines.length+' line'+(lines.length===1?'':'s')+(t.t?' · '+_o2Money(t.t)+' ex GST':'')+'</div>'
-    +'<div class="o2-review">'+list+'</div>'+warn+'<div class="o2-ract"><button class="btn" onclick="_o2RevClose()">Back</button>'+act+'</div><div id="o2-rst" class="o2-m"></div></div>';
+    +(dl?'<div class="o2-m" style="margin-bottom:8px;">Delivery: <b>'+_mEsc(dl)+'</b></div>':'')+'<div class="o2-review">'+list+'</div>'+warn+'<div class="o2-ract"><button class="btn" onclick="_o2RevClose()">Back</button>'+act+'</div><div id="o2-rst" class="o2-m"></div></div>';
   o.style.display='flex';o.onclick=e=>{if(e.target===o)_o2RevClose();};
 }
 function _o2Send(){
   const s=_o2Sup,lines=_o2Lines(s.id),btn=document.getElementById('o2-send'),st=document.getElementById('o2-rst');
   if(btn)btn.disabled=true;if(st)st.textContent='Sending…';
-  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email,cc:s.cc||[]}],copy_to:_o2Cat.copy_to||[],days:''})})
+  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email,cc:s.cc||[],account:s.account||''}],copy_to:_o2Cat.copy_to||[],days:'',delivery:_o2DateLabel(_o2DeliveryDate(s))})})
    .then(r=>r.json()).then(d=>{if(d.ok&&d.sent){_toast('✓ Order emailed to '+s.name);_o2Done(true);}else{if(btn)btn.disabled=false;if(st)st.textContent='Not sent — '+(d.error||'try again');}})
    .catch(()=>{if(btn)btn.disabled=false;if(st)st.textContent='Could not reach the server.';});
 }
