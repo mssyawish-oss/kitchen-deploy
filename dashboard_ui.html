@@ -6484,7 +6484,8 @@ function _o2Uom(k,u){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||
 function _o2Fill(k,q,u){_o2Cart[k]={qty:q,uom:u};_o2SaveCart();_o2RenderRows();}
 function _o2Foot(){
   const s=_o2Sup,f=document.getElementById('o2-foot');if(!f||!s)return;const t=_o2Total(s.id);
-  let warn=(s.min_order&&t.n&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' '+(s.min_fee?'free-delivery amount &mdash; '+_mEsc(s.min_fee)+'. Add $':'minimum &mdash; add $')+(s.min_order-t.t).toFixed(2)+' more</div>':'';
+  let warn=(s.min_order&&t.n&&t.t<s.min_order)?(t.unk?'<div class="o2-warn" style="background:var(--surface2);color:var(--text);">'+t.unk+' item'+(t.unk>1?'s have':' has')+' no price &mdash; can&rsquo;t check the $'+s.min_order+' '+(s.min_fee?'free-delivery amount':'minimum')+'</div>'
+      :'<div class="o2-warn">Under the $'+s.min_order+' '+(s.min_fee?'free-delivery amount &mdash; '+_mEsc(s.min_fee)+'. Add $':'minimum &mdash; add $')+(s.min_order-t.t).toFixed(2)+' more</div>'):'';
   if(s.min_qty&&t.n&&t.qt<s.min_qty.qty)warn+='<div class="o2-warn">Under the '+_mEsc(s.min_qty.label)+' minimum for delivery &mdash; add '+(s.min_qty.qty-t.qt)+' '+_mEsc(s.min_qty.uom)+' more</div>';
   f.innerHTML=warn+'<div class="o2-fbar"><div>'+t.n+' line'+(t.n===1?'':'s')+(t.t?' · <b>'+_o2Money(t.t)+'</b> ex GST':'')+(t.unk?' <span class="o2-m">('+t.unk+' without a price)</span>':'')+'</div>'
     +(t.n?'<button class="btn" onclick="_o2Clear()">Clear</button>':'')+'<button class="btn btn-primary" '+(t.n?'':'disabled ')+'onclick="_o2Review()">Review order &rsaquo;</button></div>';
@@ -6494,7 +6495,7 @@ function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).q
 function _o2Review(){
   const s=_o2Sup,lines=_o2Lines(s.id),t=_o2Total(s.id);if(!lines.length)return;
   const list=lines.map(l=>'<div class="o2-rl"><b>'+l.qty+' '+_mEsc(l.unit)+'</b> &nbsp;'+_mEsc(l.name)+(l.code?' <span class="o2-m">'+_mEsc(l.code)+'</span>':'')+'</div>').join('');
-  let warn=(s.min_order&&t.t<s.min_order)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
+  let warn=(s.min_order&&t.t<s.min_order&&!t.unk)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
   if(s.min_qty&&t.qt<s.min_qty.qty)warn+='<div class="o2-warn">Under the '+_mEsc(s.min_qty.label)+' minimum ('+t.qt+' '+_mEsc(s.min_qty.uom)+')</div>';
   let act='';
   if(s.how==='email'&&s.email)act='<button class="btn btn-primary" id="o2-send" style="flex:1;" onclick="_o2Send()">Email order to '+_mEsc(s.email)+'</button>';
