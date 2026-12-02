@@ -6814,14 +6814,14 @@ def _gem_ping(force=False):
     cfg=_rotcam_cfg(); key=(cfg.get("gemini_key") or "").strip()
     if not key: GEMH.update(ok=False,err="no Gemini key configured",checked=time.time()); return False,GEMH["err"]
     model=(cfg.get("model") or "gemini-2.5-flash").strip()
-    body={"contents":[{"parts":[{"text":"Reply with the single word OK."}]}],"generationConfig":{"temperature":0,"maxOutputTokens":4}}
+    body={"contents":[{"parts":[{"text":"Reply with the single word OK."}]}],"generationConfig":{"temperature":0,"maxOutputTokens":32}}   # 4 now ends MAX_TOKENS with an EMPTY reply (Google change, 2 Dec 2026) = false "AI down" banner
     if "2.5" in model: body["generationConfig"]["thinkingConfig"]={"thinkingBudget":0}
     url="https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"%(model,urllib.parse.quote(key))
     def _try():
         try:
             req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={"Content-Type":"application/json"})
             with urllib.request.urlopen(req,timeout=20,context=SSL_CTX) as r: data=json.loads(r.read().decode())
-            ok=bool((data.get("candidates") or [{}])[0].get("content")); return ok,("" if ok else "empty reply")
+            c0=(data.get("candidates") or [{}])[0]; ok=bool(c0.get("content")) or c0.get("finishReason")=="MAX_TOKENS"; return ok,("" if ok else "empty reply")   # a reply that was cut short still proves key + billing work
         except urllib.error.HTTPError as e:
             try: detail=e.read().decode()[:300]
             except Exception: detail=""
