@@ -6538,14 +6538,22 @@ def api_cam_stream(cid):
     if not cam: return Response("not found",status=404)
     url=_cam_rtsp_url(cam)
     if not url: return Response("camera has no RTSP/stream URL",status=404)
-    sub="0" if (request.args.get("hd")=="1") else "1"   # enlarge can ask for HD mainstream
+    # ?crop=x,y,w,h (fractions of the picture): cut that part out of the HD mainstream on the server and send only
+    # it, scaled to 760 wide - sharp, small, live (probe popup's rotisserie view, owner 3 Dec 2026)
+    vf=[]
+    try:
+        cx,cy,cw,chh=[float(v) for v in (request.args.get("crop") or "").split(",")]
+        if 0<=cx<1 and 0<=cy<1 and 0<cw<=1.0001-cx and 0<chh<=1.0001-cy:
+            vf=["-vf","crop=trunc(iw*%.4f/2)*2:trunc(ih*%.4f/2)*2:trunc(iw*%.4f):trunc(ih*%.4f),scale=760:-2"%(cw,chh,cx,cy)]
+    except Exception: vf=[]
+    sub="0" if (request.args.get("hd")=="1" or vf) else "1"   # enlarge / crop use the HD mainstream
     url=re.sub(r"subtype=\d+","subtype="+sub,url)
     import subprocess
     def gen():
         p=None
         try:
             p=subprocess.Popen([_ffmpeg_bin(),"-nostdin","-rtsp_transport","tcp","-i",url,
-                                "-an","-r","8","-q:v","6","-f","mjpeg","-"],
+                                "-an"]+vf+["-r","8","-q:v","6","-f","mjpeg","-"],
                                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=10**7)
             buf=b""; start=time.time(); got=False
             while True:
