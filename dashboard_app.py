@@ -12134,36 +12134,106 @@ def api_order_ack():
                 seen=list(db.get("order_alert_seen") or [])
                 if oid not in seen: seen.append(oid); db["order_alert_seen"]=seen[-200:]; save_data(db)
     return jsonify({"ok":True})
-def _print_order_ticket(order):
-    ESC=b"\x1b"; GS=b"\x1d"; import socket
-    # Big text throughout (Marcel 3 Dec 2026: same size as the prep tickets): items double width + height, bold.
-    def t(s): return str(s).encode("ascii","replace")
-    BIG=GS+b"\x21\x11"; TALL=GS+b"\x21\x01"; NORM=GS+b"\x21\x00"; B1=ESC+b"\x45\x01"; B0=ESC+b"\x45\x00"
-    o=bytearray(); o+=ESC+b"@"+ESC+b"\x61\x01"                                   # init + centre
+_TICKET_W=576          # 80 mm paper, 203 dpi
+_TK_FONT="C:/Windows/Fonts/bahnschrift.ttf"
+_TK_FALL=("C:/Windows/Fonts/arialbd.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf","/System/Library/Fonts/Supplemental/Arial Bold.ttf")
+_TK_FALL_R=("C:/Windows/Fonts/arial.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf","/System/Library/Fonts/Supplemental/Arial.ttf")
+def _tk_font(size,style="Bold"):
+    """Bahnschrift (clean, like Square's ticket font) in the asked weight/width; Arial if it is missing."""
+    from PIL import ImageFont
+    try:
+        f=ImageFont.truetype(_TK_FONT,size)
+        try: f.set_variation_by_name(style)
+        except Exception: pass
+        return f
+    except Exception: pass
+    for p in (_TK_FALL if "Bold" in style else _TK_FALL_R):
+        try: return ImageFont.truetype(p,size)
+        except Exception: pass
+    return ImageFont.load_default()
+def _tk_fit(d,text,maxw,size,minsize=20,bold=True):
+    """ONE line only (Marcel 4 Dec 2026): full size first, then narrower lettering, then smaller, until it fits."""
+    w="Bold" if bold else "Regular"
+    semi,cond=("Bold SemiCondensed","Bold Condensed") if bold else ("SemiCondensed","Condensed")
+    styles=[(w,size),(semi,size),(cond,size)]
+    for st,sz in styles:
+        f=_tk_font(sz,st)
+        if d.textlength(text,font=f)<=maxw: return f,text
+    sz=size
+    while sz>minsize:
+        sz-=2; f=_tk_font(sz,cond)
+        if d.textlength(text,font=f)<=maxw: return f,text
+    f=_tk_font(minsize,cond)
+    while len(text)>4 and d.textlength(text+"...",font=f)>maxw: text=text[:-1]
+    return f,text+"..."
+def _ticket_image(order):
+    """The order ticket drawn like Square's own printout (Marcel 4 Dec 2026): name on top, one bold line per item with
+    the quantity in its own column, modifiers and notes a little smaller underneath."""
+    from PIL import Image,ImageDraw
+    W=_TICKET_W; M=14; img=Image.new("L",(W,4000),255); d=ImageDraw.Draw(img); y=10
+    def clean(s): return " ".join(str(s or "").split())
+    def line(text,size,bold=True,centre=False,gap=6,x=M,maxw=None):
+        nonlocal y
+        text=clean(text)
+        if not text: return
+        f,text=_tk_fit(d,text,(maxw or (W-M-x)),size,bold=bold)
+        tx=(W-d.textlength(text,font=f))/2 if centre else x
+        d.text((tx,y+int((size-f.size)*0.6)),text,font=f,fill=0); y+=int(size*1.18)+gap
+    def rule(dash=False,gap=10):
+        nonlocal y
+        y+=4
+        if dash:
+            for x0 in range(M,W-M,12): d.line([(x0,y),(x0+6,y)],fill=0,width=2)
+        else: d.line([(M,y),(W-M,y)],fill=0,width=3)
+        y+=gap
     cater=bool(order.get("cater"))
-    if cater: o+=TALL+B1+b"*** CATERING ***"+B0+NORM+b"\n"
-    o+=BIG+B1+t(order.get("cust") or order.get("name") or "")+B0+NORM+b"\n"
-    d=_parse_dt(order["due"]) if order.get("due") else None
-    if d:
-        dl=d.astimezone()
-        o+=BIG+t(("DELIVERY " if order.get("ftype")=="DELIVERY" else "PICKUP ")+dl.strftime("%a %d/%m").upper())+b"\n"+t(dl.strftime("%I:%M%p").lstrip("0").lower())+NORM+b"\n"
-    if "paid" in order:
-        o+=BIG+B1+(b"PAID" if order.get("paid") else t("NOT PAID $%.2f"%(order.get("due_amt") or order.get("total") or 0)))+B0+NORM+b"\n"
-    if order.get("phone"): o+=TALL+t("Ph "+order["phone"])+NORM+b"\n"
-    if order.get("addr"): o+=TALL+t(order["addr"])+NORM+b"\n"
+    if cater: line("CATERING ORDER",30,centre=True,gap=4)
+    line(order.get("cust") or order.get("name") or "",46,gap=2)
     tag=[]
-    if order.get("reason") and not cater: tag.append(str(order["reason"]).upper())
-    if order.get("src"): tag.append(str(order["src"]))
-    if tag: o+=t("  ".join(tag))+b"\n"
-    o+=ESC+b"\x61\x00"+b"-"*32+b"\n"                                             # left + rule
-    if order.get("note"): o+=TALL+B1+t("NOTE: "+order["note"])+B0+NORM+b"\n"+b"-"*32+b"\n"
+    if order.get("reason") and not cater: tag.append(clean(order["reason"]).title())
+    if order.get("src"): tag.append(clean(order["src"]))
+    if tag: line("  ·  ".join(tag),26,bold=False,gap=4)
+    rule()
+    du=_parse_dt(order["due"]) if order.get("due") else None
+    if du:
+        dl=du.astimezone()
+        when=dl.strftime("%a ")+str(dl.day)+dl.strftime(" %b")+"   "+dl.strftime("%I:%M %p").lstrip("0").lower()
+        line(("DELIVERY" if order.get("ftype")=="DELIVERY" else "PICKUP")+"   "+when,38,gap=4)
+    if "paid" in order:
+        line("PAID" if order.get("paid") else "NOT PAID  $%.2f"%(order.get("due_amt") or order.get("total") or 0),38,gap=4)
+    if order.get("phone"): line("Ph "+clean(order["phone"]),28,bold=False,gap=2)
+    if order.get("addr"): line(order["addr"],28,bold=False,gap=2)
+    if order.get("note"):
+        rule(dash=True); line("NOTE: "+clean(order["note"]),32,gap=2)
+    rule()
+    QX=M; NX=M+92                                            # quantity column, then the item names all start in line
     for it in order.get("items") or []:
-        o+=ESC+b"J\x10"+BIG+B1+t("%sx %s"%(it.get("q",1),it.get("n","")))+B0+NORM+b"\n"
-        for m in it.get("mods") or []: o+=TALL+t("  - "+str(m))+NORM+b"\n"
-        if it.get("note"): o+=TALL+t("  ! "+str(it["note"]))+NORM+b"\n"
-    o+=b"-"*32+b"\n"+ESC+b"\x61\x01"+TALL+t("$%.2f"%(order.get("total") or 0))+NORM+b"\n\n\n"+GS+b"\x56\x41\x05"   # total, cut
+        y+=8
+        fq=_tk_font(38,"Bold"); q=clean(it.get("q",1))+" ×"
+        d.text((NX-18-d.textlength(q,font=fq),y),q,font=fq,fill=0)
+        line(clean(it.get("n","")).upper(),38,x=NX,gap=2)
+        for m in it.get("mods") or []: line(clean(m).upper(),30,bold=False,x=NX,gap=2)
+        if it.get("note"): line("Note: "+clean(it["note"]),30,bold=False,x=NX,gap=2)
+    rule(dash=True)
+    line("Total  $%.2f"%(order.get("total") or 0),32,centre=True)
+    return img.crop((0,0,W,y+10)).point(lambda p:0 if p<140 else 255)
+def _ticket_escpos(img):
+    W,H=img.size; px=img.load(); wb=W//8; out=bytearray(b"\x1b\x40")
+    for y0 in range(0,H,120):
+        y1=min(H,y0+120); rows=bytearray()
+        for yy in range(y0,y1):
+            row=bytearray(wb)
+            for x in range(W):
+                if px[x,yy]==0: row[x>>3]|=0x80>>(x&7)
+            rows+=row
+        h=y1-y0; out+=b"\x1dv0\x00"+bytes([wb&0xff,wb>>8,h&0xff,h>>8])+bytes(rows)
+    out+=b"\x1b\x64\x03"+b"\x1d\x56\x41\x05"                 # feed, cut
+    return bytes(out)
+def _print_order_ticket(order):
+    import socket
+    data=_ticket_escpos(_ticket_image(order))
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
-        s.settimeout(5); s.connect((settings["printer_ip"],PRINTER_PORT)); s.sendall(bytes(o))
+        s.settimeout(8); s.connect((settings["printer_ip"],PRINTER_PORT)); s.sendall(data)
 @app.route("/api/print_order",methods=["POST"])
 def api_print_order():
     oid=str((request.get_json(silent=True) or {}).get("id","") or "")
