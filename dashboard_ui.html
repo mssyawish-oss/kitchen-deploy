@@ -1795,7 +1795,7 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
 /* catering / large order popup */
 #order-alert{display:none;position:fixed;inset:0;z-index:455;background:rgba(4,5,10,.78);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:20px;}
 #order-alert.show{display:flex;}
-.oa-inner{display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow-y:auto;width:100%;max-width:440px;}
+.oa-inner{width:100%;max-width:96vw;}#order-alert-cards{display:flex;flex-direction:row;align-items:stretch;gap:14px;overflow-x:auto;padding:6px 2px 10px;-webkit-overflow-scrolling:touch;}#order-alert-cards .oa-card{flex:0 0 340px;max-width:86vw;display:flex;flex-direction:column;max-height:82vh;box-sizing:border-box;}#order-alert-cards .oa-card:first-child{margin-left:auto;}#order-alert-cards .oa-card:last-child{margin-right:auto;}#order-alert-cards .oa-items{flex:1 1 auto;min-height:0;max-height:32vh;}#order-alert-cards .oa-btns{flex:0 0 auto;}
 .oa-card{background:linear-gradient(180deg,#241a12,#15100a);border:2px solid var(--amber);border-radius:var(--radius-lg);padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.65);animation:prodoff-pulse 1.5s ease-in-out infinite;}
 .oa-badge{font-size:var(--fs-md);font-weight:800;letter-spacing:.06em;color:var(--amber);text-transform:uppercase;text-align:center;margin-bottom:4px;}
 .oa-name{font-size:22px;font-weight:800;color:#fff;text-align:center;}
@@ -3415,7 +3415,7 @@ const _ALARM_DEF={
  prepimportant:{label:'Important prep reminders',color:'#f97316',interval:6000,bundled:true,desc:'Prep items ticked “Play a sound”.'},
  ktimer:{label:'Kitchen timer finished',color:'#ff3333',interval:600,desc:'A kitchen timer on the Prep page reaches zero.'},
  rotstopped:{label:'Rotisserie not spinning',color:'#ef4444',interval:600,desc:'The rotisserie looks stopped.'},
- catering:{label:'Catering order',color:'#f59e0b',interval:2000,desc:'A catering order is due.'},
+ catering:{label:'Catering order',color:'#f59e0b',interval:7000,bundled:true,desc:'A catering order is due.'},
  service:{label:'Reminders — tasks / prep / orders',color:'#7c5cff',interval:700,desc:'Task, prep, job and supplier order reminders.'},
  walkin:{label:'Customer waiting, nobody serving',color:'#22d3ee',interval:1400,desc:'A customer is at the counter and no staff are in the service area.'},
  checklist:{label:'Checklist tasks (front of house)',color:'#60a5fa',interval:2800,desc:'Timed checklist task reminders.'},
