@@ -9500,7 +9500,7 @@ function renderOrdersPage(){
   const cater=(_ordersData.cater||[]),cids=new Set(cater.map(o=>o.id));
   const store=(_ordersData.board||[]).filter(o=>!cids.has(o.id)),cfg=(_ordersData.cfg||{});
   let list;
-  if(_ordView==='cater')list=cater.map(o=>Object.assign({_c:1},o));
+  if(_ordView==='cater'){const t=o=>new Date(o.due||o.created||0).getTime()||0;list=cater.map(o=>Object.assign({_c:1},o)).sort((a,b)=>t(a)-t(b));}
   else if(_ordView==='store')list=store;
   else{const t=o=>new Date((o.sched&&o.due)?o.due:(o.created||0)).getTime()||0;list=cater.map(o=>Object.assign({_c:1},o)).concat(store).sort((a,b)=>t(a)-t(b));}
   if(cnt)cnt.textContent=list.length?(list.length+(_ordView==='cater'?' catering':' open')):'';

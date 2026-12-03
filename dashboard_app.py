@@ -1952,7 +1952,7 @@ def _orders_refresh(cfg):
             if not (_parse_dt(m.get("due")) and (now-_parse_dt(m["due"])).total_seconds()>3*3600)]   # gone 3 h after pickup
     man_ids={m["id"] for m in (CATER_MANUAL_LIVE.get("list") or [])}
     tickets=[b for b in tickets if b["id"] not in man_ids]
-    cater_list=sorted([dict(b) for b in tickets if _is_cater(b)]+manual,key=lambda x:(x.get("due") or x.get("created") or "9"))
+    cater_list=sorted([dict(b) for b in tickets if _is_cater(b)]+manual,key=lambda x:(_parse_dt(x.get("due") or x.get("created")) or now+timedelta(days=999)).timestamp())
     if enabled and caterOn:
         alert_ids={a["id"] for a in alerts}
         for m in manual:                                   # morning-of alarm for in-store catering
