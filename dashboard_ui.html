@@ -1156,7 +1156,8 @@ body.view-wall .probe-card.p2.sounding .p2-temp{font-size:clamp(50px,9.5vh,96px)
 .pa-badge{font-family:var(--font-mono);font-size:var(--fs-md);font-weight:800;letter-spacing:.12em;color:var(--muted);}
 .pa-name{font-size:var(--fs-lg);font-weight:800;color:var(--text);line-height:1.2;}
 /* live rotisserie view on the probe popup (owner 3 Dec) — recorder ch 8, cropped to the oven glass */
-.pa-cam{position:relative;width:380px;max-width:100%;aspect-ratio:1152/604;overflow:hidden;border-radius:10px;background:#000;}
+.pa-cam{position:relative;width:380px;max-width:100%;height:199px;overflow:hidden;border-radius:10px;background:#000;}
+@supports (aspect-ratio:1/1){.pa-cam{height:auto;aspect-ratio:1152/604;}}
 .pa-cam img{width:100%;height:100%;object-fit:cover;display:block;}   /* live video, cropped on the server to the top 3 spit rows */
 .pa-temp{font-family:var(--font-mono);font-size:60px;font-weight:700;line-height:1;}
 .pa-temp span{font-size:22px;color:var(--muted);margin-left:4px;}
@@ -5908,8 +5909,8 @@ function renderProbes(){
 }
 function renderProbeAlerts(){
   const ov=document.getElementById('probe-alert');if(!ov)return;
-  // suppress on the lock screen (banners cover it) and on the Temp page (cards already visible)
-  if((typeof lockVisible==='function'&&lockVisible())||(typeof _pageActive==='function'&&_pageActive('probes'))){ov.classList.remove('show');_paCamStop();return;}
+  // suppress on the lock screen (banners cover it)
+  if(typeof lockVisible==='function'&&lockVisible()){ov.classList.remove('show');_paCamStop();return;}   // shows on the Temp page too (Marcel 3 Dec 2026: alarm sounded there with no popup)
   const ALERT=['almost','ready','overdone'];
   const active=Object.keys(probeStates).map(k=>parseInt(k)).filter(pid=>{
     const st=probeStates[pid]||{};const sSt=st.status;
