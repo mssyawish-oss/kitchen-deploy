@@ -6423,8 +6423,10 @@ function renderOrd2(){
   ['orun-sups','orun-header','orun-runs','orun-list','orun-send','orun-status','orun-hint','orun-batches','orun-landing','stock-empty'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
   const box=document.getElementById('ord2');if(!box)return;box.style.display='';
   _o2LoadCart();
-  _o2Load(()=>{_o2Sup?_o2RenderSup():_o2RenderLanding();});
+  _o2Load(()=>{_o2Sup?_o2RenderSup():_o2RenderLanding();});_o2LoadLast();
 }
+let _o2Last={};
+function _o2LoadLast(){fetch('/api/order_log').then(r=>r.json()).then(d=>{const m={};((d&&d.orders)||[]).forEach(o=>{if(o.supplier_id&&!m[o.supplier_id])m[o.supplier_id]=o;});_o2Last=m;if(!_o2Sup&&document.getElementById('ord2'))_o2RenderLanding();}).catch(()=>{});}
 function _o2RenderLanding(){
   const box=document.getElementById('ord2');const today=_todayIdx();
   const cards=(_o2Cat.suppliers||[]).map(s=>{
@@ -6437,7 +6439,7 @@ function _o2RenderLanding(){
     const how={website:'Website',fresho:'Fresho',email:'Email',phone:'Phone'}[s.how]||'';
     const logo=s.logo?'<div class="o2-logo '+(s.logo_bg==='dark'?'dk':'')+'"><img src="/static/'+s.logo+'" alt=""></div>':'';
     return '<button class="o2-card'+(due?' due':'')+'" onclick="_o2Open('+_jsq(s.id)+')">'+logo+'<div class="o2-cn">'+_mEsc(s.name)+'</div>'+badge
-      +'<div class="o2-cs">'+_mEsc(s.deliver||'')+'</div>'+(tot.n?'<div class="o2-cart">'+tot.n+' in this order</div>':'')
+      +'<div class="o2-cs">'+_mEsc(s.deliver||'')+'</div>'+(_o2Last[s.id]?'<div class="o2-cs">Last ordered '+_mEsc(String(_o2Last[s.id].at||'').replace(/, \d\d:\d\d$/,'').replace(/ 20\d\d$/,''))+'</div>':'')+(tot.n?'<div class="o2-cart">'+tot.n+' in this order</div>':'')
       +'<div class="o2-ch">'+how+(cnt?' · '+cnt+' items':'')+'</div></button>';}).join('');
   box.innerHTML='<div class="o2-grid">'+cards+'</div>';
 }
@@ -6493,7 +6495,10 @@ function _o2Foot(){
 function _o2Clear(){_dlg({title:'Clear this order?',body:'All amounts for '+_o2Sup.name+' go back to 0.',yesLabel:'Clear',noLabel:'Keep',danger:true,onYes:()=>{_o2Items(_o2Sup.id).forEach(i=>delete _o2Cart[_o2Key(i)]);_o2SaveCart();_o2RenderRows();}});}
 function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).qty).map(i=>{const c=_o2Cart[_o2Key(i)];return {code:i.code||'',name:i.name+(i.spec?' — '+i.spec:''),qty:c.qty,unit:c.uom};});}
 // Next delivery day for this supplier: tomorrow or later, on one of its delivery days (Mon=0).
-function _o2DeliveryDate(s){const dd=s.deliver_days;if(!dd||!dd.length)return null;const d=new Date();for(let k=1;k<=14;k++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);if(dd.includes((x.getDay()+6)%7))return x;}return null;}
+// Earliest delivery: a delivery day at least `lead` days away; if today's cut-off time has passed, one day later.
+function _o2DeliveryDate(s){const dd=s.deliver_days;if(!dd||!dd.length)return null;const d=new Date();let lead=s.lead||1;
+  if(s.cutoff_hm){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');if(hm>s.cutoff_hm)lead+=1;}
+  for(let k=lead;k<=21;k++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);if(dd.includes((x.getDay()+6)%7))return x;}return null;}
 function _o2DateLabel(x){return x?x.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'}):'';}
 function _o2Review(){
   const s=_o2Sup,lines=_o2Lines(s.id),t=_o2Total(s.id);if(!lines.length)return;
