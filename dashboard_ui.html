@@ -1889,6 +1889,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 .o2-m{font-size:var(--fs-sm);color:var(--muted);}
 .o2-usual{background:none;border:none;padding:2px 0;color:var(--muted);font-size:var(--fs-sm);cursor:pointer;text-align:left;}
 .o2-usual b{color:var(--amber);text-decoration:underline dotted;}
+.o2-usual{font-size:var(--fs-md);}.o2-of{color:var(--muted);font-size:var(--fs-sm);}
 .o2-uom{display:flex;border-radius:8px;overflow:hidden;background:var(--surface2);}
 .o2-uom button,.o2-uom span{border:none;background:none;color:var(--muted);font-weight:800;padding:10px 12px;font-size:14px;cursor:pointer;}
 .o2-uom button.on{background:var(--border2);color:var(--text);}
@@ -6385,9 +6386,19 @@ function _o2SaveCart(){try{localStorage.setItem('o2cart',JSON.stringify(_o2Cart)
 function _o2LoadCart(){try{_o2Cart=JSON.parse(localStorage.getItem('o2cart')||'{}')||{};}catch(e){_o2Cart={};}}
 function _o2Key(it){return it.sup+'|'+(it.code||'')+'|'+it.name;}
 function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
-function _o2Usual(it){const u=it.usual||{};const t=String(_todayIdx());if(u[t])return {q:u[t].qty,u:u[t].uom,day:''};if(u['*'])return {q:u['*'].qty,u:u['*'].uom,day:''};
-  const k=Object.keys(u).find(x=>/^\d$/.test(x));if(k)return {q:u[k].qty,u:u[k].uom,day:'on '+_WD[+k]};
-  if(u['~'])return {q:u['~'].qty,u:u['~'].uom,day:(u['~'].every>1?'every ~'+u['~'].every+' weeks':'')};return null;}
+// 'Usual' = real average from the last 3 months of invoices, per ORDER day (Baiada: per DELIVERY day), already
+// rounded to an amount the supplier sells. Shows today's day first; otherwise the supplier's most frequent day.
+const _O2_DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function _o2Usual(it){const u=it.usual||{};const s=_o2Sup||{};
+  const deliv=s.usual_basis==='delivery';let d=_todayIdx();
+  if(deliv){const x=_o2DeliveryDate(s);if(x)d=(x.getDay()+6)%7;}
+  const tag=function(k){return deliv?('for '+_O2_DAYS[+k]+' deliveries'):('on '+_O2_DAYS[+k]+' orders');};
+  if(u[String(d)])return {q:u[d].qty,u:u[d].uom,day:tag(d),of:u[d].n+' of '+u[d].N};
+  if(u['~'])return {q:u['~'].qty,u:u['~'].uom,day:'per order',of:u['~'].n+' of '+u['~'].N+' orders'};
+  if(u['*'])return {q:u['*'].qty,u:u['*'].uom,day:'',of:''};
+  const ks=Object.keys(u).filter(x=>/^\d$/.test(x)).sort((a,b)=>(u[b].n-u[a].n));
+  if(ks.length){const k=ks[0];return {q:u[k].qty,u:u[k].uom,day:tag(k),of:u[k].n+' of '+u[k].N};}
+  return null;}
 function _o2Price(it,uom){const p=it.price||{};if(p[uom]!=null)return p[uom];if(uom==='CTN'&&it.ctn&&p.UNIT!=null)return Math.round(p.UNIT*it.ctn*100)/100;return null;}
 function _o2Total(sid){let t=0,n=0,unk=0,qt=0;const mq=((_o2Cat.suppliers||[]).find(x=>x.id===sid)||{}).min_qty;_o2Items(sid).forEach(it=>{const c=_o2Cart[_o2Key(it)];if(!c||!c.qty)return;n++;if(mq&&c.uom===mq.uom)qt+=c.qty;const pr=_o2Price(it,c.uom);if(pr==null)unk++;else t+=pr*c.qty;});return {t,n,unk,qt};}
 function _o2Money(v){return '$'+(Math.round(v*100)/100).toFixed(2);}
@@ -6471,7 +6482,7 @@ function _o2RenderRows(){
     const img=it.img?'<img src="/static/'+it.img+'" alt="">':'<span>'+_mEsc((it.name||'?').charAt(0))+'</span>';
     const uoms=(it.uoms||[]).length>1?'<div class="o2-uom">'+it.uoms.map(u=>'<button class="'+(u===c.uom?'on':'')+'" onclick="_o2Uom('+_jsq(k)+','+_jsq(u)+')">'+_mEsc(u)+'</button>').join('')+'</div>':'<div class="o2-uom one"><span>'+_mEsc((it.uoms||[''])[0])+'</span></div>';
     const meta=[it.code,it.brand,(it.ctn?'CTN = '+it.ctn:''),it.spec].filter(Boolean).join(' · ');
-    const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' '+us.day:'')+'</button>':'';
+    const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' '+_mEsc(us.day):'')+(us.of?' <span class="o2-of">· '+_mEsc(us.of)+'</span>':'')+'</button>':'';
     return '<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div>'+usual+'</div>'
       +uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'" onclick="_o2Type('+_jsq(k)+')">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div>'
       +'<div class="o2-pr">'+(pr!=null?(c.qty?_o2Money(pr*c.qty):'')+'<small>'+_o2Money(pr)+' / '+_mEsc(c.uom)+'</small>':'')+'</div></div>';}).join('')||'<div class="empty-state" style="padding:24px;">Nothing here.</div>';
