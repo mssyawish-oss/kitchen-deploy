@@ -13196,48 +13196,71 @@ def api_print_order():
     except Exception as e: return jsonify({"ok":False,"error":str(e)})
     return jsonify({"ok":True})
 
-_POS_RECENT={"ts":0,"rows":[]}
-@app.route("/api/pos_recent")
-def api_pos_recent():
-    """Recent in-store orders (paid AND unpaid) for the 'mark as catering' picker - last 31 days (Marcel 3 Dec), newest first."""
-    if time.time()-_POS_RECENT["ts"]<90 and _POS_RECENT["rows"] and not request.args.get("fresh"):
-        return jsonify({"ok":True,"rows":_mark_rows(_POS_RECENT["rows"])})
+# In-store orders for the "make an in-store order a catering order" list (last 31 days). Kept ready in the
+# background (Marcel 3 Dec 2026: the list took ~20 s to open): one full fetch at start + every 6 h, then every
+# minute only the orders Square changed since the last sync (new sales, newly paid ones). Opening the list is instant.
+_POS_RECENT={"ts":0,"full":0,"sync":None,"by":{},"busy":False,"err":""}
+def _pos_row(o):
+    src=((o.get("source") or {}).get("name") or "").strip()
+    if src.lower() in _SKIP_PICK_SRC: return None
+    if (o.get("state") or "").upper() not in ("OPEN","COMPLETED"): return None
+    items,n=_ord_items(o)
+    if not items: return None
+    try: total=round(float((o.get("total_money") or {}).get("amount") or 0)/100.0,2)
+    except (TypeError,ValueError): total=0.0
+    paid,owe=_ord_paid(o,total)
+    rname=phone=""
+    for fu in o.get("fulfillments") or []:
+        rec=((fu.get("pickup_details") or {}).get("recipient") or (fu.get("delivery_details") or {}).get("recipient") or {})
+        rname=rname or rec.get("display_name") or ""; phone=phone or rec.get("phone_number") or ""
+    return {"id":o["id"],"label":(o.get("ticket_name") or "").strip() or rname or ("#"+o["id"][-5:]),
+            "cust":rname,"phone":phone,"created":o.get("created_at"),"total":total,"paid":paid,"due_amt":owe,
+            "items":items,"icount":n,"src":src or "Point of Sale"}
+def _pos_sync(full=False):
     cfg=db.get("square_config",{}) or {}
     hdr,loc=_sq_hdr_loc(cfg)
-    if not hdr: return jsonify({"ok":False,"error":"Square not connected","rows":[]})
-    begin=(datetime.now(timezone.utc)-timedelta(days=31)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if not hdr: _POS_RECENT["err"]="Square not connected"; return
+    now=datetime.now(timezone.utc)
+    full=full or not _POS_RECENT["by"] or not _POS_RECENT["sync"]
+    if full: fld,begin,states="created_at",now-timedelta(days=31),["OPEN","COMPLETED"]
+    else: fld,begin,states="updated_at",_POS_RECENT["sync"]-timedelta(minutes=10),["OPEN","COMPLETED","CANCELED"]
     raw=[]; cursor=None
-    try:
-        for _pg in range(20):
-            q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":["OPEN","COMPLETED"]}},
-               "sort":{"sort_field":"CREATED_AT","sort_order":"DESC"}},"limit":500}
-            if cursor: q["cursor"]=cursor
-            req=urllib.request.Request(SQUARE_BASE+"/v2/orders/search",data=json.dumps(q).encode(),headers=hdr)
-            with urllib.request.urlopen(req,timeout=15,context=SSL_CTX) as r: data=json.loads(r.read().decode())
-            raw+=data.get("orders") or []; cursor=data.get("cursor")
-            if not cursor: break
-    except Exception as e: return jsonify({"ok":False,"error":str(e)[:160],"rows":[]})
+    for _pg in range(25):
+        q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{fld:{"start_at":begin.strftime("%Y-%m-%dT%H:%M:%SZ")}},"state_filter":{"states":states}},
+           "sort":{"sort_field":fld.upper(),"sort_order":"DESC"}},"limit":500}
+        if cursor: q["cursor"]=cursor
+        req=urllib.request.Request(SQUARE_BASE+"/v2/orders/search",data=json.dumps(q).encode(),headers=hdr)
+        with urllib.request.urlopen(req,timeout=20,context=SSL_CTX) as r: data=json.loads(r.read().decode())
+        raw+=data.get("orders") or []; cursor=data.get("cursor")
+        if not cursor: break
+    by={} if full else dict(_POS_RECENT["by"])
+    for o in raw:
+        r=_pos_row(o)
+        if r: by[o["id"]]=r
+        else: by.pop(o.get("id"),None)
+    cut=(now-timedelta(days=31)).isoformat()
+    by={k:v for k,v in by.items() if (_parse_dt(v.get("created")) or now).isoformat()>=cut}
+    _POS_RECENT.update({"by":by,"sync":now,"ts":time.time(),"err":""})
+    if full: _POS_RECENT["full"]=time.time()
+def pos_cache_loop():
+    time.sleep(20)
+    while True:
+        try: _pos_sync(full=(time.time()-_POS_RECENT["full"]>6*3600))
+        except Exception as e: _POS_RECENT["err"]=str(e)[:160]; print("pos_cache:",str(e)[:120])
+        time.sleep(60)
+@app.route("/api/pos_recent")
+def api_pos_recent():
+    """In-store orders (paid AND unpaid), last 31 days, newest first - served from the background copy."""
+    if not _POS_RECENT["by"]:
+        try: _pos_sync(full=True)                       # first open right after a restart
+        except Exception as e: return jsonify({"ok":False,"error":str(e)[:160],"rows":[]})
     man=db.get("cater_manual") or {}
     online_cater={b["id"] for b in (ORDERS_LIVE.get("cater") or []) if not b.get("manual")}
-    rows=[]
-    for o in raw:
-        src=((o.get("source") or {}).get("name") or "").strip()
-        if src.lower() in _SKIP_PICK_SRC or o.get("id") in online_cater: continue
-        items,n=_ord_items(o)
-        if not items: continue
-        try: total=round(float((o.get("total_money") or {}).get("amount") or 0)/100.0,2)
-        except (TypeError,ValueError): total=0.0
-        paid,owe=_ord_paid(o,total)
-        rname=phone=""
-        for fu in o.get("fulfillments") or []:
-            rec=((fu.get("pickup_details") or {}).get("recipient") or (fu.get("delivery_details") or {}).get("recipient") or {})
-            rname=rname or rec.get("display_name") or ""; phone=phone or rec.get("phone_number") or ""
-        rows.append({"id":o["id"],"label":(o.get("ticket_name") or "").strip() or rname or ("#"+o["id"][-5:]),
-                     "cust":rname,"phone":phone,"created":o.get("created_at"),"total":total,"paid":paid,"due_amt":owe,
-                     "items":items,"icount":n,"src":src or "Point of Sale","marked":o["id"] in man,
-                     "rcpt":(o.get("id") or "")[:4]})
-    _POS_RECENT.update({"ts":time.time(),"rows":rows})
-    return jsonify({"ok":True,"rows":rows})
+    rows=sorted((r for r in _POS_RECENT["by"].values() if r["id"] not in online_cater),key=lambda r:r.get("created") or "",reverse=True)
+    out=[{"id":r["id"],"label":r["label"],"cust":r["cust"],"phone":r["phone"],"created":r["created"],"total":r["total"],
+          "paid":r["paid"],"due_amt":r["due_amt"],"it":", ".join("%s× %s"%(x.get("q",1),x.get("n","")) for x in r["items"]),
+          "marked":r["id"] in man} for r in rows]
+    return jsonify({"ok":True,"rows":out})
 def _mark_rows(rows):
     man=db.get("cater_manual") or {}
     return [dict(r,marked=r["id"] in man) for r in rows]
@@ -13251,7 +13274,7 @@ def api_cater_mark():
         return jsonify({"ok":False,"error":"Name, phone, date and time are all needed"})
     try: due=datetime.strptime(date+" "+tm,"%Y-%m-%d %H:%M").astimezone()
     except ValueError: return jsonify({"ok":False,"error":"Date or time not valid"})
-    src=next((r for r in (_POS_RECENT.get("rows") or []) if r["id"]==oid),None)
+    src=(_POS_RECENT.get("by") or {}).get(oid)
     with data_lock:
         man=dict(db.get("cater_manual") or {}); old=man.get(oid) or {}
         m=dict(old)
@@ -15106,6 +15129,7 @@ if __name__=="__main__":
     threading.Thread(target=report_loop,daemon=True).start()
     threading.Thread(target=pl_report_loop,daemon=True).start()
     threading.Thread(target=reminder_loop,daemon=True).start()
+    threading.Thread(target=pos_cache_loop,daemon=True).start()   # in-store orders list kept ready (catering picker)
     if _slips_enabled(): threading.Thread(target=slip_loop,daemon=True).start()   # combo box slips (server only)
     if _slips_enabled(): threading.Thread(target=ck_loop,daemon=True).start()                      # chicken slips when a Chicken KDS ticket is cleared
     # morning auto-switch-on writes to LIVE Square — server only, never a dev copy

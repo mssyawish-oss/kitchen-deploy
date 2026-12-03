@@ -1780,6 +1780,8 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
 .oc-note{margin-top:6px;font-size:var(--fs-md);color:var(--text);font-weight:700;}
 .oc-card .ord-items{margin-top:8px;border-top:1px solid var(--border2);padding-top:8px;}
 .oc-btn{background:transparent;border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;margin-left:6px;}
+.cp-spin{width:34px;height:34px;margin:0 auto 12px;border:4px solid var(--border2);border-top-color:var(--amber,#f59e0b);border-radius:50%;animation:cpspin .8s linear infinite;}
+@keyframes cpspin{to{transform:rotate(360deg)}}
 .cp-row{display:flex;gap:10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--border2);cursor:pointer;}
 .cp-row:hover{background:rgba(255,255,255,.04);}
 .cp-row .l{flex:1;min-width:0;}
@@ -2203,7 +2205,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       <div class="pdp-bot" id="pdp-bot"></div>
     </div>
     <div class="page" id="page-orders">
-      <div class="page-header"><div class="page-title">Orders</div><div class="ord-seg" id="ord-seg"><button data-v="cater" class="on" onclick="setOrdView('cater')">Catering</button><button data-v="store" onclick="setOrdView('store')">In-store</button><button data-v="both" onclick="setOrdView('both')">Both</button></div><div class="row" style="gap:10px;margin-left:auto;align-items:center;"><span id="orders-count" style="font-size:var(--fs-md);color:var(--muted);"></span><button class="btn btn-primary" onclick="openCaterPick()">+ In-store catering</button></div></div>
+      <div class="page-header"><div class="page-title">Orders</div><div class="ord-seg" id="ord-seg"><button data-v="cater" class="on" onclick="setOrdView('cater')">Catering</button><button data-v="store" onclick="setOrdView('store')">In-store</button><button data-v="both" onclick="setOrdView('both')">Both</button></div><div class="row" style="gap:10px;margin-left:auto;align-items:center;"><span id="orders-count" style="font-size:var(--fs-md);color:var(--muted);"></span><button class="btn btn-primary" onclick="openCaterPick()">+ Make an in-store order catering</button></div></div>
       <div id="orders-grid" class="orders-grid"></div>
       <div id="orders-empty" class="empty-state" style="display:none;padding:40px 18px;text-align:center;"><div style="font-size:var(--fs-lg);color:var(--text);font-weight:600;">No open orders</div></div>
     </div>
@@ -9524,9 +9526,11 @@ function renderOrdersPage(){
 // ── In-store catering picker + details form ──
 let _cpRows=[],_cpSel=null;
 function _cpWhen(iso){const d=new Date(iso);if(isNaN(d))return'';return _ocDay(d).replace('Tomorrow · ','')+' '+_ocTime(d);}
-function openCaterPick(){_cpSel=null;document.getElementById('cpick-title').textContent='In-store catering';
-  document.getElementById('cpick-body').innerHTML='<div style="padding:20px;color:var(--muted);">Loading…</div>';openModal('cpick-modal');
-  fetch('/api/pos_recent').then(r=>r.json()).then(d=>{_cpRows=d.rows||[];_cpList(d.ok?'':(d.error||'Could not load orders'));}).catch(()=>_cpList('Could not load orders'));}
+function openCaterPick(){_cpSel=null;document.getElementById('cpick-title').textContent='Pick the in-store order';
+  const t0=Date.now();const tick=()=>{const el=document.getElementById('cp-wait');if(el)el.textContent=Math.round((Date.now()-t0)/1000)+'s';};
+  document.getElementById('cpick-body').innerHTML='<div style="padding:30px 20px;text-align:center;color:var(--text);font-size:var(--fs-lg);font-weight:700;"><div class="cp-spin"></div>Loading orders, please wait… <span id="cp-wait" style="color:var(--muted);font-weight:600;">0s</span></div>';openModal('cpick-modal');
+  const iv=setInterval(tick,1000);
+  fetch('/api/pos_recent').then(r=>r.json()).then(d=>{clearInterval(iv);_cpRows=d.rows||[];_cpList(d.ok?'':(d.error||'Could not load orders'));}).catch(()=>{clearInterval(iv);_cpList('Could not load orders');});}
 function _cpList(err){const b=document.getElementById('cpick-body');if(!b)return;
   if(err){b.innerHTML='<div style="padding:20px;color:#ef4444;">'+_mEsc(err)+'</div>';return;}
   if(!_cpRows.length){b.innerHTML='<div style="padding:20px;color:var(--muted);">No in-store orders in the last month</div>';return;}
@@ -9534,11 +9538,11 @@ function _cpList(err){const b=document.getElementById('cpick-body');if(!b)return
 function _cpFilter(){const el=document.getElementById('cp-list');if(!el)return;const q=((document.getElementById('cp-q')||{}).value||'').trim().toLowerCase();
   const qd=q.replace(/[^0-9]/g,'');
   const hit=[];for(let i=0;i<_cpRows.length&&hit.length<150;i++){const r=_cpRows[i];
-    if(q){const t=(r.label+' '+(r.cust||'')+' '+(r.items||[]).map(x=>x.n).join(' ')+' '+(+r.total||0).toFixed(2)).toLowerCase();const ph=(r.phone||'').replace(/[^0-9]/g,'');
+    if(q){const t=(r.label+' '+(r.cust||'')+' '+(r.it||'')+' '+(+r.total||0).toFixed(2)).toLowerCase();const ph=(r.phone||'').replace(/[^0-9]/g,'');
       if(!(t.includes(q)||(qd.length>=4&&ph.includes(qd))||String(r.label).toLowerCase()===q))continue;}
     hit.push(i);}
   el.innerHTML=hit.length?hit.map(i=>{const r=_cpRows[i];
-    const it=(r.items||[]).map(x=>x.q+'× '+x.n).join(', ');
+    const it=r.it||(r.items||[]).map(x=>x.q+'× '+x.n).join(', ');
     return '<div class="cp-row" onclick="_cpPick('+i+')"><div class="l"><div class="n">'+_mEsc(r.label)+(r.marked?' <span class="ord-tag sched">CATERING</span>':'')+'</div><div class="i">'+_mEsc(_cpWhen(r.created))+' · '+_mEsc(it)+'</div></div><div class="r">$'+(r.total||0).toFixed(2)+'<br><span class="oc-paid '+(r.paid?'ok">PAID':'no">NOT PAID')+'</span></div></div>';}).join(''):'<div style="padding:20px;color:var(--muted);">No match</div>';}
 function _cpPick(i){const r=_cpRows[i];if(!r)return;const ex=(_ordersData.cater||[]).find(o=>o.id===r.id&&o.manual);_cpForm(r,ex);}
 function openCaterEdit(id){const ex=(_ordersData.cater||[]).find(o=>o.id===id);if(!ex)return;_cpForm(null,ex);openModal('cpick-modal');}
@@ -9550,7 +9554,7 @@ function _cpForm(r,ex){
   const paid=src.paid!==false;
   document.getElementById('cpick-title').textContent=(ex?'Catering order':'Mark as catering')+' — $'+(+src.total||0).toFixed(2);
   document.getElementById('cpick-body').innerHTML=
-   '<div style="display:flex;gap:8px;align-items:center;"><span class="oc-paid '+(paid?'ok">PAID':'no">NOT PAID'+((src.due_amt||0)>0?' $'+(+src.due_amt).toFixed(2):''))+'</span><span style="color:var(--muted);font-size:var(--fs-sm);">'+_mEsc((src.items||[]).map(x=>x.q+'× '+x.n).join(', '))+'</span></div>'+
+   '<div style="display:flex;gap:8px;align-items:center;"><span class="oc-paid '+(paid?'ok">PAID':'no">NOT PAID'+((src.due_amt||0)>0?' $'+(+src.due_amt).toFixed(2):''))+'</span><span style="color:var(--muted);font-size:var(--fs-sm);">'+_mEsc(src.it||(src.items||[]).map(x=>x.q+'× '+x.n).join(', '))+'</span></div>'+
    '<div class="cp-f">'+
    '<label class="full" id="cpf-name-l">Customer name<input class="input" id="cpf-name" value="'+_mEsc(name)+'"></label>'+
    '<label class="full" id="cpf-phone-l">Phone<input class="input" id="cpf-phone" type="tel" value="'+_mEsc(phone)+'"></label>'+
