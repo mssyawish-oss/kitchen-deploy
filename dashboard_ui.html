@@ -1891,7 +1891,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 .o2-m{font-size:var(--fs-sm);color:var(--muted);}
 .o2-usual{background:none;border:none;padding:2px 0;color:var(--muted);font-size:var(--fs-sm);cursor:pointer;text-align:left;}
 .o2-usual b{color:var(--amber);text-decoration:underline dotted;}
-.o2-usual{font-size:var(--fs-md);}.o2-of{color:var(--muted);font-size:var(--fs-sm);}
+.o2-usual{font-size:var(--fs-md);}
 .o2-uom{display:flex;border-radius:8px;overflow:hidden;background:var(--surface2);}
 .o2-uom button,.o2-uom span{border:none;background:none;color:var(--muted);font-weight:800;padding:10px 12px;font-size:14px;cursor:pointer;}
 .o2-uom button.on{background:var(--border2);color:var(--text);}
@@ -1899,7 +1899,11 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 .o2-qty button{width:48px;height:48px;border-radius:10px;border:none;background:var(--surface2);color:var(--text);font-size:26px;font-weight:800;cursor:pointer;}
 .o2-qty span{min-width:48px;text-align:center;font-size:22px;font-weight:800;cursor:pointer;border-bottom:2px dashed var(--border2);}.o2-qty span.z{color:var(--muted);}
 .o2-pr{width:96px;text-align:right;font-weight:700;}.o2-pr small{display:block;font-weight:400;font-size:12px;color:var(--muted);}
-.o2-foot{position:sticky;bottom:0;background:var(--bg);padding:8px 0 4px;}
+.o2-foot{position:sticky;bottom:-16px;background:var(--surface);border-top:1px solid var(--border2);padding:10px 16px 16px;margin:0 -16px -16px;z-index:3;}
+@media(max-width:600px){.o2-foot{bottom:-10px;padding:10px 10px 10px;margin:0 -10px -10px;}}
+.o2-cat{font-size:var(--fs-sm);font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--amber);padding:14px 4px 6px;border-bottom:1px solid var(--border2);margin-bottom:8px;}
+.o2-ctl{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}.o2-ctl1{display:flex;align-items:center;gap:12px;}
+.o2-ctl .o2-usual{text-align:right;padding:0;}
 .o2-fbar{display:flex;align-items:center;gap:10px;}.o2-fbar>div{flex:1;}
 .o2-warn{background:var(--red);color:#fff;font-weight:800;border-radius:8px;padding:8px 12px;margin-bottom:6px;}
 .o2-rev-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;}
@@ -6387,6 +6391,7 @@ function _o2Load(cb){if(_o2Cat)return cb();fetch('/static/order_catalog.json?_='
 function _o2SaveCart(){try{localStorage.setItem('o2cart',JSON.stringify(_o2Cart));}catch(e){}}
 function _o2LoadCart(){try{_o2Cart=JSON.parse(localStorage.getItem('o2cart')||'{}')||{};}catch(e){_o2Cart={};}}
 function _o2Key(it){return it.sup+'|'+(it.code||'')+'|'+it.name;}
+const _O2_SEC_ORDER=['Frozen','Chilled','Dairy','Meat','Sauces & Dressings','Spices & Seasonings','Tins & Jars','Dry Food','Beverages','Fruit & Veg','Packaging','Cleaning',''];
 function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
 // 'Usual' = real average from the last 3 months of invoices, per ORDER day (Baiada: per DELIVERY day), already
 // rounded to an amount the supplier sells. Shows today's day first; otherwise the supplier's most frequent day.
@@ -6394,9 +6399,9 @@ const _O2_DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','S
 function _o2Usual(it){const u=it.usual||{};const s=_o2Sup||{};
   const deliv=s.usual_basis==='delivery';let d=_todayIdx();
   if(deliv){const x=_o2DeliveryDate(s);if(x)d=(x.getDay()+6)%7;}
-  const tag=function(k){return deliv?('for '+_O2_DAYS[+k]+' deliveries'):('on '+_O2_DAYS[+k]+' orders');};
+  const tag=function(k){return deliv?('for '+_O2_DAYS[+k]):('on '+_O2_DAYS[+k]);};
   if(u[String(d)])return {q:u[d].qty,u:u[d].uom,day:tag(d),of:u[d].n+' of '+u[d].N};
-  if(u['~'])return {q:u['~'].qty,u:u['~'].uom,day:'per order',of:u['~'].n+' of '+u['~'].N+' orders'};
+  if(u['~'])return {q:u['~'].qty,u:u['~'].uom,day:'',of:u['~'].n+' of '+u['~'].N+' orders'};
   if(u['*'])return {q:u['*'].qty,u:u['*'].uom,day:'',of:''};
   const ks=Object.keys(u).filter(x=>/^\d$/.test(x)).sort((a,b)=>(u[b].n-u[a].n));
   if(ks.length){const k=ks[0];return {q:u[k].qty,u:u[k].uom,day:tag(k),of:u[k].n+' of '+u[k].N};}
@@ -6496,14 +6501,19 @@ function _o2RenderRows(){
   if(q)its=its.filter(i=>(i.name+' '+(i.code||'')+' '+(i.brand||'')+' '+(i.alias||'')).toLowerCase().includes(q));
   else if(its.some(i=>i.list==='fav'))its=its.filter(i=>_o2List==='fav'?i.list==='fav':i.pantry);
   if(s.auto&&!its.length){el.innerHTML='';_o2Foot();return;}
+  const _secs=[];its.forEach(i=>{const x=i.section||'';if(!_secs.includes(x))_secs.push(x);});
+  const _ord=_O2_SEC_ORDER;_secs.sort((a,b)=>{const ia=_ord.indexOf(a),ib=_ord.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b);});
+  const _grp=_secs.length>1||(_secs[0]||'')!=='';
+  its=[].concat(..._secs.map(x=>its.filter(i=>(i.section||'')===x)));let _last=null;
   el.innerHTML=its.map(it=>{
+    const _h=(_grp&&(it.section||'')!==_last)?'<div class="o2-cat">'+_mEsc((_last=(it.section||''))||'Other')+'</div>':'';
     const k=_o2Key(it),c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};const us=_o2Usual(it);const pr=_o2Price(it,c.uom);
     const img=it.img?'<img src="/static/'+it.img+'" alt="">':'<span>'+_mEsc((it.name||'?').charAt(0))+'</span>';
     const uoms=(it.uoms||[]).length>1?'<div class="o2-uom">'+it.uoms.map(u=>'<button class="'+(u===c.uom?'on':'')+'" onclick="_o2Uom('+_jsq(k)+','+_jsq(u)+')">'+_mEsc(u)+'</button>').join('')+'</div>':'<div class="o2-uom one"><span>'+_mEsc((it.uoms||[''])[0])+'</span></div>';
     const meta=[it.code,it.brand,(it.ctn?'CTN = '+it.ctn:''),it.spec].filter(Boolean).join(' · ');
-    const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' '+_mEsc(us.day):'')+(us.of?' <span class="o2-of">· '+_mEsc(us.of)+'</span>':'')+'</button>':'';
-    return '<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div>'+usual+'</div>'
-      +uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'" onclick="_o2Type('+_jsq(k)+')">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div>'
+    const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' '+_mEsc(us.day):'')+'</button>':'';
+    return _h+'<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div></div>'
+      +'<div class="o2-ctl"><div class="o2-ctl1">'+uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'" onclick="_o2Type('+_jsq(k)+')">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div></div>'+usual+'</div>'
       +'<div class="o2-pr">'+(pr!=null?(c.qty?_o2Money(pr*c.qty):'')+'<small>'+_o2Money(pr)+' / '+_mEsc(c.uom)+'</small>':'')+'</div></div>';}).join('')||'<div class="empty-state" style="padding:24px;">Nothing here.</div>';
   _o2Foot();
 }
