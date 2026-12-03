@@ -2143,6 +2143,34 @@ def square_poll_loop():
         time.sleep(3)   # how fast a KDS-bump clears the alarm; 3s is snappy without risking Square rate limits
 
 app=Flask(__name__)
+# ---- speed (3 Dec): gzip page + JSON for the tablets, and keep the constant polling out of the log ----
+import gzip as _gzip, logging as _logging
+@app.after_request
+def _gzip_resp(resp):
+    try:
+        if (resp.status_code!=200 or resp.direct_passthrough or resp.is_streamed or resp.headers.get("Content-Encoding")
+            or "gzip" not in (request.headers.get("Accept-Encoding") or "").lower()): return resp
+        mt=resp.mimetype or ""
+        if not (mt in ("application/json","text/html","application/javascript","text/css","text/plain") ): return resp
+        data=resp.get_data()
+        if len(data)<1500: return resp
+        resp.set_data(_gzip.compress(data,5))
+        resp.headers["Content-Encoding"]="gzip"; resp.headers["Content-Length"]=str(len(resp.get_data()))
+        resp.headers.add("Vary","Accept-Encoding")
+    except Exception: pass
+    return resp
+_QUIET_PATHS=("/temps","/api/orders","/api/order_status","/api/product_jobs","/api/data","/api/display_status",
+              "/api/products_offline","/api/version","/api/niimbot_status","/api/dev_seen","/api/ck_status",
+              "/api/gemini_health","/api/selfupdate_status","/api/cam/","/static/","/api/pos_img","/api/order_log")
+class _QuietPoll(_logging.Filter):
+    def filter(self,rec):
+        try:
+            m=rec.getMessage()
+            if '" 200 ' not in m and '" 304 ' not in m: return True   # errors always logged
+            q=m.find('"'); line=m[q+1:].split(" ")
+            return not (len(line)>1 and line[1].split("?")[0].startswith(_QUIET_PATHS))
+        except Exception: return True
+_logging.getLogger("werkzeug").addFilter(_QuietPoll())
 # ── Weekly Books owner login (separate from staff PINs; gates the money page on every network) ──
 import hashlib, secrets as _secrets
 if not db.get("_secret_key"):
@@ -11131,7 +11159,7 @@ def test_print():
 def get_db():
     with data_lock: snap=dict(db)   # consistent shallow snapshot → avoids "dict changed size during iteration" 500s while a POST /api/data updates db concurrently
     # never ship secrets to the browser (Google refresh token, books password hash, session key, camera login)
-    safe={k:v for k,v in snap.items() if k not in ("google_config","books_auth","_secret_key","_pin_salt","camera_config","camera_config_cl","rotcam_config","cameras","sales_stats","books_store","books_fin","thermoworks","clicksend","oven_watch","oven_log")}
+    safe={k:v for k,v in snap.items() if k not in ("google_config","books_auth","_secret_key","_pin_salt","camera_config","camera_config_cl","rotcam_config","cameras","sales_stats","books_store","books_fin","thermoworks","clicksend","oven_watch","oven_log") and k not in _DATA_SKIP}
     # staff PINs never leave the server — screens get a has_pin flag and verify via /api/pin_verify
     safe["staff"]=[{k:v for k,v in st.items() if k not in ("pin","pin_hash")}|{"has_pin":bool(st.get("pin_hash") or st.get("pin"))}
                    for st in (snap.get("staff") or []) if isinstance(st,dict)]
@@ -11182,6 +11210,13 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
               # printer off relay mode and silently broke label printing mid-service.
               "label_printer",
               "foodwatch_log","cater_fired","cater_seen","cater_manual")   # written by the food watcher only; a tablet's stale copy must never put old history back
+# Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
+# ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
+# screen that still holds an old copy can't post it back over the server's newer one.
+_DATA_SKIP=frozenset(("books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log",
+            "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
+            "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
+            "cook_guide","cater_manual"))
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
 def api_pin_verify():
@@ -11219,6 +11254,7 @@ def update_db():
             payload["device_prefs"]=cur
     for k in _SERVER_KEYS:
         if k in payload: payload.pop(k); dropped.append(k)   # server-owned: never take a client's copy
+    for k in _DATA_SKIP: payload.pop(k,None)   # never sent to screens → any copy a screen has is stale
     with data_lock:
         if isinstance(payload.get("staff"),list):
             # merge PIN state: browser rows never carry hashes, so keep what we have; a plaintext 'pin'
