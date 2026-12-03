@@ -15200,7 +15200,7 @@ if __name__=="__main__":
     threading.Thread(target=rotcam_loop,daemon=True).start()
     threading.Thread(target=rotcam_stream_loop,daemon=True).start()
     threading.Thread(target=benchcam_stream_loop,daemon=True).start()
-    threading.Timer(2.0,lambda:webbrowser.open("http://127.0.0.1:8080")).start()
+    # (3 Dec) no longer opens a browser tab on the server at every start - it piled up tabs on the Lenovo after each update; the server needs no page open
     # The Bluetooth probe scan can hard-abort the whole process on a machine/launch context
     # that lacks Bluetooth permission (macOS kills it — Python can't catch that). Set
     # DASH_NO_BLE=1 to skip the probe scan and keep the rest of the dashboard running.
