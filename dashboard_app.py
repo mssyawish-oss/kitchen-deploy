@@ -2161,7 +2161,7 @@ def _gzip_resp(resp):
     return resp
 _QUIET_PATHS=("/temps","/api/orders","/api/order_status","/api/product_jobs","/api/data","/api/display_status",
               "/api/products_offline","/api/version","/api/niimbot_status","/api/dev_seen","/api/ck_status",
-              "/api/gemini_health","/api/selfupdate_status","/api/cam/","/static/","/api/pos_img","/api/order_log")
+              "/api/gemini_health","/api/selfupdate_status","/api/cam/","/static/","/api/pos_img","/api/order_log","/api/order_cart")
 class _QuietPoll(_logging.Filter):
     def filter(self,rec):
         try:
@@ -11209,14 +11209,14 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
               # appData save kept pushing a STALE copy over it — twice on 7 Aug this flipped the
               # printer off relay mode and silently broke label printing mid-service.
               "label_printer",
-              "foodwatch_log","cater_fired","cater_seen","cater_manual")   # written by the food watcher only; a tablet's stale copy must never put old history back
+              "foodwatch_log","cater_fired","cater_seen","cater_manual","order_cart")   # written by the food watcher only; a tablet's stale copy must never put old history back
 # Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
 # ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
 # screen that still holds an old copy can't post it back over the server's newer one.
 _DATA_SKIP=frozenset(("books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
-            "cook_guide","cater_manual"))
+            "cook_guide","cater_manual","order_cart"))
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
 def api_pin_verify():
@@ -13957,8 +13957,9 @@ def send_orders():
         when=f"for delivery on {delivery}" if delivery else "for your next available delivery"
         acct=(sup.get("account") or "").strip()
         nm=(sup.get("name") or "").strip(); nm=nm.title() if nm.isupper() else nm
+        late=(f"This order is after your usual cut-off - please deliver {delivery} if you can, and call {phone} if you can't.\n\n" if (data.get("late") and delivery) else "")
         body=(f"Hi {nm} team,\n\nPlease process the following order from {shop} {when}"+(f" (account {acct})" if acct else "")+":\n\n"
-              f"{lines}\n\n{deliver}\n\nOrder placed: {now}\n\n"
+              f"{lines}\n\n{late}{deliver}\n\nOrder placed: {now}\n\n"
               f"Please reply to confirm this order and the delivery date. If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
         # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
         cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
@@ -13981,6 +13982,43 @@ def _order_log_add(sup,items,days_str):
             db["order_log"]=log[-_ORDER_LOG_KEEP:]; save_data(db)
     except Exception as e:
         print("order_log:",e)
+    _order_cart_clear(sup.get("id"))
+
+# ---- Shared order cart (Marcel 3 Dec): ONE draft per supplier for every screen, kept on the server. Lines change
+# one at a time (no screen overwrites another's whole cart) and the supplier's draft is cleared as soon as its
+# order is emailed or marked as placed from ANY screen. db["order_cart"]={sid:{"t":ms started,"u":ms,"items":{key:{qty,uom}}}}
+def _order_cart_clear(sid):
+    if not sid: return
+    try:
+        with data_lock:
+            c=dict(db.get("order_cart") or {})
+            if sid in c: c.pop(sid); db["order_cart"]=c; save_data(db)
+    except Exception as e: print("order_cart clear:",e)
+@app.route("/api/order_cart",methods=["GET","POST"])
+def api_order_cart():
+    if request.method=="POST":
+        d=request.get_json(silent=True) or {}
+        sid=str(d.get("sid") or "").strip()[:60]
+        if not sid: return jsonify({"ok":False,"error":"no supplier"})
+        now=int(time.time()*1000)
+        with data_lock:
+            c=dict(db.get("order_cart") or {}); old=dict(c.get(sid) or {}); its=dict(old.get("items") or {})
+            had=any((v or {}).get("qty") for v in its.values())
+            if d.get("clear"): its={}
+            else:
+                k=str(d.get("key") or "")[:300]
+                if not k: return jsonify({"ok":False,"error":"no item"})
+                try: q=round(float(d.get("qty") or 0),2)
+                except Exception: q=0
+                q=max(q,0); u=str(d.get("uom") or "")[:20]
+                if q: its[k]={"qty":q,"uom":u}
+                else: its.pop(k,None)
+            if any((v or {}).get("qty") for v in its.values()):
+                c[sid]={"items":its,"u":now,"t":(old.get("t") if had and old.get("t") else now)}
+            else: c.pop(sid,None)
+            db["order_cart"]=c; save_data(db)
+    with data_lock: cart=copy.deepcopy(db.get("order_cart") or {})
+    return jsonify({"ok":True,"cart":cart})
 
 @app.route("/api/order_mark",methods=["POST"])
 def api_order_mark():

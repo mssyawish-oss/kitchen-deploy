@@ -1940,6 +1940,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 .o2-ctl .o2-usual{text-align:right;padding:0;}
 .o2-fbar{display:flex;align-items:center;gap:10px;}.o2-fbar>div{flex:1;}
 .o2-warn{background:var(--red);color:#fff;font-weight:800;border-radius:8px;padding:8px 12px;margin-bottom:6px;}
+.o2-days{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px;}.o2-days button{border:1px solid var(--border);background:var(--surface2);color:var(--text);border-radius:8px;padding:8px 12px;font-size:var(--fs-sm);font-weight:600;}.o2-days button.on{background:#f59e0b;border-color:#f59e0b;color:#111;}.o2-warn.o2-big{font-size:var(--fs-md,16px);font-weight:700;padding:10px 12px;}
 .o2-rev-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;}
 .o2-rev-card{background:var(--card);border-radius:var(--radius-lg);padding:18px;width:min(640px,100%);max-height:85vh;overflow:auto;}
 .o2-rev-h{font-size:var(--fs-lg);margin-bottom:10px;}
@@ -6471,25 +6472,36 @@ function updateStockSummary(){const el=document.getElementById('stock-summary');
 // The old count-and-calculate screen + batches are HIDDEN, not deleted: appData.ordering_classic=true brings them back.
 let _o2Cat=null,_o2Sup=null,_o2List='fav',_o2Search='',_o2Cart={};
 function _o2Load(cb){if(_o2Cat)return cb();fetch('/static/order_catalog.json?_='+Date.now()).then(r=>r.json()).then(d=>{_o2Cat=d;cb();}).catch(()=>{const b=document.getElementById('ord2');if(b)b.innerHTML='<div class="empty-state">Could not load the supplier list.</div>';});}
-function _o2SaveCart(){try{localStorage.setItem('o2cart',JSON.stringify(_o2Cart));}catch(e){}_o2StampCart();}
-// When each supplier's unsent order was started (kept on this screen, survives refresh). Cleared when its cart empties.
-function _o2StampCart(){let T={};try{T=JSON.parse(localStorage.getItem('o2cartT')||'{}')||{};}catch(e){}
-  const has={};Object.keys(_o2Cart).forEach(k=>{if((_o2Cart[k]||{}).qty)has[k.split('|')[0]]=1;});
-  Object.keys(T).forEach(sid=>{if(!has[sid])delete T[sid];});Object.keys(has).forEach(sid=>{if(!T[sid])T[sid]={t:Date.now(),snooze:0};});
-  try{localStorage.setItem('o2cartT',JSON.stringify(T));}catch(e){}}
-// Owner 3 Dec: an order left unsent for 30+ minutes pops a warning (again every 30 min until sent or cleared).
-function _o2CartTick(){_o2LoadCart();_o2StampCart();let T={};try{T=JSON.parse(localStorage.getItem('o2cartT')||'{}')||{};}catch(e){}
-  const now=Date.now();const due=Object.keys(T).filter(sid=>now-T[sid].t>=30*60000&&now>=(T[sid].snooze||0));if(!due.length)return;
+// SHARED order cart (Marcel 3 Dec): one draft per supplier for ALL screens, kept on the server (/api/order_cart).
+// Every +/- is sent line by line; a supplier's draft is cleared everywhere once its order is emailed or marked placed.
+// Old per-screen drafts are thrown away (never loaded again).
+try{localStorage.removeItem('o2cart');localStorage.removeItem('o2cartT');}catch(e){}
+let _o2Srv={},_o2Pend=0,_o2UomPick={},_o2DelivPick={};
+function _o2FromSrv(cart){_o2Srv=cart||{};const m={};Object.keys(_o2Srv).forEach(sid=>{const it=(_o2Srv[sid]||{}).items||{};Object.keys(it).forEach(k=>{m[k]={qty:it[k].qty,uom:it[k].uom};});});
+  Object.keys(_o2UomPick).forEach(k=>{if(!m[k])m[k]={qty:0,uom:_o2UomPick[k]};});_o2Cart=m;}
+function _o2Refresh(){if(document.getElementById('o2-rev')&&document.getElementById('o2-rev').style.display==='flex')return;
+  const box=document.getElementById('ord2');if(!box||box.style.display==='none'||!_o2Cat)return;if(_o2Sup)_o2RenderRows();else _o2RenderLanding();}
+function _o2Sync(cb){fetch('/api/order_cart',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.ok&&!_o2Pend){const before=JSON.stringify(_o2Srv);_o2FromSrv(d.cart);if(cb)cb();else if(JSON.stringify(_o2Srv)!==before)_o2Refresh();}else if(cb)cb();}).catch(()=>{if(cb)cb();});}
+function _o2Post(body){_o2Pend++;fetch('/api/order_cart',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json())
+  .then(d=>{_o2Pend--;if(d&&d.ok&&!_o2Pend){_o2FromSrv(d.cart);_o2Refresh();}}).catch(()=>{_o2Pend--;_toast('Could not save the order change - check the connection');});}
+function _o2Put(k,c){if(c&&c.qty)_o2Cart[k]={qty:c.qty,uom:c.uom};else{delete _o2Cart[k];if(c&&c.uom)_o2UomPick[k]=c.uom;}
+  _o2Post({sid:k.split('|')[0],key:k,qty:(c&&c.qty)||0,uom:(c&&c.uom)||''});}
+function _o2ClearSup(sid){Object.keys(_o2Cart).forEach(k=>{if(k.split('|')[0]===sid)delete _o2Cart[k];});_o2Post({sid:sid,clear:1});}
+// an order left unsent for 30+ minutes pops a warning (again every 30 min until sent or cleared); started-time is shared
+function _o2CartTick(){_o2Sync(function(){let Z={};try{Z=JSON.parse(localStorage.getItem('o2snooze')||'{}')||{};}catch(e){}
+  const now=Date.now();const due=Object.keys(_o2Srv).filter(sid=>{const e=_o2Srv[sid]||{};return e.t&&now-e.t>=30*60000&&now>=(Z[sid]||0);});if(!due.length)return;
   const box=document.getElementById('app-confirm');if(box&&box.style.display==='flex')return;
-  _o2Load(function(){_o2LoadCart();_o2StampCart();const sid=due[0];if(!T[sid])return;
-    const sup=(_o2Cat.suppliers||[]).find(x=>x.id===sid);const n=Object.keys(_o2Cart).filter(k=>k.split('|')[0]===sid&&(_o2Cart[k]||{}).qty).length;if(!sup||!n)return;
-    T[sid].snooze=now+30*60000;try{localStorage.setItem('o2cartT',JSON.stringify(T));}catch(e){}
-    const st=new Date(T[sid].t).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'});
+  _o2Load(function(){const sid=due[0];const e=_o2Srv[sid];if(!e)return;
+    const sup=(_o2Cat.suppliers||[]).find(x=>x.id===sid);const n=Object.keys(e.items||{}).filter(k=>(e.items[k]||{}).qty).length;if(!sup||!n)return;
+    Z[sid]=now+30*60000;try{localStorage.setItem('o2snooze',JSON.stringify(Z));}catch(x){}
+    const st=new Date(e.t).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'});
     _dlg({title:'ORDER NOT SENT — '+sup.name,body:n+' item'+(n>1?'s':'')+' in the order since '+st+'. It has not been sent yet.',yesLabel:'Open order',noLabel:'Later',danger:false,
-      onYes:function(){try{navTo('stock');}catch(e){}setTimeout(function(){try{_o2Open(sid);}catch(e){}},400);}});
-  });}
+      onYes:function(){try{navTo('stock');}catch(x){}setTimeout(function(){try{_o2Open(sid);}catch(x){}},400);}});
+  });});}
 setTimeout(function(){_o2CartTick();setInterval(_o2CartTick,60000);},30000);
-function _o2LoadCart(){try{_o2Cart=JSON.parse(localStorage.getItem('o2cart')||'{}')||{};}catch(e){_o2Cart={};}}
+// while the ordering screen is showing, pick up other screens' changes every 5 s
+setInterval(function(){const b=document.getElementById('ord2');if(b&&b.style.display!=='none'&&document.querySelector('#page-stock.active'))_o2Sync();},5000);
+function _o2LoadCart(){}   // (kept for old callers) the cart now comes from the server - see _o2Sync
 function _o2Key(it){return it.sup+'|'+(it.code||'')+'|'+it.name;}
 const _O2_SEC_ORDER=['Frozen','Chilled','Dairy','Meat','Sauces & Dressings','Spices & Seasonings','Tins & Jars','Dry Food','Beverages','Fruit & Veg','Packaging','Cleaning',''];
 function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
@@ -6498,7 +6510,7 @@ function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
 const _O2_DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 function _o2Usual(it){const u=it.usual||{};const s=_o2Sup||{};
   const deliv=s.usual_basis==='delivery';let d=_todayIdx();
-  if(deliv){const x=_o2DeliveryDate(s);if(x)d=(x.getDay()+6)%7;}
+  if(deliv){const x=_o2DelivFor(s);if(x)d=(x.getDay()+6)%7;}
   const tag=function(k){return deliv?('for '+_O2_DAYS[+k]):('on '+_O2_DAYS[+k]);};
   if(u[String(d)])return {q:u[d].qty,u:u[d].uom,day:tag(d),of:u[d].n+' of '+u[d].N};
   if(u['~'])return {q:u['~'].qty,u:u['~'].uom,day:'',of:u['~'].n+' of '+u['~'].N+' orders'};
@@ -6540,8 +6552,7 @@ setTimeout(function(){_o2RemindTick();setInterval(_o2RemindTick,60000);},20000);
 function renderOrd2(){
   ['orun-sups','orun-header','orun-runs','orun-list','orun-send','orun-status','orun-hint','orun-batches','orun-landing','stock-empty'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
   const box=document.getElementById('ord2');if(!box)return;box.style.display='';
-  _o2LoadCart();
-  _o2Load(()=>{_o2Sup?_o2RenderSup():_o2RenderLanding();});_o2LoadLast();
+  _o2Load(()=>{_o2Sync(()=>{_o2Sup?_o2RenderSup():_o2RenderLanding();});});_o2LoadLast();
 }
 let _o2Last={};
 function _o2LoadLast(){fetch('/api/order_log').then(r=>r.json()).then(d=>{const m={};((d&&d.orders)||[]).forEach(o=>{if(o.supplier_id&&!m[o.supplier_id])m[o.supplier_id]=o;});_o2Last=m;if(!_o2Sup&&document.getElementById('ord2'))_o2RenderLanding();}).catch(()=>{});}
@@ -6585,7 +6596,7 @@ function _o2RenderSup(){
   const all=_o2Items(s.id);const hasLists=all.some(i=>i.list==='fav');
   const tabs=hasLists?('<div class="o2-tabs"><button class="o2-tab'+(_o2List==='fav'?' on':'')+'" onclick="_o2SetList(\'fav\')">&#9733; Favourites ('+all.filter(i=>i.list==='fav').length+')</button>'
       +'<button class="o2-tab'+(_o2List==='pantry'?' on':'')+'" onclick="_o2SetList(\'pantry\')">Pantry ('+all.filter(i=>i.pantry).length+')</button></div>'):'';
-  const info=[_o2Cutoff(s)?'<b>'+_mEsc(_o2Cutoff(s))+'</b>':'',(_o2DeliveryDate(s)?'Delivery '+_mEsc(_o2DateLabel(_o2DeliveryDate(s))):''),s.min_order?(s.min_fee?'Free delivery over <b>$'+s.min_order+'</b>':'Minimum order: <b>$'+s.min_order+'</b>'):'',s.min_qty?'Minimum: <b>'+_mEsc(s.min_qty.label)+'</b>':''].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  const info=[_o2Cutoff(s)?'<b>'+_mEsc(_o2Cutoff(s))+'</b>':'',(s.auto?'':'Delivery '+_mEsc(_o2DateLabel(_o2DelivFor(s)))),s.min_order?(s.min_fee?'Free delivery over <b>$'+s.min_order+'</b>':'Minimum order: <b>$'+s.min_order+'</b>'):'',s.min_qty?'Minimum: <b>'+_mEsc(s.min_qty.label)+'</b>':''].filter(Boolean).join(' &nbsp;·&nbsp; ');
   box.innerHTML='<div class="o2-top"><button class="btn" onclick="_o2Back()">&lsaquo; Suppliers</button><div class="o2-title">'+_mEsc(s.name)+'</div>'+tabs
     +'<input class="input o2-search" placeholder="Search…" value="'+_mEsc(_o2Search)+'" oninput="_o2Search=this.value;_o2RenderRows()"></div>'
     +'<div class="o2-info">'+info+(s.note?'<div class="o2-note">'+_mEsc(s.note)+'</div>':'')+(s.standing?'<div class="o2-stand">Standing order: '+_mEsc(s.standing)+'</div>':'')
@@ -6619,11 +6630,11 @@ function _o2RenderRows(){
 }
 function _o2ItemByKey(k){return (_o2Cat.items||[]).find(i=>_o2Key(i)===k);}
 function _o2Step(k,d){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};const st=it.step||1;const cur=c.qty||0;
-  c.qty=Math.max(0,d>0?(Math.floor(cur/st)+1)*st:(cur%st?Math.floor(cur/st)*st:cur-st));if(c.qty)_o2Cart[k]=c;else delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
+  c.qty=Math.max(0,d>0?(Math.floor(cur/st)+1)*st:(cur%st?Math.floor(cur/st)*st:cur-st));_o2Put(k,c);_o2RenderRows();}
 function _o2Type(k){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};
-  _askPrompt('How many '+c.uom+' of '+it.name+'?',c.qty||'',function(v){const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<0)return;c.qty=Math.round(n*100)/100;if(c.qty)_o2Cart[k]=c;else delete _o2Cart[k];_o2SaveCart();_o2RenderRows();},{numeric:true,yesLabel:'Set'});}
-function _o2Uom(k,u){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0};c.uom=u;_o2Cart[k]=c;if(!c.qty&&!c.uom)delete _o2Cart[k];_o2SaveCart();_o2RenderRows();}
-function _o2Fill(k,q,u){_o2Cart[k]={qty:q,uom:u};_o2SaveCart();_o2RenderRows();}
+  _askPrompt('How many '+c.uom+' of '+it.name+'?',c.qty||'',function(v){const n=parseFloat(String(v).replace(',','.'));if(isNaN(n)||n<0)return;c.qty=Math.round(n*100)/100;_o2Put(k,c);_o2RenderRows();},{numeric:true,yesLabel:'Set'});}
+function _o2Uom(k,u){const it=_o2ItemByKey(k);if(!it)return;const c=_o2Cart[k]||{qty:0};c.uom=u;_o2UomPick[k]=u;if(c.qty)_o2Put(k,c);else _o2Cart[k]={qty:0,uom:u};_o2RenderRows();}
+function _o2Fill(k,q,u){_o2Put(k,{qty:q,uom:u});_o2RenderRows();}
 function _o2Foot(){
   const s=_o2Sup,f=document.getElementById('o2-foot');if(!f||!s)return;const t=_o2Total(s.id);
   let warn=(s.min_order&&t.n&&t.t<s.min_order)?(t.unk?'<div class="o2-warn" style="background:var(--surface2);color:var(--text);">'+t.unk+' item'+(t.unk>1?'s have':' has')+' no price &mdash; can&rsquo;t check the $'+s.min_order+' '+(s.min_fee?'free-delivery amount':'minimum')+'</div>'
@@ -6632,7 +6643,7 @@ function _o2Foot(){
   f.innerHTML=warn+'<div class="o2-fbar"><div>'+t.n+' line'+(t.n===1?'':'s')+(t.t?' · <b>'+_o2Money(t.t)+'</b> ex GST':'')+(t.unk?' <span class="o2-m">('+t.unk+' without a price)</span>':'')+'</div>'
     +(t.n?'<button class="btn" onclick="_o2Clear()">Clear</button>':'')+'<button class="btn btn-primary" '+(t.n?'':'disabled ')+'onclick="_o2Review()">Review order &rsaquo;</button></div>';
 }
-function _o2Clear(){_dlg({title:'Clear this order?',body:'All amounts for '+_o2Sup.name+' go back to 0.',yesLabel:'Clear',noLabel:'Keep',danger:true,onYes:()=>{_o2Items(_o2Sup.id).forEach(i=>delete _o2Cart[_o2Key(i)]);_o2SaveCart();_o2RenderRows();}});}
+function _o2Clear(){_dlg({title:'Clear this order?',body:'All amounts for '+_o2Sup.name+' go back to 0.',yesLabel:'Clear',noLabel:'Keep',danger:true,onYes:()=>{_o2ClearSup(_o2Sup.id);_o2RenderRows();}});}
 function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).qty).map(i=>{const c=_o2Cart[_o2Key(i)];return {code:i.code||'',name:i.name+(i.spec?' — '+i.spec:''),qty:c.qty,unit:c.uom};});}
 // Next delivery day for this supplier: tomorrow or later, on one of its delivery days (Mon=0).
 // Earliest delivery: a delivery day at least `lead` days away; if today's cut-off time has passed, one day later.
@@ -6640,31 +6651,44 @@ function _o2DeliveryDate(s){const dd=s.deliver_days;if(!dd||!dd.length)return nu
   if(s.cutoff_hm){const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');if(hm>s.cutoff_hm)lead+=1;}
   for(let k=lead;k<=21;k++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+k);if(dd.includes((x.getDay()+6)%7))return x;}return null;}
 function _o2DateLabel(x){return x?x.toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'}):'';}
+// Delivery day (Marcel 3 Dec): ALWAYS tomorrow by default, any day of the week; staff can pick another day on the review screen.
+function _o2DelivFor(s){const n=new Date();const k=(s&&_o2DelivPick[s.id])||1;return new Date(n.getFullYear(),n.getMonth(),n.getDate()+k);}
+function _o2PickDay(k){if(_o2Sup){_o2DelivPick[_o2Sup.id]=k;_o2Review();}}
+// Is it past this supplier's cut-off for that delivery day? Order-by = the delivery day minus `lead` days, at cutoff_hm.
+function _o2Late(s,x){if(!s||s.auto||!s.cutoff_hm||!x)return false;const p=s.cutoff_hm.split(':');
+  const by=new Date(x.getFullYear(),x.getMonth(),x.getDate()-(s.lead||1),+p[0],+p[1],59);return Date.now()>by.getTime();}
+function _o2DelivWarn(s,x){if(!s||s.auto||!x)return '';let w='';const di=(x.getDay()+6)%7;const day=_O2_DAYS[di];
+  if((s.deliver_days||[]).length&&!s.deliver_days.includes(di))w+='<div class="o2-warn o2-big">'+_mEsc(s.name)+' does not normally deliver on '+day+'.'+(s.phone?' Call '+_mEsc(s.phone)+' to check.':'')+'</div>';
+  if(_o2Late(s,x))w+='<div class="o2-warn o2-big">Past the cut-off ('+_mEsc(s.cutoff||_o2Fmt(s.cutoff_hm))+') for '+_mEsc(_o2DateLabel(x))+'. The email will ask them to deliver it if they can'+(s.phone?' &mdash; best to call '+_mEsc(s.phone)+' too':'')+'.</div>';
+  return w;}
 function _o2Review(){
   const s=_o2Sup,lines=_o2Lines(s.id),t=_o2Total(s.id);if(!lines.length)return;
   const list=lines.map(l=>'<div class="o2-rl"><b>'+l.qty+' '+_mEsc(l.unit)+'</b> &nbsp;'+_mEsc(l.name)+(l.code?' <span class="o2-m">'+_mEsc(l.code)+'</span>':'')+'</div>').join('');
   let warn=(s.min_order&&t.t<s.min_order&&!t.unk)?'<div class="o2-warn">Under the $'+s.min_order+' minimum ('+_o2Money(t.t)+')</div>':'';
   if(s.min_qty&&t.qt<s.min_qty.qty)warn+='<div class="o2-warn">Under the '+_mEsc(s.min_qty.label)+' minimum ('+t.qt+' '+_mEsc(s.min_qty.uom)+')</div>';
   let act='';
-  const dl=_o2DateLabel(_o2DeliveryDate(s));
+  const dx=_o2DelivFor(s),dl=s.auto?'':_o2DateLabel(dx),pk=_o2DelivPick[s.id]||1;
+  const days=s.auto?'':'<div class="o2-days">'+[1,2,3,4,5,6,7].map(k=>{const n=new Date();const x=new Date(n.getFullYear(),n.getMonth(),n.getDate()+k);
+    const lb=k===1?'Tomorrow':x.toLocaleDateString('en-AU',{weekday:'short',day:'numeric'});return '<button class="'+(k===pk?'on':'')+'" onclick="_o2PickDay('+k+')">'+lb+'</button>';}).join('')+'</div>';
+  warn=_o2DelivWarn(s,dx)+warn;
   if(s.email)act='<button class="btn btn-primary" id="o2-send" style="flex:1;" onclick="_o2Send()">Email order to '+_mEsc(s.email)+'</button>'+(s.web?'<a class="btn" href="'+_mEsc(s.web)+'" target="_blank" rel="noopener">Open website</a>':'');
   else act='<div class="o2-m" style="flex:1;">'+({website:'Enter this on their website.',fresho:'Enter this on Fresho.',phone:'Phone it through.'}[s.how]||'')+'</div>'
     +(s.web?'<a class="btn" href="'+_mEsc(s.web)+'" target="_blank" rel="noopener">Open website</a>':'')+'<button class="btn btn-primary" onclick="_o2Done()">Done &mdash; ordered</button>';
   let o=document.getElementById('o2-rev');if(!o){o=document.createElement('div');o.id='o2-rev';o.className='o2-rev-ov';document.body.appendChild(o);}
   o.innerHTML='<div class="o2-rev-card"><div class="o2-rev-h"><b>'+_mEsc(s.name)+'</b> &nbsp;'+lines.length+' line'+(lines.length===1?'':'s')+(t.t?' · '+_o2Money(t.t)+' ex GST':'')+'</div>'
-    +(dl?'<div class="o2-m" style="margin-bottom:8px;">Delivery: <b>'+_mEsc(dl)+'</b></div>':'')+'<div class="o2-review">'+list+'</div>'+warn+'<div class="o2-ract"><button class="btn" onclick="_o2RevClose()">Back</button>'+act+'</div><div id="o2-rst" class="o2-m"></div></div>';
+    +(dl?'<div class="o2-m" style="margin-bottom:4px;">Delivery: <b>'+_mEsc(dl)+'</b></div>'+days:'')+'<div class="o2-review">'+list+'</div>'+warn+'<div class="o2-ract"><button class="btn" onclick="_o2RevClose()">Back</button>'+act+'</div><div id="o2-rst" class="o2-m"></div></div>';
   o.style.display='flex';o.onclick=e=>{if(e.target===o)_o2RevClose();};
 }
 function _o2Send(){
   const s=_o2Sup,lines=_o2Lines(s.id),btn=document.getElementById('o2-send'),st=document.getElementById('o2-rst');
   if(btn)btn.disabled=true;if(st)st.textContent='Sending…';
-  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email,cc:s.cc||[],account:s.account||''}],copy_to:_o2Cat.copy_to||[],days:'',delivery:_o2DateLabel(_o2DeliveryDate(s))})})
+  fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email,cc:s.cc||[],account:s.account||''}],copy_to:_o2Cat.copy_to||[],days:'',delivery:_o2DateLabel(_o2DelivFor(s)),late:_o2Late(s,_o2DelivFor(s))})})
    .then(r=>r.json()).then(d=>{if(d.ok&&d.sent){_toast('✓ Order emailed to '+s.name);_o2Done(true);}else{if(btn)btn.disabled=false;if(st)st.textContent='Not sent — '+(d.error||'try again');}})
    .catch(()=>{if(btn)btn.disabled=false;if(st)st.textContent='Could not reach the server.';});
 }
 function _o2RevClose(){const o=document.getElementById('o2-rev');if(o)o.style.display='none';}
 function _o2Done(sent){
-  if(!sent){try{fetch('/api/order_mark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({supplier_id:_o2Sup.id,supplier:_o2Sup.name,items:_o2Lines(_o2Sup.id)})});}catch(e){}}_o2Items(_o2Sup.id).forEach(i=>delete _o2Cart[_o2Key(i)]);_o2SaveCart();if(!sent)_toast('✓ Marked as ordered');_o2RevClose();_o2Back();}
+  if(!sent){try{fetch('/api/order_mark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({supplier_id:_o2Sup.id,supplier:_o2Sup.name,items:_o2Lines(_o2Sup.id)})});}catch(e){}}_o2ClearSup(_o2Sup.id);delete _o2DelivPick[_o2Sup.id];if(!sent)_toast('✓ Marked as ordered');_o2RevClose();_o2Back();}
 function renderStockPage(){
   if(!appData.ordering_classic){renderOrd2();return;}   // simple ordering (1 Dec 2026); the classic count screen is hidden, not deleted
   {const e=document.getElementById('ord2');if(e)e.style.display='none';}
