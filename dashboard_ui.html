@@ -1153,6 +1153,9 @@ body.view-wall .probe-card.p2.sounding .p2-temp{font-size:clamp(50px,9.5vh,96px)
 .pa-card.overdone{animation:flash-amber .6s infinite;}
 .pa-badge{font-family:var(--font-mono);font-size:var(--fs-md);font-weight:800;letter-spacing:.12em;color:var(--muted);}
 .pa-name{font-size:var(--fs-lg);font-weight:800;color:var(--text);line-height:1.2;}
+/* live rotisserie view on the probe popup (owner 3 Dec) — recorder ch 8, cropped to the oven glass */
+.pa-cam{position:relative;width:300px;max-width:100%;aspect-ratio:1720/1270;overflow:hidden;border-radius:10px;background:#000;}
+.pa-cam-img{position:absolute;top:0;left:-25%;width:178.6%;height:auto;}.pa-cam-img:not([src]){display:none;}
 .pa-temp{font-family:var(--font-mono);font-size:60px;font-weight:700;line-height:1;}
 .pa-temp span{font-size:22px;color:var(--muted);margin-left:4px;}
 .pa-card.almost .pa-temp{color:var(--amber);}
@@ -4452,7 +4455,7 @@ function handleFrontdoor(t){
       tile.innerHTML='<div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:6px;">'
         +'<span style="font-size:var(--fs-sm);color:var(--green);white-space:nowrap;">● live</span></div>'
         +'<img id="frontdoor-live" src="'+live+'" onclick="_frontdoorEnlargeLive(\''+cam+'\')" style="width:100%;height:34vh;min-height:180px;max-height:380px;object-fit:cover;border-radius:8px;display:block;cursor:zoom-in;background:#000;" alt="front door live">'
-        +'<button class="btn btn-primary" style="width:100%;font-size:var(--fs-md);margin-top:8px;" onclick="ackFrontdoor()">Got it</button>';
+        +'<button class="btn btn-primary" style="width:100%;font-size:var(--fs-md);margin-top:8px;" onclick="ackFrontdoor()">Dismiss</button>';
       _frontdoorLiveStart(cam);
       const secs=parseInt(t.popup_secs)||0;
       if(_frontdoorAutoHide){clearTimeout(_frontdoorAutoHide);_frontdoorAutoHide=null;}
@@ -5894,10 +5897,11 @@ function renderProbeAlerts(){
         +'<button class="pa-btn" style="flex:1;min-width:72px;" onclick="snoozeProbe('+pid+',5)">5 min</button>'
         +'<button class="pa-btn" style="flex:1;min-width:72px;" onclick="snoozeProbe('+pid+',10)">10 min&hellip;</button>'
         +'</div>'
-      : '<button class="pa-btn" onclick="dismissProbeAlert('+pid+')">Got it</button>';
+      : '<button class="pa-btn" onclick="dismissProbeAlert('+pid+')">Dismiss</button>';
     return '<div class="pa-card '+sSt+'">'
       +'<div class="pa-badge">PROBE '+String(pid).padStart(2,'0')+'</div>'
-      +(p.name?('<div class="pa-name">'+_mEsc(p.name)+'</div>'):'')
+      +((p.name&&!new RegExp('^ *probe *0*'+pid+' *$','i').test(p.name))?('<div class="pa-name">'+_mEsc(p.name)+'</div>'):'')
+      +'<div class="pa-cam"><img class="pa-cam-img" alt=""'+(window._paCamUrl?' src="'+window._paCamUrl+'"':'')+'></div>'
       +'<div class="pa-temp">'+(t===null||t===undefined?'&#8212;':t.toFixed(1))+'<span>&#176;C</span></div>'
       +'<div class="pa-status pa-'+sSt+'">'+LBL[sSt]+'</div>'
       +foot
@@ -5905,6 +5909,17 @@ function renderProbeAlerts(){
   }).join('');
   ov.classList.add('show');
 }
+// Live rotisserie frame for the probe popup: fetched only while the popup is showing, swapped in without flicker.
+function _paCamId(){const c=((appData&&appData.cameras_public)||[]).find(x=>/rotis/i.test(x.name||''));return c?c.id:null;}
+async function _paCamTick(){
+  try{const ov=document.getElementById('probe-alert');const id=_paCamId();
+    if(ov&&ov.classList.contains('show')&&id&&!document.hidden){
+      const r=await fetch('/api/cam/'+id+'.jpg?t='+Date.now());
+      if(r.ok){const u=URL.createObjectURL(await r.blob());const old=window._paCamUrl;window._paCamUrl=u;
+        document.querySelectorAll('.pa-cam-img').forEach(im=>{im.src=u;});if(old)setTimeout(()=>URL.revokeObjectURL(old),2000);}
+    }}catch(e){}
+  setTimeout(_paCamTick,2500);}
+setTimeout(_paCamTick,3000);
 function dismissProbeAlert(pid){
   const st=probeStates[pid];if(!st)return;const sSt=st.status;
   if(sSt==='ready'||sSt==='overdone')ackProbe(pid);   // stops the looping alarm + marks acked
@@ -8842,7 +8857,7 @@ function _probeBattMorningCheck(){
     try{localStorage.setItem('probeBattLowDay',JSON.stringify(seen));}catch(e){}
     _dlg({title:'\u26A0 Probe battery low',   // plain text: _dlg uses textContent
       body:low.join(', ')+' is in use with a low battery. Swap it for a charged probe soon, or it may cut out mid-cook.',
-      cancel:false, yesLabel:'Got it'});
+      cancel:false, yesLabel:'OK'});
   }catch(e){}
 }
 function _dlg(opts){
@@ -9437,7 +9452,7 @@ function renderOrderAlerts(){
   if(!alerts.length){ov.classList.remove('show');return;}
   document.getElementById('order-alert-cards').innerHTML=alerts.map(a=>{
     const sub=[];if(a.sched&&a.due)sub.push('Due '+_ordDue(a.due));if(a.src)sub.push(_mEsc(a.src));sub.push('$'+(a.total||0).toFixed(2)+' · '+(a.icount||0)+' items');
-    return '<div class="oa-card"><div class="oa-badge">'+_mEsc((a.reason||'Large order'))+' received</div><div class="oa-name">'+_mEsc(a.name||'')+'</div><div class="oa-sub">'+sub.join('  ·  ')+'</div>'+_ordItemsHtml(a.items,'oa-items')+'<div class="oa-btns"><button class="oa-print" onclick="printOrder(\''+a.id+'\',this)">Print</button><button class="oa-dismiss" onclick="dismissOrderAlert(\''+a.id+'\')">Got it</button></div></div>';
+    return '<div class="oa-card"><div class="oa-badge">'+_mEsc((a.reason||'Large order'))+' received</div><div class="oa-name">'+_mEsc(a.name||'')+'</div><div class="oa-sub">'+sub.join('  ·  ')+'</div>'+_ordItemsHtml(a.items,'oa-items')+'<div class="oa-btns"><button class="oa-print" onclick="printOrder(\''+a.id+'\',this)">Print</button><button class="oa-dismiss" onclick="dismissOrderAlert(\''+a.id+'\')">Dismiss</button></div></div>';
   }).join('');
   ov.classList.add('show');if(typeof _paint==='function')_paint();
 }
