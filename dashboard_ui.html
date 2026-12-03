@@ -959,12 +959,6 @@ body.hide-fried #rl-fry{display:none!important;}   /* Settings → hide the frie
 /* Live AI trace: live video + decision cards side-by-side on a wide screen */
 .trace-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
 @media(max-width:820px){.trace-cols{grid-template-columns:1fr;}}
-.devtask{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--border2);border-radius:var(--radius);margin-bottom:7px;background:var(--surface2);}
-.devtask input[type=checkbox]{width:21px;height:21px;flex-shrink:0;cursor:pointer;}
-.devtask-txt{flex:1;font-size:var(--fs-md);color:var(--text);line-height:1.35;}
-.devtask.done .devtask-txt{text-decoration:line-through;color:var(--muted);}
-.devtask-del{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;flex-shrink:0;padding:0 4px;}
-.devtask-del:hover{color:var(--red);}
 /* Weekly Books P&L summary on the Sales tab */
 .books-pl-card{background:linear-gradient(135deg,rgba(251,155,36,.08),rgba(25,227,107,.05));border:1px solid var(--border2);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;}
 .bpl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-md);font-weight:700;color:var(--text);margin-bottom:12px;}
@@ -2006,13 +2000,11 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="side-nav" id="side-nav">
       <button class="side-item" onclick="closeSidebar();toggleTheme()"><span class="side-ic" id="side-theme-ic"></span><span>Theme</span></button>
       <button class="side-item" onclick="closeSidebar();openNotesModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span>Shift Notes</span><span id="notes-badge"></span></button>
-      <button class="side-item" onclick="openBooks()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 3h9l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M9 13h6M9 17h4"/></svg></span><span>Weekly Books</span></button>
-      <button class="side-item" onclick="openDevTodo()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><span>Project To-Do</span></button>
       <button class="side-item" onclick="closeSidebar();openSettingsModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg></span><span>Settings</span></button>
       <button class="side-item" onclick="closeSidebar();toggleFullscreen()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></span><span>Fullscreen</span></button>
     </div>
     <div class="side-foot">
-      <div class="side-card"><span class="side-dot"></span><div><div style="font-size:var(--fs-sm);font-weight:700;color:var(--text);">System OK</div><div style="font-size:var(--fs-xs);color:var(--muted);display:flex;align-items:center;gap:5px;"><span class="status-dot scanning" id="ble-dot" style="width:6px;height:6px;"></span><span id="ble-msg">BLE</span><span id="niim-wrap" style="display:none;align-items:center;gap:4px;cursor:pointer;" onclick="niimReconnect(event)" title="Label printer — tap to reconnect"><span style="opacity:.45;">·</span><span class="status-dot" id="niim-dot" style="width:6px;height:6px;"></span><span id="niim-msg">Printer</span></span></div></div></div>
+      <div class="side-card"><span class="side-dot"></span><div><div style="font-size:var(--fs-xs);color:var(--muted);display:flex;align-items:center;gap:5px;"><span class="status-dot scanning" id="ble-dot" style="width:6px;height:6px;"></span><span id="ble-msg">Probes</span></div></div></div>
       <div class="side-clock" id="side-clock">—</div>
       <button class="side-item side-lock" onclick="closeSidebar();lockApp()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span>Lock</span></button>
     </div>
@@ -2047,7 +2039,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       </div>
       <div id="products-off-banner" class="prodoff-banner" style="display:none;"></div>
       <div id="wait-orders" style="display:none;margin-bottom:8px;"></div>
-      <div id="rot-live"><div id="rl-bbq"></div><div id="rl-cam" style="display:none;"></div><div id="rl-benchcam" style="display:none;"></div><div id="rl-fry"></div><div id="rl-live"></div></div>
+      <div id="rot-live"><div id="rl-bbq"></div><div id="rl-cam" style="display:none;"></div><div id="rl-fry"></div><div id="rl-live"></div></div>
       <div id="dw-tile" class="card" style="display:none;margin-bottom:8px;padding:10px 12px;"></div>
       <div id="tables-tile" class="card" style="display:none;position:fixed;right:16px;bottom:96px;width:34vw;min-width:300px;max-width:600px;padding:12px 14px;z-index:9000;box-shadow:0 8px 30px rgba(0,0,0,.5);background:var(--surface,#15181d);"></div>
       <div id="packev-tile" class="card" style="display:none;position:fixed;right:16px;bottom:96px;width:300px;max-width:40vw;padding:12px 14px;z-index:9001;box-shadow:0 8px 30px rgba(0,0,0,.5);background:var(--surface,#15181d);"></div>
@@ -2092,10 +2084,6 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       <div class="stock-filter-chips" id="packdown-shift-tabs"></div>
       <div id="packdown-progress"></div>
       <div id="packdown-list"></div><div id="packdown-empty" class="empty-state"><div style="font-size:36px;margin-bottom:10px;">&#10003;</div>No tasks yet.</div>
-    </div>
-    <div class="page" id="page-service">
-      <div class="page-header"><div class="page-title">Daily Routines</div><button class="btn" onclick="openServiceAdmin()">Setup</button></div>
-      <div id="service-container"></div><div id="service-empty" class="empty-state"><div style="font-size:36px;margin-bottom:10px;"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg></div>No routines yet.</div>
     </div>
     <div class="page" id="page-recipes">
       <div class="page-header"><div class="page-title">Recipes</div><button class="btn btn-primary" onclick="openRecipeForm()">+ Add</button></div>
@@ -2726,13 +2714,6 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div id="google-status" style="font-size:var(--fs-sm);min-height:16px;margin:8px 0;"></div>
     <div class="row"><button class="btn btn-primary" style="flex:1;" onclick="saveGoogleConfig()">Save</button><button class="btn" onclick="testGoogle()">Test connection</button></div>
     <div class="divider"></div>
-    <div class="section-title">Daily Report Email</div>
-    <div class="note-blue">A nightly summary (batches cooked, avg cook times, packdown done/missed, shift notes) is emailed automatically. Uses the email above.</div>
-    <div class="form-row"><label class="row" style="gap:8px;cursor:pointer;"><input type="checkbox" id="rep-enabled" style="width:18px;height:18px;"> <span>Send daily report automatically</span></label></div>
-    <div class="grid-2"><div><div class="label">Send at</div><input class="input" id="rep-time" placeholder="22:30"></div><div><div class="label">To (blank = your email)</div><input class="input" id="rep-to" placeholder="owner@brunoschickenshop.com.au"></div></div>
-    <div id="report-status" style="font-size:var(--fs-sm);min-height:16px;margin:8px 0;"></div>
-    <div class="row"><button class="btn btn-primary" style="flex:1;" onclick="saveReportConfig()">Save</button><button class="btn" onclick="sendReportNow()">Send Now</button><button class="btn" onclick="viewReportPreview()">Preview</button></div>
-    <div class="divider"></div>
     <div class="section-title">Profit Reports — daily / weekly / monthly</div>
     <div class="note-blue">Emails you a <b>profit breakdown</b>: total sales (card, cash, Uber Eats, DoorDash), cost of goods (supplier invoices), bills &amp; overheads, wages — and <b>what's left</b>. Computed on the server from Square, your payout emails and the Drive invoices; no Books page needs to be open. Sent from info@brunoschickenshop.com.au.</div>
     <div class="grid-2">
@@ -2816,7 +2797,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       <div><div class="label">Room temp from (&#176;C)</div><input class="input" id="ps-out-min" type="number" value="12"><div style="font-size:var(--fs-xs);color:var(--muted);margin-top:3px;">Raw birds from the fridge read colder than this.</div></div>
       <div><div class="label">Room temp to (&#176;C)</div><input class="input" id="ps-out-max" type="number" value="38"></div>
     </div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin:12px 0 7px;"><b>Counting chickens by probe</b> — only used when Rotisserie counting is set to Probes.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin:12px 0 7px;"><b>Counting chickens by probe</b></div>
     <div class="grid-3">
       <div><div class="label">Counts as cooked at (&#176;C)</div><input class="input" id="ps-count" type="number" value="85"><div style="font-size:var(--fs-xs);color:var(--muted);margin-top:3px;">Peak must reach this for the row to count into stock. Separate from the alarm temps above.</div></div>
       <div><div class="label">Probe pulled out below (&#176;C)</div><input class="input" id="ps-pull" type="number" value="75"><div style="font-size:var(--fs-xs);color:var(--muted);margin-top:3px;">Temp falling under this = probe taken out.</div></div>
@@ -2824,7 +2805,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     </div>
     <div style="grid-column:1/-1;margin-top:14px;padding-top:10px;border-top:1px solid var(--border);">
       <div style="font-weight:700;color:var(--amber);font-size:var(--fs-sm);margin-bottom:2px;">TRIAL PULL-COUNTER (experimental)</div>
-      <div style="font-size:var(--fs-xs);color:var(--muted);margin-bottom:8px;">A smarter way to count a pulled row — shows as the small <b>trial</b> number on the rotisserie card. It watches for a cooked bird then the probe moving into the next row, so staff just pull &amp; re-insert with no waiting. It does NOT change your real stock yet.</div>
+      <div style="font-size:var(--fs-xs);color:var(--muted);margin-bottom:8px;">A smarter way to count a pulled row. It watches for a cooked bird then the probe moving into the next row, so staff just pull &amp; re-insert with no waiting. It does NOT change your real stock yet.</div>
     </div>
     <div class="form-grid">
       <div><div class="label">Cooked at (&#176;C)</div><input class="input" id="ps-sh-band" type="number" value="74"><div style="font-size:var(--fs-xs);color:var(--muted);margin-top:3px;">Peak must reach this to count as cooked.</div></div>
@@ -2843,22 +2824,14 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <button class="btn btn-primary mt-8" style="width:100%;" onclick="saveProbeSettingsFromModal()">Save Probe Settings</button>
     <div class="divider"></div>
     <div class="section-title">Probe source — ThermoWorks RFX (cloud)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;line-height:1.45;">Switch the probes from the <b>FM230 Bluetooth dock</b> to <b>ThermoWorks RFX</b> (read from ThermoWorks Cloud). Needs a plain <b>email + password</b> ThermoWorks account (not Google/Apple sign-in) and internet.</div>
-    <div class="grid-2">
-      <div><div class="label">Where do probe temps come from?</div>
-        <select class="input" id="rfx-source"><option value="ble">FM230 Bluetooth dock (current)</option><option value="rfx">ThermoWorks RFX (cloud)</option></select></div>
-      <div><div class="label">Check every (seconds)</div><input class="input" id="rfx-poll" type="number" min="8" value="20"></div>
-    </div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;line-height:1.45;">The probes are <b>ThermoWorks RFX</b>, read from ThermoWorks Cloud. Needs a ThermoWorks API key and internet.</div>
+    <div class="form-row"><div class="label">Check every (seconds)</div><input class="input" id="rfx-poll" type="number" min="8" value="20"></div>
     <div class="form-row mt-8"><div class="label">Probe transmission mode</div>
       <select class="input" id="rfx-txmode"><option value="fast">Quick cooks &mdash; probes on 1.0&deg; (about 5&ndash;12 h battery: too short for a full trading day)</option><option value="saver">Medium or Long cooks &mdash; probes on 1.5&deg; or 3.0&deg; (15&ndash;65 h battery &mdash; use 1.5&deg; for an 8am&ndash;8pm day)</option></select>
       <div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px;">After switching this, ALSO set each probe&rsquo;s &ldquo;Temperature-Based Transmission Interval&rdquo; to match in the ThermoWorks RFX app (probe &rarr; Settings &rarr; it is the only battery-related setting there). The two must agree: this switch tells the dash how patient to be before calling a probe stale, and adjusts the auto-count threshold. <b>The interval IS the battery life</b> &mdash; 1.0&deg; drains inside a trading day (11 Aug: a probe hit 20% after 10 h 42 m), 1.5&deg; lasts ~15 h, 3.0&deg; lasts days.</div></div>
-    <div class="grid-2 mt-8">
-      <div><div class="label">ThermoWorks email</div><input class="input" id="rfx-email" type="email" placeholder="you@example.com" autocomplete="off"></div>
-      <div><div class="label">ThermoWorks password</div><input class="input" id="rfx-pass" type="password" placeholder="leave blank to keep saved" autocomplete="new-password"></div>
-    </div>
     <div class="form-row mt-8"><div class="label">ThermoWorks API key <span style="color:var(--amber);">(needed since 3 Nov 2026)</span></div>
       <input class="input" id="rfx-key" type="password" placeholder="paste the key here" autocomplete="new-password">
-      <div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px;">ThermoWorks stopped accepting the email + password login on 3 Nov. Make a key at <b>cloud.thermoworks.com</b> &rarr; Settings &rarr; Account Settings &rarr; Integrations, paste it here, tap <b>Save RFX Settings</b>. When a key is saved the dash uses it instead of the password.</div></div>
+      <div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px;">ThermoWorks needs an API key since 3 Nov 2026. Make a key at <b>cloud.thermoworks.com</b> &rarr; Settings &rarr; Account Settings &rarr; Integrations, paste it here, tap <b>Save RFX Settings</b>.</div></div>
     <div class="row mt-8" style="gap:8px;">
       <button class="btn" style="flex:1;" onclick="rfxTest()">Test connection</button>
       <button class="btn btn-primary" style="flex:1;" onclick="rfxSave()">Save RFX Settings</button>
@@ -2869,9 +2842,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       <div id="rfx-map"></div>
     </div>
     <div class="divider"></div>
-    <div class="section-title">Task Photos — Prep, Routines &amp; Jobs camera</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">When ON, completing a <b>prep</b>, <b>routine</b> or <b>job</b> snaps a photo from THIS camera instead of asking for a PIN. (The checklist uses its own camera below.) Leave OFF to use PINs.</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="cam-enabled" style="width:18px;height:18px;"> Use this camera for prep / routines / jobs photos</label>
+    <div class="section-title">Prep task photos camera</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">When ON, completing a <b>prep</b> task snaps a photo from THIS camera instead of asking for a PIN. (The checklist uses its own camera below.) Leave OFF to use PINs.</div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="cam-enabled" style="width:18px;height:18px;"> Use this camera for prep task photos</label>
     <div class="grid-2"><div><div class="label">Camera IP</div><input class="input" id="cam-ip" type="text" placeholder="e.g. 192.168.0.108"></div><div><div class="label">Port</div><input class="input" id="cam-port" type="number" placeholder="80"></div></div>
     <div class="grid-2 mt-8"><div><div class="label">Username</div><input class="input" id="cam-user" type="text" placeholder="admin"></div><div><div class="label">Password</div><input class="input" id="cam-pass" type="password" placeholder="camera password"></div></div>
     <div class="grid-2 mt-8"><div><div class="label">Channel</div><input class="input" id="cam-channel" type="number" placeholder="1"></div><div><div class="label">Snapshot URL (optional override)</div><input class="input" id="cam-url" type="text" placeholder="leave blank for Dahua default"></div></div>
@@ -2880,7 +2853,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div id="cam-preview" style="margin-top:8px;"></div>
     <div class="divider"></div>
     <div class="section-title">Checklist Photos camera (separate)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">A DIFFERENT camera just for the <b>Packdown / Cleaning checklist</b>. When ON, completing a checklist task snaps a photo from this camera. If left OFF, the checklist falls back to the prep/routines camera above.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">A DIFFERENT camera just for the <b>Packdown / Cleaning checklist</b>. When ON, completing a checklist task snaps a photo from this camera. If left OFF, the checklist falls back to the prep task photos camera above.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="cam2-enabled" style="width:18px;height:18px;"> Use a separate camera for checklist photos</label>
     <button class="btn" style="width:100%;margin-bottom:10px;font-size:var(--fs-md);" onclick="copyMainCamera()">Same recorder, different lens — copy the prep camera's login &amp; just set a channel</button>
     <div class="grid-2"><div><div class="label">Camera IP</div><input class="input" id="cam2-ip" type="text" placeholder="e.g. 192.168.0.109"></div><div><div class="label">Port</div><input class="input" id="cam2-port" type="number" placeholder="80"></div></div>
@@ -2918,7 +2891,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="grid-2 mt-8"><div><div class="label">Name</div><input class="input" id="newcam-name" placeholder="e.g. Front tables"></div><div><div class="label">Camera IP</div><input class="input" id="newcam-ip" placeholder="192.168.0.104"></div></div>
     <div class="grid-3 mt-8"><div><div class="label">Port</div><input class="input" id="newcam-port" type="number" placeholder="80"></div><div><div class="label">Channel</div><input class="input" id="newcam-ch" type="number" placeholder="1"></div><div><div class="label">Username</div><input class="input" id="newcam-user" placeholder="admin"></div></div>
     <div class="mt-8"><div class="label">Password</div><input class="input" id="newcam-pass" type="password" placeholder="camera password"></div>
-    <div class="mt-8"><div class="label">RTSP URL <span style="color:var(--muted);font-weight:400;">— for TP-Link VIGI / Tapo / ONVIF cameras (not recorder channels). Leave blank for recorder cameras.</span></div><input class="input" id="newcam-rtsp" placeholder="rtsp://user:pass@192.168.0.xx:554/stream1"></div>
+    <div class="mt-8"><div class="label">RTSP URL <span style="color:var(--muted);font-weight:400;">— for TP-Link VIGI / ONVIF cameras (not recorder channels). Leave blank for recorder cameras.</span></div><input class="input" id="newcam-rtsp" placeholder="rtsp://user:pass@192.168.0.xx:554/stream1"></div>
     <div class="row" style="gap:6px;margin-top:10px;"><button class="btn btn-primary" id="btn-add-cam" style="flex:1;" onclick="addCamera()">Add Camera</button><button class="btn" style="flex:1;" onclick="testNewCamera()">Test</button></div>
     <div id="newcam-status" style="font-size:var(--fs-sm);margin-top:6px;color:var(--muted);"></div>
     <div id="newcam-preview" style="margin-top:8px;"></div>
@@ -2978,8 +2951,15 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="row" style="gap:6px;margin-top:10px;"><button class="btn btn-primary" style="flex:1;" onclick="lpSave()">Save</button><button class="btn" onclick="lpTest()">Test LAN print</button><button class="btn" onclick="lpBrotherFind()">Find Brother</button><button class="btn" onclick="lpBrotherTest()">Test Brother</button></div>
     <div id="lp-status" style="font-size:var(--fs-sm);margin-top:6px;min-height:14px;color:var(--muted);"></div>
     <div class="divider"></div>
+    <div class="section-title">AI key (Gemini)</div>
+    <div class="form-row"><div class="label">AI key (Gemini)</div><input class="input" id="ai-key" type="password" autocomplete="new-password" placeholder="AIza…"></div>
+    <button class="btn btn-primary" style="width:100%;" onclick="saveAiKey()">Save AI key</button>
+    <div id="ai-key-status" style="font-size:var(--fs-sm);margin-top:8px;min-height:16px;"></div>
+    <div id="ai-usage" style="font-size:var(--fs-sm);color:var(--muted);margin-top:6px;"></div>
+    <div id="ai-health" style="font-size:var(--fs-sm);color:var(--muted);margin-top:6px;"></div>
+    <div class="divider"></div>
     <div class="section-title">Customer waiting, nobody serving (camera + AI)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Alerts when someone is waiting out front and <b>no staff are in the service area</b>. Two cameras act as the two zones &mdash; no zone-drawing needed. Only checks during the hours below, and only spends an AI call on the staff camera when a customer is actually seen. Uses the same Gemini key as the rotisserie camera.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Alerts when someone is waiting out front and <b>no staff are in the service area</b>. Two cameras act as the two zones &mdash; no zone-drawing needed. Only checks during the hours below, and only spends an AI call on the staff camera when a customer is actually seen. Uses the shop's AI key.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="wi-enabled" style="width:18px;height:18px;"> Turn the walk-in watch on</label>
     <label style="display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="wi-alarm" style="width:18px;height:18px;margin-top:2px;"> <span>Also sound the alarm <span style="color:var(--muted);font-size:var(--fs-sm);">(leave OFF while testing &mdash; you just get a small red light in the top corner, tap it to clear)</span></span></label>
     <div class="grid-2">
@@ -2996,9 +2976,11 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     </div>
     <div class="row" style="gap:6px;margin-top:10px;"><button class="btn btn-primary" style="flex:1;" onclick="walkinSave()">Save walk-in watch</button><button class="btn" onclick="walkinTest()">Test now</button></div>
     <div id="wi-status" style="font-size:var(--fs-sm);margin-top:6px;min-height:14px;color:var(--muted);"></div>
+    <div class="row-between" style="margin-top:12px;"><div class="label" style="margin:0;">Detection log <span style="color:var(--muted);font-weight:400;">(every red light, with the two frames that caused it)</span></div><span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="walkinLogLoad()">Refresh</button> <button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="walkinLogClear()">Clear</button></span></div>
+    <div id="wi-log" style="margin-top:8px;"></div>
 
     <div class="section-title" style="margin-top:18px;">Food left on outside tables (camera + AI)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the outside camera and pops the table view on the dash (with the probe-style alarm) when a food tray or rubbish is left behind on a table with nobody seated. Uses the same Gemini key as the rotisserie camera. Tune the sound/popup under Alarm Center &rarr; “Food left on outside table”.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the outside camera and pops the table view on the dash (with the probe-style alarm) when a food tray or rubbish is left behind on a table with nobody seated. Uses the shop's AI key. Tune the sound/popup under Alarm Center &rarr; “Food left on outside table”.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="tb-enabled" style="width:18px;height:18px;"> Turn the outside-tables watch on</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);margin-bottom:8px;cursor:pointer;color:var(--muted);"><input type="checkbox" id="tb-hidehere" style="width:16px;height:16px;" onchange="_camScreenHide('tables',this.checked)"> Don't show this popup on THIS screen <span style="opacity:.7;">(other screens unaffected)</span></label>
     <div class="grid-2">
@@ -3046,7 +3028,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       <span class="row" style="gap:6px;"><select class="input" id="pk-days" style="width:auto;padding:4px 8px;font-size:var(--fs-sm);background:var(--surface2);" onchange="packevListLoad()"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option></select><input class="input" id="pk-q" placeholder="search name / item" style="width:150px;padding:4px 8px;font-size:var(--fs-sm);" onkeydown="if(event.key==='Enter')packevListLoad()"><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="packevListLoad()">Refresh</button></span></div>
     <div id="pk-list" style="margin-top:8px;"></div>
     <div class="section-title" style="margin-top:18px;">Oven step alerts (UNOX cloud + camera)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Follows the CHEFTOP oven through its program using your UNOX Data Driven Cooking login. A couple of seconds before each step ends, every screen shows a big banner naming the tray to load and sounds the <b>Oven step</b> alarm (Alarm Center). The alarm stops on its own when the oven door opens &mdash; seen live on the kitchen camera, with the cloud's own door signals as a slower backup. Nothing is ever sent to the oven. Uses the same Gemini key as the rotisserie camera.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Follows the CHEFTOP oven through its program using your UNOX Data Driven Cooking login. A couple of seconds before each step ends, every screen shows a big banner naming the tray to load and sounds the <b>Oven step</b> alarm (Alarm Center). The alarm stops on its own when the oven door opens &mdash; seen live on the kitchen camera, with the cloud's own door signals as a slower backup. Nothing is ever sent to the oven. Uses the shop's AI key.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="ov-enabled" style="width:18px;height:18px;"> Turn the oven step alerts on</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);margin-bottom:8px;cursor:pointer;color:var(--muted);"><input type="checkbox" id="ov-hidehere" style="width:16px;height:16px;" onchange="_camScreenHide('ovenstep',this.checked)"> Don't show the oven banner on THIS screen <span style="opacity:.7;">(other screens unaffected)</span></label>
     <div class="label">Show on these screens <span style="color:var(--muted);font-weight:400;">(pill, banner and sound — untick all for every screen)</span></div>
@@ -3081,7 +3063,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="row-between" style="margin-top:14px;"><div class="label" style="margin:0;">Oven log <span style="color:var(--muted);font-weight:400;">(program starts, step alarms, door openings, silences &mdash; with times)</span></div><span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="ovenLogLoad()">Refresh</button> <button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="ovenLogClear()">Clear</button></span></div>
     <div id="ov-log" style="margin-top:8px;"></div>
     <div class="section-title" style="margin-top:18px;">Food left on inside tables (camera + AI)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Same as the outside one, for a camera pointed at the inside seating area. Pops the table view on the dash when food or rubbish is left on an inside table with nobody seated. Uses the same Gemini key. Tune sound/popup under Alarm Center &rarr; “Food left on inside table”.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Same as the outside one, for a camera pointed at the inside seating area. Pops the table view on the dash when food or rubbish is left on an inside table with nobody seated. Uses the shop's AI key. Tune sound/popup under Alarm Center &rarr; “Food left on inside table”.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="in-enabled" style="width:18px;height:18px;"> Turn the inside-tables watch on</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);margin-bottom:8px;cursor:pointer;color:var(--muted);"><input type="checkbox" id="in-hidehere" style="width:16px;height:16px;" onchange="_camScreenHide('intables',this.checked)"> Don't show this popup on THIS screen <span style="opacity:.7;">(other screens unaffected)</span></label>
     <div class="grid-2">
@@ -3103,7 +3085,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="row-between" style="margin-top:14px;"><div class="label" style="margin:0;">Recent detections <span style="color:var(--muted);font-weight:400;">(the frame the AI decided on, with its reason)</span></div><span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="intablesLogLoad()">Refresh</button> <button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="intablesLogClear()">Clear</button></span></div>
     <div id="in-log" style="margin-top:8px;"></div>
     <div class="section-title" style="margin-top:18px;">Customer at the front door (camera + AI)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the front-door camera and pops a live view on the dash when a customer walks in. Starts <b>visual only</b> &mdash; turn sound on under Alarm Center &rarr; “Customer at the front door”. Uses the same Gemini key as the rotisserie camera.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the front-door camera and pops a live view on the dash when a customer walks in. Starts <b>visual only</b> &mdash; turn sound on under Alarm Center &rarr; “Customer at the front door”. Uses the shop's AI key.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="fd-enabled" style="width:18px;height:18px;"> Turn the front-door watch on</label>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);margin-bottom:8px;cursor:pointer;color:var(--muted);"><input type="checkbox" id="fd-hidehere" style="width:16px;height:16px;" onchange="_camScreenHide('frontdoor',this.checked)"> Don't show this popup on THIS screen <span style="opacity:.7;">(other screens unaffected)</span></label>
     <div class="grid-2">
@@ -3124,11 +3106,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div id="fd-preview-cap" style="display:none;font-size:var(--fs-sm);color:var(--muted);margin-top:4px;">This is exactly what the AI looked at &mdash; tap to enlarge.</div>
     <div class="row-between" style="margin-top:14px;"><div class="label" style="margin:0;">Recent arrivals <span style="color:var(--muted);font-weight:400;">(the frame the AI decided on)</span></div><span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="frontdoorLogLoad()">Refresh</button> <button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="frontdoorLogClear()">Clear</button></span></div>
     <div id="fd-log" style="margin-top:8px;"></div>
-    <div class="row-between" style="margin-top:12px;"><div class="label" style="margin:0;">Detection log <span style="color:var(--muted);font-weight:400;">(every red light, with the two frames that caused it)</span></div><span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="walkinLogLoad()">Refresh</button> <button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="walkinLogClear()">Clear</button></span></div>
-    <div id="wi-log" style="margin-top:8px;"></div>
     <div class="divider"></div>
     <div class="section-title">Display food levels (camera + AI)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the hot &amp; cold display cameras and tells you which trays are <b>running low or empty</b>. Each tray is a box you draw on a camera view. It only looks during the hours below, re-checks a tray when its picture changes, and needs the same Gemini key as the rotisserie camera. Starts <b>visual-only</b> (a coloured tile) &mdash; turn on sound once you trust it.</div>
+    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the hot &amp; cold display cameras and tells you which trays are <b>running low or empty</b>. Each tray is a box you draw on a camera view. It only looks during the hours below, re-checks a tray when its picture changes, and uses the shop's AI key. Starts <b>visual-only</b> (a coloured tile) &mdash; turn on sound once you trust it.</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="dw-enabled" style="width:18px;height:18px;"> Turn display food watch on</label>
     <label style="display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="dw-alarm" style="width:18px;height:18px;margin-top:2px;"> <span>Also sound the alarm when a tray is empty <span style="color:var(--muted);font-size:var(--fs-sm);">(leave OFF at first &mdash; you just get a coloured tile until you trust it)</span></span></label>
     <div class="grid-2 mt-8">
@@ -3142,98 +3122,6 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div id="dw-test" style="margin-top:8px;"></div>
     <div class="row-between" style="margin-top:12px;"><div class="label" style="margin:0;">Change log <span style="color:var(--muted);font-weight:400;">(every confirmed low/empty, with the crop that caused it)</span></div><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="dwLogLoad()">Refresh</button></div>
     <div id="dw-log" style="margin-top:8px;"></div>
-    <div class="divider"></div>
-    <div class="section-title">Rotisserie Auto-Count (camera + AI)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">Watches the rotisserie camera and counts rows of chickens with AI. When a cooked row comes off, it auto-adds to available stock. Uses Google Gemini's free tier. Needs <b>ffmpeg</b> installed on this machine.</div>
-    <div class="label" style="margin-bottom:4px;">Features (turn each on/off)</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="rc-enabled" style="width:18px;height:18px;"> Auto-count rows &rarr; stock (uses AI)</label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="rc-feed" style="width:18px;height:18px;"> Live camera feed on Temp screen</label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:6px;cursor:pointer;"><input type="checkbox" id="rc-spin" style="width:18px;height:18px;"> Spinning / "not spinning" alarm</label>
-    <label style="display:flex;align-items:center;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="rc-doneness" style="width:18px;height:18px;"> Read each row's doneness (not&nbsp;ready / almost / ready / overdone) &amp; auto-collect on-spit training crops</label>
-    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px;">
-      <div style="font-size:var(--fs-md);font-weight:600;margin-bottom:6px;">Count cooked chickens by</div>
-      <div id="rot-mode-seg" style="display:flex;gap:8px;">
-        <button type="button" class="pt-seg on" data-m="camera" onclick="setRotStockMode('camera')">Camera</button>
-        <button type="button" class="pt-seg" data-m="probe" onclick="setRotStockMode('probe')">Probes</button>
-      </div>
-      <div style="font-size:var(--fs-sm);color:var(--muted);margin-top:6px;line-height:1.4;"><b>Probes</b> (experimental): when a probe hits cooked temp then its reading drops sharply, the chicken is treated as pulled and one row (<span id="rot-mode-bpr">4</span> birds) is added to stock. The camera stops counting while this is on.</div>
-    </div>
-    <label style="display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="rc-autocount" style="width:18px;height:18px;margin-top:2px;"> <span>Let the camera auto-count cooked rows into stock <span style="color:var(--muted);font-size:var(--fs-sm);">(experimental — can be inaccurate through glare/swaps; off = count manually with the + Cooked row button)</span></span></label>
-    <label style="display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-md);margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="rc-bench" style="width:18px;height:18px;margin-top:2px;"> <span>Auto-count cooked rows onto stock <span style="color:var(--muted);font-size:var(--fs-sm);">(uses the side bench camera below if set — it always sees the bench; otherwise crops the front camera, which can over-count)</span></span></label>
-    <div class="grid-2"><div><div class="label">Camera IP</div><input class="input" id="rc-ip" placeholder="e.g. 192.168.0.120"></div><div><div class="label">Stream</div><select class="input" id="rc-stream" style="background:var(--surface2);"><option value="stream1">stream1 (HD)</option><option value="stream2">stream2 (low-res)</option></select></div></div>
-    <div class="grid-2 mt-8"><div><div class="label">Camera-account user</div><input class="input" id="rc-user" placeholder="Tapo camera account"></div><div><div class="label">Camera-account password</div><input class="input" id="rc-pass" type="password"></div></div>
-    <div class="grid-2 mt-8"><div><div class="label">Gemini API key</div><input class="input" id="rc-key" type="password" placeholder="AIza…"></div><div><div class="label">Check every (seconds)</div><input class="input" id="rc-interval" type="number" min="20" placeholder="60"></div></div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px;">Free key: aistudio.google.com &#8594; "Get API key" (no card). In the Tapo app set a <b>Camera Account</b> (Settings &#8594; Advanced) for the RTSP login above.</div>
-    <div class="row" style="gap:6px;margin-top:10px;"><button class="btn btn-primary" style="flex:1;" onclick="saveRotcam()">Save</button><button class="btn" style="flex:1;" onclick="testRotcam()">Test count <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button></div>
-    <div id="rc-status" style="font-size:var(--fs-sm);margin-top:8px;min-height:16px;"></div>
-    <div id="rc-preview" style="margin-top:8px;"></div>
-    <div style="margin-top:12px;border-top:1px solid var(--border2);padding-top:10px;">
-      <div class="label" style="margin-bottom:2px;">Shelf box calibration</div>
-      <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;"><b>Drag</b> a green box to move it; <b>drag a corner handle</b> to resize. Each box is independent. Zoom in to line them up exactly, then Save.</div>
-      <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
-        <span style="font-size:var(--fs-sm);color:var(--muted);">Zoom</span>
-        <button class="btn" onclick="calZoom(-1)">&minus;</button>
-        <span id="rc-zoom-lbl" style="font-size:var(--fs-sm);min-width:42px;text-align:center;">100%</span>
-        <button class="btn" onclick="calZoom(1)">+</button>
-        <span style="font-size:var(--fs-sm);color:var(--muted);margin-left:6px;">drag the photo to pan when zoomed in</span>
-      </div>
-      <div id="rc-cal-wrap" style="position:relative;overflow:auto;max-height:62vh;border:1px solid var(--border2);border-radius:var(--r-sm);background:#111;-webkit-overflow-scrolling:touch;">
-        <div id="rc-cal-stage" style="position:relative;width:100%;min-height:180px;transform-origin:0 0;">
-          <img id="rc-cal-img" draggable="false" style="display:block;width:100%;user-select:none;-webkit-user-drag:none;">
-        </div>
-      </div>
-      <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;">
-        <span style="font-size:var(--fs-sm);color:var(--muted);">Fine-tune row:</span>
-        <select class="input" id="rc-cal-row" style="width:auto;background:var(--surface2);" onchange="_calHi()">
-          <option value="0">Row 1</option><option value="1">Row 2</option><option value="2">Row 3</option><option value="3">Row 4</option><option value="4">Row 5</option><option value="5">Row 6</option>
-        </select>
-        <button class="btn" onclick="calNudge(0,-1)">&#9650;</button><button class="btn" onclick="calNudge(0,1)">&#9660;</button><button class="btn" onclick="calNudge(-1,0)">&#9664;</button><button class="btn" onclick="calNudge(1,0)">&#9654;</button>
-      </div>
-      <div class="row" style="gap:6px;margin-top:10px;"><button class="btn" onclick="calReset()">Reset to default</button><button class="btn" onclick="_startCalLive()">↻ Restart live</button><button class="btn btn-primary" style="margin-left:auto;" onclick="saveCal()">Save calibration</button></div>
-    </div>
-    <div class="divider"></div>
-    <div class="label" style="margin-bottom:2px;">✏️ Correct the AI — edit its instructions</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;line-height:1.5;">Each box is exactly what the AI is told to look for. Tap one to open it, tweak the wording (e.g. add a rule like <i>"never count a row off shelves 4–6"</i>), then Save — it applies to every read from then on. This is the simple way to correct it. <b>Reset to default</b> undoes your edits.</div>
-    <div id="rc-prompts" style="margin-bottom:6px;"></div>
-    <div class="divider"></div>
-    <div class="label" style="margin-bottom:2px;">🔬 AI Debug — what the camera sees on every check</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;line-height:1.5;">A live trace of every analysis: the exact frame, the AI's raw reply, what we read per shelf, and the decision the logic made — so you can see precisely where it's going wrong and what to adjust.</div>
-    <div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
-      <button class="btn btn-primary" id="rc-trace-btn" onclick="_notBuilt('Live trace')">&#9654; Start live trace</button>
-      <span id="rc-trace-model" style="font-size:var(--fs-sm);color:var(--muted);font-family:var(--font-mono);"></span>
-    </div>
-    <div class="trace-cols">
-    <div id="rc-live-wrap" style="display:none;margin-bottom:12px;">
-      <div id="rc-live-box" style="position:relative;border-radius:var(--radius);overflow:hidden;background:#000;border:1px solid var(--border2);">
-        <img id="rc-live" alt="" style="width:100%;display:block;max-height:320px;object-fit:contain;background:#000;">
-        <span style="position:absolute;top:8px;left:8px;background:rgba(220,38,38,.92);color:#fff;font-size:var(--fs-sm);font-weight:800;padding:3px 9px;border-radius:var(--r-sm);letter-spacing:.04em;">● LIVE</span>
-        <button class="btn btn-primary" style="position:absolute;bottom:8px;right:8px;font-size:var(--fs-md);padding:9px 14px;" onclick="_notBuilt('Grab & correct now')">&#128247; Grab &amp; correct now</button>
-      </div>
-      <div id="rc-capstrip-lbl" style="font-size:var(--fs-sm);color:var(--muted);margin:8px 2px 4px;">Recent frames (~½s apart) — tap the exact one where a row came off to correct it:</div>
-      <div id="rc-capstrip" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:5px;"></div>
-      <canvas id="rc-capcanvas" style="display:none;"></canvas>
-    </div>
-    <div id="rc-trace"></div>
-    </div>
-    <div class="divider"></div>
-    <div class="label" style="margin-bottom:2px;">🤖 Auto-AI captures — every row the camera counted off by itself</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;line-height:1.5;">Each time the AI decides a row came off, it records a <b>full trace at that exact moment</b> (frame 1) and then re-reads the scene <b>continuously</b> (a fresh read every ~2–3&nbsp;seconds) for ~30&nbsp;seconds after — each frame shows what it saw and what it did, just like the live trace, and each can be corrected. These are <b>saved on the server</b> and survive restarts (most recent 20 events). Every correction you make — here or on the live trace — is fed back into every future read.</div>
-    <div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
-      <button class="btn" id="rc-auto-btn" onclick="_notBuilt('Auto-AI captures')">&#8635; Load auto-AI captures</button>
-      <span id="rc-auto-count" style="font-size:var(--fs-sm);color:var(--muted);font-family:var(--font-mono);"></span>
-    </div>
-    <div id="rc-auto"></div>
-    <div class="divider"></div>
-    <div class="label" style="margin-bottom:4px;">Bench camera — 2nd Tapo, side angle (for stock auto-count)</div>
-    <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:6px;">A 2nd camera aimed at the unloading bench. When set, auto-count watches <b>this</b> camera — it always sees the bench wherever it rolls, and reads rows side-by-side or stacked. Fill in its <b>Camera Account</b> login (Tapo app → Settings → Advanced), exactly like the rotisserie camera above.</div>
-    <div class="grid-2"><div><div class="label">Bench camera IP</div><input class="input" id="rc-bench-ip" placeholder="192.168.0.113"></div><div><div class="label">Stream</div><select class="input" id="rc-bench-stream" style="background:var(--surface2);"><option value="stream1">stream1 (HD)</option><option value="stream2">stream2 (low-res)</option></select></div></div>
-    <div class="grid-2 mt-8"><div><div class="label">Camera-account user</div><input class="input" id="rc-bench-user" placeholder="camera account user"></div><div><div class="label">Camera-account password</div><input class="input" id="rc-bench-pass" type="password"></div></div>
-    <div style="margin-top:8px;"><div class="label">…or full RTSP URL (advanced — only if not using the fields above)</div><input class="input" id="rc-bench-rtsp" placeholder="rtsp://user:pass@192.168.0.113:554/stream1"></div>
-    <div class="row" style="gap:6px;margin-top:8px;"><button class="btn btn-primary" style="flex:1;" onclick="saveRotcam()">Save bench cam</button><button class="btn" style="flex:1;" onclick="testBenchcam()">Test bench count</button></div>
-    <div id="rc-bench-status" style="font-size:var(--fs-sm);margin-top:6px;min-height:14px;"></div>
-    <div id="rc-bench-preview" style="margin-top:8px;"></div>
-    <div id="rc-usage" style="font-size:var(--fs-sm);color:var(--muted);margin-top:10px;border-top:1px solid var(--border);padding-top:8px;"></div>
-    <div id="rc-health" style="font-size:var(--fs-sm);color:var(--muted);margin-top:6px;"></div>
     <div class="divider"></div>
     <div class="section-title" style="margin-top:6px;">Customer Order Status screen</div>
     <div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:8px;">The customer-facing board (IN PROGRESS / READY FOR COLLECTION) for the front-of-house tablet. Open it on the display tablet full-screen.</div>
@@ -3259,14 +3147,6 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   </div>
 </div>
 
-<!-- Dashboard project to-do -->
-<div class="modal-overlay" id="devtodo-modal">
-  <div class="modal">
-    <div class="modal-header"><div class="modal-title">DASHBOARD PROJECT — TO-DO</div><button class="modal-close" onclick="closeModal('devtodo-modal')">Close</button></div>
-    <div class="row" style="gap:6px;margin-bottom:14px;"><input class="input" id="devtask-new" placeholder="Add a job…" onkeydown="if(event.key==='Enter')addDevTask()"><button class="btn btn-primary" onclick="addDevTask()" style="white-space:nowrap;">+ Add</button></div>
-    <div id="devtask-list"></div>
-  </div>
-</div>
 
 <!-- Stock admin -->
 <!-- Edit product (centered) -->
@@ -3298,7 +3178,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div id="pe-reorder-row" class="mt-8"><div class="label" id="pe-reorder-label">Reorder when at or below</div><div class="row" style="gap:6px;"><input class="input" id="pe-reorder" type="number" step="0.01" placeholder="e.g. 2" style="flex:1;"><select class="input" id="pe-reorder-unit" style="width:130px;"></select></div>
     <div class="label" style="margin-top:8px;">Second level <span style="color:var(--muted);font-weight:400;">(optional — running even lower orders a bigger amount; same units as above)</span></div>
     <div class="row" style="gap:6px;align-items:center;"><span style="font-size:var(--fs-sm);color:var(--muted);white-space:nowrap;">at or below</span><input class="input" id="pe-reorder2" type="number" step="0.01" placeholder="e.g. 1" style="flex:1;min-width:0;"><span style="font-size:var(--fs-sm);color:var(--muted);white-space:nowrap;">&rarr; order</span><input class="input" id="pe-pack2" type="number" step="0.01" placeholder="e.g. 3" style="flex:1;min-width:0;"></div></div>
-    <div id="pe-order-row" class="mt-8"><div class="label" id="pe-pack-label">Order in lots of <span style="color:var(--muted);font-weight:400;">(and the unit the supplier sells in \u2014 applies to both order modes)</span></div><div class="row" style="gap:6px;"><input class="input" id="pe-pack" type="number" step="0.01" placeholder="e.g. 1" style="flex:1;"><select class="input" id="pe-order-unit" style="width:130px;"></select></div></div>
+    <div id="pe-order-row" class="mt-8"><div class="label" id="pe-pack-label">Order in lots of <span style="color:var(--muted);font-weight:400;">(and the unit the supplier sells in — applies to both order modes)</span></div><div class="row" style="gap:6px;"><input class="input" id="pe-pack" type="number" step="0.01" placeholder="e.g. 1" style="flex:1;"><select class="input" id="pe-order-unit" style="width:130px;"></select></div></div>
     <div id="pe-targets-row" style="display:none;">
       <div class="row mt-8" style="gap:8px;align-items:center;flex-wrap:wrap;"><div class="label" style="margin:0;">Daily target, in</div><select class="input" id="pe-target-unit" style="width:auto;background:var(--surface2);" onchange="onTargetUnitChange()"></select></div>
       <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px;">
@@ -3341,14 +3221,12 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       </div>
     </div>
     <div id="setup-suppliers" style="display:none;">
-      <div class="row" style="gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:var(--fs-md);"><span style="font-weight:600;">Order reminders:</span><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="sup-remind-sms-on" onchange="saveSupRemindSwitch('sms',this.checked)"> Send SMS</label><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" id="sup-remind-email-on" onchange="saveSupRemindSwitch('email',this.checked)"> Send email</label><span style="color:var(--muted);">(numbers/emails below are kept either way)</span></div>
       <div id="supplier-list-admin" style="max-height:34vh;overflow-y:auto;"></div>
       <button class="btn" id="supplier-form-toggle" style="width:100%;margin-top:8px;" onclick="toggleSupplierForm()">+ Add Supplier &#9662;</button>
       <div id="supplier-form-wrap" style="display:none;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r-sm);padding:12px;margin-top:8px;">
         <div class="grid-2"><div><div class="label">Supplier Name</div><input class="input" id="new-supplier-name" placeholder="Bidvest"></div><div><div class="label">Order Email <span style="color:var(--muted);font-weight:400;">(optional)</span></div><input class="input" id="new-supplier-email" placeholder="leave blank if you don't email them"></div></div>
         <div class="form-row mt-8"><div class="label">Category</div><input class="input" id="new-supplier-category" list="supplier-cat-list" placeholder="Dry Goods / Meat / Veg / Packaging"><datalist id="supplier-cat-list"><option value="Dry Goods"></option><option value="Meat"></option><option value="Veg"></option><option value="Dairy"></option><option value="Frozen"></option><option value="Packaging"></option><option value="Drinks"></option></datalist></div>
-        <div class="grid-2 mt-8"><div><div class="label">Reminder Time</div><input class="input" id="new-sup-remind-time" type="time"></div><div><div class="label">Notify Email</div><input class="input" id="new-sup-remind-email" placeholder="your@email.com"></div></div>
-        <div class="form-row mt-8"><div class="label">Text reminder to <span style="color:var(--muted);font-weight:400;">(mobile number — texts as “Brunos”. For two people, separate with a comma: 0412345678, 0498765432)</span></div><input class="input" id="new-sup-remind-sms" placeholder="0412345678"><div class="row" style="gap:8px;align-items:center;margin-top:8px;"><button class="btn" type="button" id="sup-sms-test-btn" style="padding:7px 14px;font-size:var(--fs-md);" onclick="testSupplierSms()">Send test text now</button><span id="sup-sms-test-status" style="font-size:var(--fs-sm);color:var(--muted);"></span></div></div>
+        <div class="form-row mt-8"><div class="label">Reminder Time</div><input class="input" id="new-sup-remind-time" type="time" style="max-width:160px;"></div>
         <div style="margin-bottom:10px;"><div class="label">Order days <span style="color:var(--muted);font-weight:400;">(which days you place orders with this supplier)</span></div><div class="day-pills" id="new-sup-order-days"><div class="day-pill" data-d="0" onclick="toggleDayPill(this)">Mon</div><div class="day-pill" data-d="1" onclick="toggleDayPill(this)">Tue</div><div class="day-pill" data-d="2" onclick="toggleDayPill(this)">Wed</div><div class="day-pill" data-d="3" onclick="toggleDayPill(this)">Thu</div><div class="day-pill" data-d="4" onclick="toggleDayPill(this)">Fri</div><div class="day-pill" data-d="5" onclick="toggleDayPill(this)">Sat</div><div class="day-pill" data-d="6" onclick="toggleDayPill(this)">Sun</div></div></div>
         <div style="margin-bottom:10px;"><div class="label">Lead time <span style="color:var(--muted);font-weight:400;">(business days between placing the order and delivery &mdash; Sundays skipped. United = 1, Baiada = 2)</span></div><input class="input" id="new-sup-lead" type="number" min="0" max="14" step="1" placeholder="1" style="max-width:120px;"></div>
         <div><div class="label">Remind on days</div><div class="day-pills" id="new-sup-days"><div class="day-pill" data-d="0" onclick="toggleDayPill(this)">Mon</div><div class="day-pill" data-d="1" onclick="toggleDayPill(this)">Tue</div><div class="day-pill" data-d="2" onclick="toggleDayPill(this)">Wed</div><div class="day-pill" data-d="3" onclick="toggleDayPill(this)">Thu</div><div class="day-pill" data-d="4" onclick="toggleDayPill(this)">Fri</div><div class="day-pill" data-d="5" onclick="toggleDayPill(this)">Sat</div><div class="day-pill" data-d="6" onclick="toggleDayPill(this)">Sun</div></div></div>
@@ -3441,20 +3319,6 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   </div>
 </div>
 
-<!-- Service admin -->
-<div class="modal-overlay" id="service-admin-modal">
-  <div class="modal">
-    <div class="modal-header"><div class="modal-title">DAILY ROUTINES SETUP</div><button class="modal-close" onclick="closeModal('service-admin-modal')">Close</button></div>
-    <div id="service-admin-list"></div>
-    <div style="display:grid;grid-template-columns:1fr 80px 50px;gap:6px;margin-top:8px;align-items:end;"><div><div class="label">Routine Name</div><input class="input" id="new-alert-name" placeholder="Load Rotisserie"></div><div><div class="label">Time (HH:MM)</div><input class="input" id="new-alert-time" placeholder="16:00"></div><div><div class="label">Icon</div><input class="input" id="new-alert-icon" placeholder="icon" style="text-align:center;font-size:var(--fs-lg);padding:5px 3px;"></div></div>
-    <div class="form-row mt-8"><div class="label">Instructions</div><input class="input" id="new-alert-detail" placeholder="Load 12 chickens, season with rub"></div>
-    <div class="form-row mt-8"><div class="label">Repeat</div><select class="input" id="new-alert-recur" style="background:var(--surface2);" onchange="onAlertRecurChange()"><option value="daily">Every day</option><option value="weekly">Weekly (chosen days)</option><option value="fortnightly">Fortnightly (every 2 weeks)</option><option value="dates">Specific dates only</option></select></div>
-    <div id="new-alert-days-wrap" style="display:none;margin-top:8px;"><div class="label">On which days</div><div class="day-pills" id="new-alert-days"><div class="day-pill" data-d="0" onclick="toggleDayPill(this)">Mon</div><div class="day-pill" data-d="1" onclick="toggleDayPill(this)">Tue</div><div class="day-pill" data-d="2" onclick="toggleDayPill(this)">Wed</div><div class="day-pill" data-d="3" onclick="toggleDayPill(this)">Thu</div><div class="day-pill" data-d="4" onclick="toggleDayPill(this)">Fri</div><div class="day-pill" data-d="5" onclick="toggleDayPill(this)">Sat</div><div class="day-pill" data-d="6" onclick="toggleDayPill(this)">Sun</div></div></div>
-    <div id="new-alert-anchor-wrap" style="display:none;margin-top:8px;"><div class="label">Start from (first day it runs)</div><input class="input" type="date" id="new-alert-anchor"><div style="font-size:var(--fs-sm);color:var(--muted);margin-top:3px;">Leave blank to start now. For fortnightly this also sets which week runs (then every 2nd week).</div></div>
-    <div id="new-alert-dates-wrap" style="display:none;margin-top:8px;"><div class="label">Add the dates it should run</div><div class="row" style="gap:6px;"><input class="input" type="date" id="new-alert-date" style="flex:1;"><button class="btn" onclick="addAlertDate()">Add date</button></div><div id="new-alert-dates-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div></div>
-    <button class="btn btn-primary mt-8" id="btn-add-alert" style="width:100%;" onclick="addServiceAlert()">+ Add Routine</button>
-  </div>
-</div>
 
 <!-- Recipe form -->
 <div class="modal-overlay" id="recipe-form-modal">
@@ -3467,16 +3331,6 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   </div>
 </div>
 
-<!-- Jobs admin -->
-<div class="modal-overlay" id="jobs-admin-modal">
-  <div class="modal">
-    <div class="modal-header"><div class="modal-title">QUIET JOBS SETUP</div><button class="modal-close" onclick="closeModal('jobs-admin-modal')">Close</button></div>
-    <div id="jobs-admin-list"></div>
-    <div style="display:grid;grid-template-columns:1fr 80px 80px;gap:6px;margin-top:8px;align-items:end;"><div><div class="label">Job</div><input class="input" id="new-job-text" placeholder="Restock napkins"></div><div><div class="label">Area</div><input class="input" id="new-job-area" placeholder="Front"></div><div><div class="label">Priority</div><select class="input" id="new-job-priority" style="background:var(--surface2);"><option value="high">High</option><option value="med" selected>Med</option><option value="low">Low</option></select></div></div>
-    <div class="grid-2 mt-8"><div><div class="label">Reminder Time (optional)</div><input class="input" id="new-job-time" placeholder="14:00"></div><div><div class="label">Active days (blank = every day)</div><div class="day-pills" id="new-job-days"><div class="day-pill" data-d="0" onclick="toggleDayPill(this)">Mon</div><div class="day-pill" data-d="1" onclick="toggleDayPill(this)">Tue</div><div class="day-pill" data-d="2" onclick="toggleDayPill(this)">Wed</div><div class="day-pill" data-d="3" onclick="toggleDayPill(this)">Thu</div><div class="day-pill" data-d="4" onclick="toggleDayPill(this)">Fri</div><div class="day-pill" data-d="5" onclick="toggleDayPill(this)">Sat</div><div class="day-pill" data-d="6" onclick="toggleDayPill(this)">Sun</div></div></div></div>
-    <button class="btn btn-primary mt-8" id="btn-add-job" style="width:100%;" onclick="addJob()">+ Add Job</button>
-  </div>
-</div>
 
 <script>
 const ROLE_PAGES={cashier:['packdown','service','jobs'],kitchen:['probes','stock','packdown','service','recipes','jobs'],manager:['probes','stock','packdown','service','recipes','jobs'],admin:['probes','stock','packdown','service','recipes','jobs']};
@@ -4015,7 +3869,7 @@ function _wiCamOpts(sel,val){
 function lpLoad(){
   fetch('/api/label_printer').then(r=>r.json()).then(d=>{
     const g=id=>document.getElementById(id); if(!g('lp-mode'))return;
-    g('lp-mode').value=d.mode||'niimbot'; g('lp-format').value=d.format||'escpos';
+    g('lp-mode').value=d.mode||'brother'; g('lp-format').value=d.format||'escpos';
     g('lp-ip').value=d.ip||''; g('lp-port').value=d.port||9100; if(g('lp-brother-ip'))g('lp-brother-ip').value=d.brother_ip||'';
   }).catch(()=>{});
 }
@@ -4026,7 +3880,7 @@ function lpSave(){
   if(body.mode==='network'&&!body.ip){st.textContent='Enter the LAN printer IP first.';st.style.color='var(--amber)';return;}
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/label_printer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?('Saved ✓ — labels now print on '+(d.mode==='network'?('the LAN printer '+d.ip):d.mode==='brother'?('the Brother QL-810W at '+d.brother_ip):'the NIIMBOT')):'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';})
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?('Saved ✓ — labels now print on '+(d.mode==='network'?('the LAN printer '+d.ip):('the Brother QL-810W at '+d.brother_ip))):'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';})
     .catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
 }
 function lpTest(){
@@ -4069,7 +3923,7 @@ function kdsLoad(){
     g('kds-enabled').checked=!!c.enabled;
     g('kds-url').value=c.url||'http://192.168.0.167:8080';
     g('kds-interval').value=c.interval||6;
-    if(!d.has_key){g('kds-reading').innerHTML='<span style="color:var(--amber)">No Gemini key set (bench-cam settings) — the reader needs it.</span>';return;}
+    if(!d.has_key){g('kds-reading').innerHTML='<span style="color:var(--amber)">No AI key set — add the AI key (Gemini) in Settings; the reader needs it.</span>';return;}
     let h='';
     if(d.err) h+='<div style="color:var(--red)">Last read: '+_mEsc(d.err)+'</div>';
     const op=(d.open||[]).map(o=>_mEsc(o.name)).join(', ');
@@ -4558,7 +4412,7 @@ function walkinLoad(){
     g('wi-delay').value=(d.delay_secs!==undefined?d.delay_secs:10); g('wi-interval').value=d.interval||5;
     g('wi-start').value=(d.start_hour!==undefined?d.start_hour:10); g('wi-end').value=(d.end_hour!==undefined?d.end_hour:21);
     const st=g('wi-status');
-    if(st&&!d.has_key){st.textContent='No AI key yet — set the Gemini key under Rotisserie Auto-Count first.';st.style.color='var(--amber)';}
+    if(st&&!d.has_key){st.textContent='No AI key yet — set the AI key (Gemini) in Settings first.';st.style.color='var(--amber)';}
     walkinLogLoad();
   }).catch(()=>{});
 }
@@ -4620,7 +4474,7 @@ function displayLoad(){
     _dwTrays=(c.trays||[]).map(t=>({id:t.id,name:t.name||'Tray',cam:t.cam||'',crop:t.crop||null}));
     dwRenderTrays(); dwLogLoad();
     const st=g('dw-status');
-    if(st&&d.has_key===false){st.textContent='No AI key yet — set the Gemini key under Rotisserie Auto-Count first.';st.style.color='var(--amber)';}
+    if(st&&d.has_key===false){st.textContent='No AI key yet — set the AI key (Gemini) in Settings first.';st.style.color='var(--amber)';}
   }).catch(()=>{});
 }
 function dwRenderTrays(){
@@ -4813,7 +4667,7 @@ function silenceOneAlarm(key){if(key==='probeReady'||key==='probeOverdone'||key=
   else{Object.keys(alarms).forEach(id=>{if(alarms[id]&&_keyForId(id)===key)stopAlarm(id);});}
   _updateFlash();if(typeof _broadcastSilence==='function')_broadcastSilence(key);}   // propagate this exact alarm type to the other dashboards
 setInterval(_updateFlash,400);
-function _alarmLabel(k){if(k==='service')return 'Service / routine reminder';if(k==='orders-waiting')return 'Orders waiting too long';if(k==='rot-stopped')return "Rotisserie 'not spinning'";if(/^stock-/.test(k))return 'Stock low ('+k.slice(6)+')';if(/^ktimer-/.test(k)){const i=parseInt(k.split('-')[1]);return (typeof KT!=='undefined'&&KT[i]&&KT[i].label)?('Timer: '+KT[i].label):('Kitchen timer '+(i+1));}if(/^\d+$/.test(k))return 'Batch timer '+(parseInt(k)+1);return k;}
+function _alarmLabel(k){if(k==='service')return 'Service / routine reminder';if(k==='orders-waiting')return 'Orders waiting too long';if(k==='rot-stopped')return "Rotisserie 'not spinning'";if(/^stock-/.test(k))return 'Stock low ('+k.slice(6)+')';if(/^ktimer-/.test(k)){const i=parseInt(k.split('-')[1]);return (typeof KT!=='undefined'&&KT[i]&&KT[i].label)?('Timer: '+KT[i].label):('Kitchen timer '+(i+1));}if(/^\d+$/.test(k))return 'Batch timer '+(parseInt(k)+1);if(k==='prod-off')return 'Items switched off';return 'Alarm';}
 // ── cross-screen silence: silencing on one dashboard silences them all ──
 let _silenceSeen=0,_silenceSynced=false,_applyingRemoteSilence=false;
 window._remAcks=[];
@@ -4843,43 +4697,6 @@ function _applyRemoteSilence(list){
 function silenceAll(){const active=[];Object.keys(alarms).forEach(k=>{if(alarms[k]){active.push(_alarmLabel(k));alarms[k]=false;if(k==='prod-off')_prodOffMuteAll();}});
   /* Silence-all must mute products-off until tomorrow even if we hit it between beeps (alarms['prod-off'] momentarily false) — otherwise the next /temps poll re-rings it. Idempotent: no-op when nothing is off. */
   if(typeof _prodOffList!=='undefined'&&_prodOffList.length){_prodOffMuteAll();if(typeof stopAlarm==='function')stopAlarm('prod-off');if(active.indexOf(_alarmLabel('prod-off'))<0)active.push(_alarmLabel('prod-off'));}if(activeAlarmId){active.push(_alarmLabel('service'));silenceAlarm();}if(_waitAlarm){active.push(_alarmLabel('orders-waiting'));stopWaitAlarm();fetch('/api/wait_ack',{method:'POST'}).catch(()=>{});}if(window._rotStopAlarm){active.push(_alarmLabel('rot-stopped'));window._rotStopAlarm=false;window._rotStopAcked=true;}Object.keys(_probeAlarms).forEach(p=>{active.push('Probe '+p+' '+_probeAlarms[p]);stopProbeAlarm(parseInt(p));});if(typeof _tablesAlarm!=='undefined'&&_tablesAlarm){active.push('Food left on outside table');if(typeof ackTables==='function')ackTables();}if(typeof _intablesAlarm!=='undefined'&&_intablesAlarm){active.push('Food left on inside table');if(typeof ackIntables==='function')ackIntables();}if(typeof _frontdoorAlarm!=='undefined'&&_frontdoorAlarm){active.push('Customer at the front door');if(typeof ackFrontdoor==='function')ackFrontdoor();}if(typeof _ovenAlarm!=='undefined'&&_ovenAlarm){active.push('Oven — sound muted here (banner stays until the door opens)');stopOvenAlarm();window._ovenMutedSince=(document.getElementById('oven-tile')||{})._since||0;}_updateFlash();_toast(active.length?('Silenced: '+active.join(' · ')):'No alarm was sounding');_broadcastSilence();}
-// ── Label-printer status light ──────────────────────────────────────────────────────────────────
-// The B1 Pro is only connected DURING a print (BLE, one link at a time), so there is no live
-// connection to poll — and polling it would risk knocking the FM230 probe link over. The light
-// therefore shows how the LAST real contact went (a print, or a manual test), and tapping it does a
-// genuine connect attempt on demand.
-let _niimState=null;
-function _niimRender(s){
-  _niimState=s||null;
-  const wrap=document.getElementById('niim-wrap'),dot=document.getElementById('niim-dot'),msg=document.getElementById('niim-msg');
-  if(!wrap||!dot||!msg)return;
-  if(!s||!s.mac){wrap.style.display='none';return;}          // no printer paired yet → hide entirely
-  wrap.style.display='inline-flex';
-  const ageMin=s.last_at?((Date.now()-s.last_at)/60000):null;
-  let cls='',txt='Printer';
-  if(s.last_ok===true){ cls='connected'; txt=(ageMin!=null&&ageMin>240)?'Printer':'Printer'; }
-  else if(s.last_ok===false){ cls='err'; txt='Printer ✕'; }
-  else { cls=''; txt='Printer ?'; }                           // paired but never used yet
-  dot.className='status-dot '+cls;
-  msg.textContent=txt;
-  wrap.title=s.last_ok===false?('Last print failed'+(s.last_err?(': '+s.last_err):'')+' — tap to reconnect')
-            :s.last_ok===true?('Printer OK'+(ageMin!=null?(' · last used '+(ageMin<60?Math.round(ageMin)+'m':Math.round(ageMin/60)+'h')+' ago'):'')+' — tap to test')
-            :'Printer paired but not used yet — tap to test';
-}
-function refreshNiimStatus(){
-  fetch('/api/niimbot_status',{cache:'no-store'}).then(r=>r.json()).then(_niimRender).catch(()=>{});
-}
-function niimReconnect(ev){
-  if(ev){ev.stopPropagation();}
-  const msg=document.getElementById('niim-msg'),dot=document.getElementById('niim-dot');
-  if(msg)msg.textContent='Connecting…';
-  if(dot)dot.className='status-dot scanning';
-  _toast('Reconnecting to the label printer…');
-  fetch('/api/niimbot_test',{method:'POST'}).then(r=>r.json()).then(d=>{
-    _toast(d&&d.ok?'Label printer connected ✓':('Printer: '+((d&&d.error)||'no answer')));
-    refreshNiimStatus();
-  }).catch(()=>{_toast('Could not reach the server.');refreshNiimStatus();});
-}
 // ══ COMP VOUCHERS ══════════════════════════════════════════════════════════════════════════════
 // Gated behind its own access code (default 1989) — separate from staff PINs, so it stays off-limits
 // to floor staff. Once inside, issuing a voucher still needs the staff member's OWN PIN, which is
@@ -4918,7 +4735,6 @@ function _compStatus(msg,colour){
 }
 // These four camera-tools buttons were wired to functions that were never written, so tapping them
 // did nothing at all. Until they're built, say so instead of failing silently.
-function _notBuilt(what){_toast((what||'That')+' isn\u2019t built yet.');}
 // ===== Comp wizard — one decision per screen, phone preview alongside the whole way =====
 // Answers live in _cw; nothing is created in Square until the final Send.
 const CW_STEPS=['tone','amount','who','reason','review'];
@@ -5289,9 +5105,9 @@ try{_initStyle();}catch(e){}
 function openDashboard(){pinBuf='';updatePinDots();document.getElementById('lock-screen').classList.add('hidden');document.getElementById('app-shell').style.display='flex';document.querySelectorAll('.nav-btn').forEach(btn=>btn.classList.remove('hidden'));const sb=document.getElementById('settings-btn');if(sb)sb.style.display='';clearLockBanners();updateNotesBadge();if(!window.matchMedia('(max-width:600px)').matches)document.getElementById('app-shell').classList.add('nosidebar');   // start collapsed → menu is PIN-protected from load (open it via the ☰, which asks for a Manager/Admin PIN)
 const _hp=(typeof _viewHome==='function')?_viewHome():'probes';navTo(_hp,document.querySelector('.nav-btn[data-page="'+_hp+'"]'));}
 function lockApp(){document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));lockAlerts=[];sectionUnlockedAt={};document.getElementById('lock-screen').classList.remove('hidden');document.getElementById('app-shell').style.display='none';pinBuf='';updatePinDots();renderLockBanners();}
-// ── KIOSK: lock a dedicated tablet to ONE page. Open e.g.  <server>/?kiosk=checklist  (or temp/prep/routines/stock…). Persists on this device until exited. ──
-function _kioskResolve(v){v=(v||'').toLowerCase().trim();const map={checklist:'packdown',packdown:'packdown',temp:'probes',probes:'probes',prep:'jobs',jobs:'jobs',routines:'service',service:'service',stock:'stock',recipes:'recipes',sales:'sales',team:'team',cameras:'cameras'};return map[v]||null;}
-function _kioskPage(){try{const u=new URLSearchParams(location.search);if(u.has('kiosk')){const v=(u.get('kiosk')||'').toLowerCase();if(v==='off'||v==='exit'||v==='none'){localStorage.removeItem('kioskPage');return null;}const pg=_kioskResolve(v);if(pg){localStorage.setItem('kioskPage',pg);return pg;}}return localStorage.getItem('kioskPage')||null;}catch(e){return null;}}
+// ── KIOSK: lock a dedicated tablet to ONE page. Open e.g.  <server>/?kiosk=checklist  (or temp/prep/stock…). Persists on this device until exited. ──
+function _kioskResolve(v){v=(v||'').toLowerCase().trim();const map={checklist:'packdown',packdown:'packdown',temp:'probes',probes:'probes',prep:'jobs',jobs:'jobs',stock:'stock',recipes:'recipes',sales:'sales',team:'team',cameras:'cameras'};return map[v]||null;}
+function _kioskPage(){try{const u=new URLSearchParams(location.search);if(u.has('kiosk')){const v=(u.get('kiosk')||'').toLowerCase();if(v==='off'||v==='exit'||v==='none'){localStorage.removeItem('kioskPage');return null;}const pg=_kioskResolve(v);if(pg){localStorage.setItem('kioskPage',pg);return pg;}}const _kp=localStorage.getItem('kioskPage');return (_kp&&document.getElementById('page-'+_kp))?_kp:null;}catch(e){return null;}}
 function exitKiosk(){try{localStorage.removeItem('kioskPage');}catch(e){}location.href=location.origin+location.pathname;}
 let _kioskTaps=0,_kioskTapT=null;
 function _kioskTitleTap(){if(!document.body.classList.contains('kiosk'))return;_kioskTaps++;clearTimeout(_kioskTapT);_kioskTapT=setTimeout(function(){_kioskTaps=0;},2500);if(_kioskTaps>=5){_kioskTaps=0;requirePin('Manager Code','Exit kiosk mode on this tablet?',function(){exitKiosk();},SETTINGS_ROLES);}}
@@ -5411,18 +5227,18 @@ function enlargeCam(id){
   im.src='/api/cam_stream/'+id+'?hd=1';   // smooth live MJPEG
 }
 // ----- Store Cameras settings (add / edit / delete) -----
-function renderCamsList(){const el=document.getElementById('cams-list');if(!el)return;const cams=appData.cameras_public||[];el.innerHTML=cams.length?cams.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:var(--fs-md);"><span style="flex:1;min-width:0;"><b>${c.name||'Camera'}</b> <span style="color:var(--muted);">${c.has_rtsp?'RTSP camera':((c.ip||'')+(c.channel?(' · ch'+c.channel):''))}</span></span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="editCamera('${c.id}')">Edit</button><button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="deleteCamera('${c.id}','${(c.name||'').replace(/'/g,'')}')">Delete</button></div>`).join(''):'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">No store cameras yet.</div>';}
+function renderCamsList(){const el=document.getElementById('cams-list');if(!el)return;const cams=appData.cameras_public||[];el.innerHTML=cams.length?cams.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:var(--fs-md);"><span style="flex:1;min-width:0;"><b>${_mEsc(c.name||'Camera')}</b> <span style="color:var(--muted);">${c.has_rtsp?'RTSP camera':(_mEsc(c.ip||'')+(c.channel?(' · ch'+c.channel):''))}</span></span><button class="btn" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="editCamera('${c.id}')">Edit</button><button class="btn btn-danger" style="padding:4px 10px;font-size:var(--fs-sm);" onclick="deleteCamera('${c.id}')">Delete</button></div>`).join(''):'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">No store cameras yet.</div>';}
 function editCamera(id){const c=(appData.cameras_public||[]).find(x=>x.id===id);if(!c)return;document.getElementById('newcam-id').value=c.id;document.getElementById('newcam-name').value=c.name||'';document.getElementById('newcam-ip').value=c.ip||'';document.getElementById('newcam-port').value=c.port||'';document.getElementById('newcam-ch').value=c.channel||'';document.getElementById('newcam-user').value='';document.getElementById('newcam-pass').value='';document.getElementById('newcam-pass').placeholder='(unchanged — leave blank to keep)';const _rt=document.getElementById('newcam-rtsp');if(_rt){_rt.value='';_rt.placeholder=c.has_rtsp?'(RTSP set — leave blank to keep)':'rtsp://user:pass@192.168.0.xx:554/stream1';}document.getElementById('newcam-status').textContent='Editing "'+(c.name||'')+'". Leave password/RTSP blank to keep them.';document.getElementById('btn-add-cam').textContent='Save Camera';}
 function _newcamBody(){return {id:document.getElementById('newcam-id').value||undefined,name:document.getElementById('newcam-name').value.trim(),ip:document.getElementById('newcam-ip').value.trim(),port:parseInt(document.getElementById('newcam-port').value||'80'),channel:parseInt(document.getElementById('newcam-ch').value||'1'),user:document.getElementById('newcam-user').value.trim(),pass:document.getElementById('newcam-pass').value,rtsp_url:document.getElementById('newcam-rtsp').value.trim(),enabled:true};}
 function _clearCamForm(){['id','name','ip','port','ch','user','pass','rtsp'].forEach(k=>{const e=document.getElementById('newcam-'+k);if(e)e.value='';});document.getElementById('newcam-pass').placeholder='camera password';document.getElementById('btn-add-cam').textContent='Add Camera';document.getElementById('newcam-preview').innerHTML='';}
-function addCamera(){const b=_newcamBody();const s=document.getElementById('newcam-status');const recIp=(appData.camera_public||{}).ip;if(!b.ip&&!b.rtsp_url&&!recIp){s.textContent='Enter the camera IP or an RTSP URL (or set up the task-photo camera first to reuse its login).';return;}s.textContent='Saving…';fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,action:'save'})}).then(r=>r.json()).then(d=>{s.textContent=d.ok?'Saved.':'Error.';_clearCamForm();loadAppData().then(renderCamsList);});}
+function addCamera(){const b=_newcamBody();const s=document.getElementById('newcam-status');const recIp=(appData.camera_public||{}).ip;if(!b.ip&&!b.rtsp_url&&!recIp){s.textContent='Enter the camera IP or an RTSP URL (or set up the task-photo camera first to reuse its login).';return;}s.textContent='Saving…';fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,action:'save'})}).then(r=>r.json()).then(d=>{if(!d||!d.ok){s.textContent='Could not save the camera';return;}s.textContent='Saved.';_clearCamForm();loadAppData().then(renderCamsList);}).catch(()=>{s.textContent='Could not save the camera';});}
 function addAllNvrChannels(){const cc=appData.camera_public||{};const ip=(cc.ip||'').trim();const s=document.getElementById('newcam-status');if(!ip){s.textContent='Set up the task-photo camera first (Camera tab) so the recorder login is saved.';return;}_askPrompt('How many channels does the recorder have?','7',function(v){const n=parseInt(v||'0');if(!n||n<1)return;s.textContent='Adding '+n+' channels…';(async()=>{for(let ch=1;ch<=n;ch++){try{await fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',name:'Camera '+ch,ip:ip,port:cc.port||80,channel:ch,user:'',pass:'',enabled:true})});}catch(e){}}s.textContent='Added '+n+' channels — see the Cameras page (rename each below).';loadAppData().then(renderCamsList);})();},{body:'Each reuses the saved recorder login — rename or delete any you don\'t need afterwards.',numeric:true,yesLabel:'Add channels'});}
 function testNewCamera(){const b=_newcamBody();const s=document.getElementById('newcam-status');s.textContent='Testing…';document.getElementById('newcam-preview').innerHTML='';fetch('/api/cam_test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).then(d=>{if(d.ok){s.textContent='Works! ✓';document.getElementById('newcam-preview').innerHTML='<img src="'+d.preview+'" style="max-width:100%;border-radius:var(--r-sm);border:1px solid var(--border2);">';}else s.textContent='Failed: '+(d.error||'unknown');});}
-function deleteCamera(id,name){_askConfirm('Delete camera "'+name+'"?','',function(){fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:id})}).then(r=>r.json()).then(()=>{loadAppData().then(renderCamsList);});},'Delete');}
+function deleteCamera(id){const name=((appData.cameras_public||[]).find(x=>x.id===id)||{}).name||'';_askConfirm('Delete camera "'+name+'"?','',function(){fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:id})}).then(r=>r.json()).then(()=>{loadAppData().then(renderCamsList);});},'Delete');}
 function tick(){const t=new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const el=document.getElementById('clock');if(el)el.textContent=t;const sc=document.getElementById('side-clock');if(sc)sc.textContent=new Date().toLocaleDateString('en-AU',{weekday:'short',day:'2-digit',month:'short'})+'  '+new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});}
 setInterval(tick,1000);tick();
 function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');if(id==='settings-modal')_stopCalLive();
+function closeModal(id){document.getElementById(id).classList.remove('open');
   // a new build was deployed while a modal was open → apply it now that nothing is being interacted with
   if(_uiUpdatePending&&!document.querySelector('.modal-overlay.open')){setTimeout(()=>{if(_uiUpdatePending&&!_uiBusy())location.reload();},150);}}
 function toggleDayPill(el){el.classList.toggle('on');}
@@ -6124,16 +5940,13 @@ function dialpadTest(i){const phone=(document.getElementById('dp-test-phone').va
 // ── ThermoWorks RFX (cloud) probe source ──
 let _rfxProbes=[], _rfxMap={};
 function rfxLoad(){fetch('/api/rfx_config').then(r=>r.json()).then(c=>{
-  document.getElementById('rfx-source').value=c.source||'ble';
   document.getElementById('rfx-poll').value=c.poll_secs||20;
   const _tm=document.getElementById('rfx-txmode');if(_tm)_tm.value=c.tx_mode||'fast';
-  document.getElementById('rfx-email').value=c.email||'';
-  document.getElementById('rfx-pass').placeholder=c.has_password?'leave blank to keep saved':'ThermoWorks password';
   const _rk=document.getElementById('rfx-key');if(_rk)_rk.placeholder=c.has_api_key?'(key saved — leave blank to keep)':'paste the key here';
   _rfxMap=c.map||{};
 }).catch(()=>{});}
-function rfxSave(){const body={source:document.getElementById('rfx-source').value,tx_mode:(document.getElementById('rfx-txmode')||{}).value||'fast',poll_secs:parseInt(document.getElementById('rfx-poll').value)||20,email:document.getElementById('rfx-email').value.trim(),password:document.getElementById('rfx-pass').value,api_key:((document.getElementById('rfx-key')||{}).value||'').trim(),map:_rfxMap};
-  fetch('/api/rfx_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{document.getElementById('rfx-pass').value='';const _rk=document.getElementById('rfx-key');if(_rk)_rk.value='';_askAlert(d.ok?'RFX settings saved.':'Save failed');rfxLoad();});}
+function rfxSave(){const body={source:'rfx',tx_mode:(document.getElementById('rfx-txmode')||{}).value||'fast',poll_secs:parseInt(document.getElementById('rfx-poll').value)||20,api_key:((document.getElementById('rfx-key')||{}).value||'').trim(),map:_rfxMap};
+  fetch('/api/rfx_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{const _rk=document.getElementById('rfx-key');if(_rk)_rk.value='';_askAlert(d.ok?'RFX settings saved.':'Save failed');rfxLoad();});}
 function _rfxAgeMin(ls){
   // minutes since this probe last transmitted (RFX timestamps are UTC); null if unknown
   if(!ls)return null;
@@ -6143,7 +5956,7 @@ function _rfxAgeMin(ls){
   return (Date.now()-t)/60000;
 }
 function rfxTest(){const el=document.getElementById('rfx-result');el.innerHTML='Testing connection…';el.style.color='var(--muted)';
-  fetch('/api/rfx_test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('rfx-email').value.trim(),password:document.getElementById('rfx-pass').value,api_key:((document.getElementById('rfx-key')||{}).value||'').trim()})}).then(r=>r.json()).then(d=>{
+  fetch('/api/rfx_test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:((document.getElementById('rfx-key')||{}).value||'').trim()})}).then(r=>r.json()).then(d=>{
     if(!d.ok){el.style.color='var(--red)';el.innerHTML='&#9888; '+(d.error||'Failed');return;}
     _rfxProbes=[];
     const probes=(d.devices||[]).filter(dev=>dev.is_probe), others=(d.devices||[]).filter(dev=>!dev.is_probe);
@@ -6210,7 +6023,7 @@ function saveFocus(){
 }
 function clearFocus(){const zEl=document.getElementById('cam2-zoom');if(zEl)zEl.value=1;_focus={cx:0.5,cy:0.5};drawFocusBox();fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',crop:{}})}).then(r=>r.json()).then(function(){const st=document.getElementById('cam2-focus-status');st.style.color='var(--green)';st.textContent='Zoom cleared — full frame.';loadAppData();});}
 function gemHealthLoad(force){
-  const el=document.getElementById('rc-health'); if(!el)return;
+  const el=document.getElementById('ai-health'); if(!el)return;
   el.innerHTML='Checking the Gemini key\u2026';
   fetch('/api/gemini_health'+(force?'?force=1':'')).then(r=>r.json()).then(h=>{
     const ok=!!h.ok;
@@ -6222,82 +6035,9 @@ function gemHealthLoad(force){
       +'<br><span style="opacity:.7;">Pay-as-you-go: nothing to top up. If the card or key fails you get an email and every camera watch stops \u2014 the check runs every 6 hours.</span>';
   }).catch(()=>{el.innerHTML='Could not check.';});
 }
-function fillRotcam(){const c=appData.rotcam_public||{};const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=(v==null?'':v);};set('rc-ip',c.ip);set('rc-interval',c.interval||60);const st=document.getElementById('rc-stream');if(st)st.value=c.stream||'stream1';const en=document.getElementById('rc-enabled');if(en)en.checked=!!c.enabled;const setck=(id,v)=>{const e=document.getElementById(id);if(e)e.checked=(v!==false);};setck('rc-feed',c.feed_enabled);setck('rc-spin',c.spin_enabled);setck('rc-doneness',c.doneness_enabled);const _ac=document.getElementById('rc-autocount');if(_ac)_ac.checked=(c.auto_count!==false);const _rb=document.getElementById('rc-bench');if(_rb)_rb.checked=(c.bench_enabled===true);document.getElementById('rc-user').value='';document.getElementById('rc-pass').value='';document.getElementById('rc-key').value='';const ph=appData.rotcam_has_key?'(saved — leave blank to keep)':'AIza…';document.getElementById('rc-key').placeholder=ph;document.getElementById('rc-pass').placeholder=appData.rotcam_public&&appData.rotcam_public.ip?'(unchanged — leave blank to keep)':'';document.getElementById('rc-status').textContent='';document.getElementById('rc-preview').innerHTML='';const _bip=document.getElementById('rc-bench-ip');if(_bip)_bip.value=c.bench_ip||'';const _bst=document.getElementById('rc-bench-stream');if(_bst)_bst.value=c.bench_stream||'stream1';const _bu=document.getElementById('rc-bench-user');if(_bu){_bu.value=c.bench_user||'';_bu.placeholder='camera account user';}const _bpw=document.getElementById('rc-bench-pass');if(_bpw){_bpw.value='';_bpw.placeholder=c.bench_has_pass?'(saved — leave blank to keep)':'enter camera account password';}const _brt=document.getElementById('rc-bench-rtsp');if(_brt){_brt.value='';_brt.placeholder='rtsp://user:pass@192.168.0.113:554/stream1';}const _bs=document.getElementById('rc-bench-status');if(_bs)_bs.textContent=c.bench_configured?'Bench camera is set.':'';const _bp=document.getElementById('rc-bench-preview');if(_bp)_bp.innerHTML='';loadRotPrompts();openCalib();fillRotStockMode();const u=appData.rotcam_usage||{};const uel=document.getElementById('rc-usage');if(uel)uel.innerHTML=(u.total!=null)?('Gemini usage (estimate): <b>'+u.today+'</b> checks today ≈ <b>$'+(u.cost_today||0).toFixed(2)+'</b> &middot; <b>'+u.total+'</b> total ≈ <b>$'+(u.cost_total||0).toFixed(2)+'</b><br><span style="opacity:.65">Rough estimate — see Google AI Studio &rarr; Spend for the exact bill.</span>'):'';}
-function loadRotPrompts(){fetch('/api/rotcam_prompts').then(r=>r.json()).then(function(d){window._rotPrompts=d.prompts||[];renderRotPrompts();}).catch(()=>{});}
-function renderRotPrompts(){const el=document.getElementById('rc-prompts');if(!el)return;const ps=window._rotPrompts||[];
-  el.innerHTML=ps.map(function(p){return '<div class="rc-prompt'+(p.custom?' edited':'')+'" id="rcrow-'+p.key+'">'
-    +'<div class="rc-prompt-head" onclick="toggleRotPrompt(\''+p.key+'\')"><span><span class="rc-chev">&#9656;</span>'+_mEsc(p.label)+(p.custom?'<span class="rc-prompt-badge">edited</span>':'')+'</span></div>'
-    +'<div class="rc-prompt-body" style="display:none;"><textarea class="rc-prompt-ta" id="rcp-'+p.key+'">'+_mEsc(p.text)+'</textarea>'
-    +'<div class="row" style="gap:6px;margin-top:6px;align-items:center;"><button class="btn btn-primary" style="font-size:var(--fs-sm);padding:6px 12px;" onclick="saveRotPrompt(\''+p.key+'\')">Save</button><button class="btn" style="font-size:var(--fs-sm);padding:6px 12px;" onclick="resetRotPrompt(\''+p.key+'\')">Reset to default</button><span id="rcp-st-'+p.key+'" style="font-size:var(--fs-sm);color:var(--muted);"></span></div></div></div>';}).join('');}
-function toggleRotPrompt(key){const row=document.getElementById('rcrow-'+key);if(!row)return;const body=row.querySelector('.rc-prompt-body');const chev=row.querySelector('.rc-chev');const open=(body.style.display==='none');body.style.display=open?'':'none';if(chev)chev.innerHTML=open?'&#9662;':'&#9656;';}
-function saveRotPrompt(key){const ta=document.getElementById('rcp-'+key);const st=document.getElementById('rcp-st-'+key);if(st){st.textContent='Saving…';st.style.color='var(--muted)';}
-  fetch('/api/rotcam_prompts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,text:ta.value})}).then(r=>r.json()).then(function(d){if(st){st.textContent=d.ok?'Saved ✓ — applies to every read now':'Error';st.style.color=d.ok?'var(--green)':'var(--red)';}loadRotPrompts();}).catch(()=>{if(st){st.textContent='Save failed';st.style.color='var(--red)';}});}
-function resetRotPrompt(key){_askConfirm('Reset this prompt?','Goes back to the built-in default — your edits will be lost.',function(){
-  fetch('/api/rotcam_prompts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:key,text:''})}).then(r=>r.json()).then(function(){loadRotPrompts();}).catch(()=>{});},'Reset');}
-function setRotStockMode(m){
-  m=(m==='probe')?'probe':'camera';appData.rot_stock_mode=m;
-  document.querySelectorAll('#rot-mode-seg .pt-seg').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-  fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rot_stock_mode:m})}).catch(()=>{});
-  if(typeof _toast==='function')_toast(m==='probe'?'Counting cooked chicken by PROBES (experimental)':'Counting cooked chicken by CAMERA');
-}
-function fillRotStockMode(){
-  const m=(appData.rot_stock_mode==='probe')?'probe':'camera';
-  document.querySelectorAll('#rot-mode-seg .pt-seg').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-  const bpr=(appData.rotisserie||{}).birds_per_row||4;const el=document.getElementById('rot-mode-bpr');if(el)el.textContent=bpr;
-}
-function _rotcamBody(){const body={ip:document.getElementById('rc-ip').value.trim(),stream:document.getElementById('rc-stream').value,interval:document.getElementById('rc-interval').value||60,enabled:document.getElementById('rc-enabled').checked,feed_enabled:document.getElementById('rc-feed').checked,spin_enabled:document.getElementById('rc-spin').checked,doneness_enabled:document.getElementById('rc-doneness').checked,auto_count:!!(document.getElementById('rc-autocount')||{}).checked,bench_enabled:!!(document.getElementById('rc-bench')||{}).checked};const u=document.getElementById('rc-user').value;if(u)body.user=u;const p=document.getElementById('rc-pass').value;if(p)body.pass=p;const k=document.getElementById('rc-key').value;if(k)body.gemini_key=k;
-const bip=(document.getElementById('rc-bench-ip')||{}).value;if(bip!=null)body.bench_ip=bip.trim();
-const bst=(document.getElementById('rc-bench-stream')||{}).value;if(bst)body.bench_stream=bst;
-const bu=(document.getElementById('rc-bench-user')||{}).value;if(bu&&bu.trim())body.bench_user=bu.trim();
-const bp=(document.getElementById('rc-bench-pass')||{}).value;if(bp)body.bench_pass=bp;
-const br=(document.getElementById('rc-bench-rtsp')||{}).value;if(br&&br.trim())body.bench_rtsp_url=br.trim();return body;}
-function rcStatus(m,c){const e=document.getElementById('rc-status');e.textContent=m;e.style.color='var(--'+(c||'muted')+')';}
-const _CAL_DEF_BOXES=[[0.005,0.155],[0.165,0.300],[0.328,0.453],[0.465,0.580],[0.590,0.695],[0.705,0.795]];
-const _CAL_DEF_X=[0.21,0.81];
-function _cl(v){return Math.max(0,Math.min(1,v));}
-function _calDefault6(){return _CAL_DEF_BOXES.map(p=>[_CAL_DEF_X[0],p[0],_CAL_DEF_X[1],p[1]]);}
-let _cal6=_calDefault6();let _calZoom=1;let _calDrag=null;
-function _calRow(){const s=document.getElementById('rc-cal-row');return s?parseInt(s.value):0;}
-function _legacyTo6(boxes,bx,off,skew){const out=[];for(let i=0;i<6;i++){let a=_cl(boxes[i][0]+off),b=_cl(boxes[i][1]+off);if(b<a){const t=a;a=b;b=t;}const sh=skew*(i-2.5);let x1=_cl(bx[0]+sh),x2=_cl(bx[1]+sh);if(x2<x1){const t=x1;x1=x2;x2=t;}out.push([x1,a,x2,b]);}return out;}
-function openCalib(){const c=appData.rotcam_public||{};
-  if(Array.isArray(c.boxes6)&&c.boxes6.length===6){_cal6=c.boxes6.map(r=>[+r[0],+r[1],+r[2],+r[3]]);}
-  else{const boxes=(Array.isArray(c.boxes)&&c.boxes.length===6)?c.boxes.map(p=>[+p[0],+p[1]]):JSON.parse(JSON.stringify(_CAL_DEF_BOXES));const bx=(Array.isArray(c.box_x)&&c.box_x.length===2)?[+c.box_x[0],+c.box_x[1]]:_CAL_DEF_X.slice();_cal6=_legacyTo6(boxes,bx,parseFloat(c.box_offset)||0,parseFloat(c.box_skew)||0);}
-  _calZoom=1;_startCalLive();}
-let _calLiveTimer=null,_calLiveOn=false;
-// PRELOAD each frame into a separate Image, then swap it in once fully loaded, then schedule the next.
-// (Setting img.src directly on a fixed timer cancels a still-loading 330KB frame → frozen image over Tailscale.)
-function _refreshCalBg(){if(_calDrag){return;}const img=document.getElementById('rc-cal-img'),wrap=document.getElementById('rc-cal-wrap');if(!img)return;
-  const n=new Image();
-  n.onload=function(){const note=document.getElementById('rc-cal-note');if(note)note.remove();img.src=n.src;_applyZoom();_renderCalBoxes();if(_calLiveOn)_calLiveTimer=setTimeout(_refreshCalBg,250);};
-  n.onerror=function(){if(wrap&&!img.getAttribute('src')&&!document.getElementById('rc-cal-note')){const x=document.createElement('div');x.id='rc-cal-note';x.style.cssText='padding:10px;font-size:var(--fs-sm);color:var(--muted);';x.textContent='Camera frame unavailable — retrying…';wrap.insertBefore(x,wrap.firstChild);}if(_calLiveOn)_calLiveTimer=setTimeout(_refreshCalBg,900);};
-  n.src='/api/rotcam_frame?t='+Date.now();}
-function _startCalLive(){_stopCalLive();_calLiveOn=true;_refreshCalBg();}   // self-scheduling loop: next frame fires only after this one loads
-function _stopCalLive(){_calLiveOn=false;if(_calLiveTimer){clearTimeout(_calLiveTimer);_calLiveTimer=null;}}
-function _applyZoom(){const st=document.getElementById('rc-cal-stage');if(st)st.style.width=(_calZoom*100)+'%';const l=document.getElementById('rc-zoom-lbl');if(l)l.textContent=Math.round(_calZoom*100)+'%';}
-function calZoom(d){_calZoom=Math.max(1,Math.min(4,+(_calZoom+d*0.25).toFixed(2)));_applyZoom();}
-function _renderCalBoxes(){const st=document.getElementById('rc-cal-stage');if(!st)return;st.querySelectorAll('.cal-box').forEach(x=>x.remove());const sel=_calRow();
-  for(let i=0;i<6;i++){const r=_cal6[i];const d=document.createElement('div');d.className='cal-box';d.dataset.i=i;
-    d.style.cssText='position:absolute;box-sizing:border-box;border:2px solid '+(i===sel?'#ffd23f':'#19e36b')+';background:'+(i===sel?'rgba(255,210,63,.14)':'rgba(25,227,107,.08)')+';left:'+(r[0]*100)+'%;top:'+(r[1]*100)+'%;width:'+((r[2]-r[0])*100)+'%;height:'+((r[3]-r[1])*100)+'%;touch-action:none;cursor:move;z-index:5;';
-    d.innerHTML='<span style="position:absolute;top:0;left:3px;font-size:var(--fs-sm);font-weight:700;color:#fff;text-shadow:0 0 4px #000;pointer-events:none;">'+(i+1)+'</span>';
-    ['nw','ne','sw','se'].forEach(h=>{const hd=document.createElement('div');hd.dataset.h=h;const pos={nw:'top:-8px;left:-8px;',ne:'top:-8px;right:-8px;',sw:'bottom:-8px;left:-8px;',se:'bottom:-8px;right:-8px;'}[h];hd.style.cssText='position:absolute;width:18px;height:18px;background:#fff;border:2px solid #19e36b;border-radius:var(--r-sm);'+pos+'touch-action:none;cursor:'+((h==='nw'||h==='se')?'nwse-resize':'nesw-resize')+';z-index:6;';hd.addEventListener('pointerdown',ev=>_calStart(ev,i,h));d.appendChild(hd);});
-    d.addEventListener('pointerdown',ev=>_calStart(ev,i,'move'));
-    st.appendChild(d);}}
-function _calStart(ev,i,mode){ev.preventDefault();ev.stopPropagation();const st=document.getElementById('rc-cal-stage');if(!st)return;const rect=st.getBoundingClientRect();
-  _calDrag={i:i,mode:mode,px:ev.clientX,py:ev.clientY,w:rect.width||1,h:rect.height||1,start:_cal6[i].slice()};
-  const s=document.getElementById('rc-cal-row');if(s)s.value=i;_renderCalBoxes();
-  window.addEventListener('pointermove',_calMove);window.addEventListener('pointerup',_calEnd);window.addEventListener('pointercancel',_calEnd);}
-function _calMove(ev){if(!_calDrag)return;const g=_calDrag,dx=(ev.clientX-g.px)/g.w,dy=(ev.clientY-g.py)/g.h,MIN=0.02;let r=g.start.slice();
-  if(g.mode==='move'){const w=r[2]-r[0],h=r[3]-r[1];let nx=Math.min(_cl(r[0]+dx),1-w),ny=Math.min(_cl(r[1]+dy),1-h);r=[nx,ny,nx+w,ny+h];}
-  else{if(g.mode.indexOf('w')>=0)r[0]=Math.min(_cl(r[0]+dx),r[2]-MIN);if(g.mode.indexOf('e')>=0)r[2]=Math.max(_cl(r[2]+dx),r[0]+MIN);if(g.mode.indexOf('n')>=0)r[1]=Math.min(_cl(r[1]+dy),r[3]-MIN);if(g.mode.indexOf('s')>=0)r[3]=Math.max(_cl(r[3]+dy),r[1]+MIN);}
-  _cal6[g.i]=r;const el=document.querySelector('.cal-box[data-i="'+g.i+'"]');if(el){el.style.left=(r[0]*100)+'%';el.style.top=(r[1]*100)+'%';el.style.width=((r[2]-r[0])*100)+'%';el.style.height=((r[3]-r[1])*100)+'%';}}
-function _calEnd(){if(!_calDrag)return;_calDrag=null;window.removeEventListener('pointermove',_calMove);window.removeEventListener('pointerup',_calEnd);window.removeEventListener('pointercancel',_calEnd);}
-function _calHi(){_renderCalBoxes();}
-function calNudge(dx,dy){const i=_calRow();if(i<0)return;const s=0.004;let r=_cal6[i].slice();const w=r[2]-r[0],h=r[3]-r[1];let nx=Math.min(_cl(r[0]+dx*s),1-w),ny=Math.min(_cl(r[1]+dy*s),1-h);_cal6[i]=[nx,ny,nx+w,ny+h];_renderCalBoxes();}
-function calReset(){_cal6=_calDefault6();_renderCalBoxes();}
-function saveCal(){fetch('/api/rotcam_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({boxes6:_cal6})}).then(r=>r.json()).then(d=>{rcStatus(d.ok?'Calibration saved.':'Error saving.',d.ok?'green':'red');loadAppData();}).catch(()=>rcStatus('Could not save calibration.','red'));}
-function saveRotcam(){rcStatus('Saving…','muted');return fetch('/api/rotcam_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_rotcamBody())}).then(r=>r.json()).then(d=>{rcStatus(d.ok?(d.enabled?'Saved — auto-count ON.':'Saved (off — fill in camera + key, then tick on).'):'Error.',d.ok?'green':'red');loadAppData();return d;});}
-function testRotcam(){rcStatus('Grabbing a frame and counting…','muted');document.getElementById('rc-preview').innerHTML='';saveRotcam().then(()=>fetch('/api/rotcam_test',{method:'POST'}).then(r=>r.json()).then(d=>{if(d.ok){rcStatus('Detected '+d.rows+' row(s) of chickens. &#10003;','green');}else rcStatus('Could not count: '+(d.error||'unknown'),'red');if(d.preview)document.getElementById('rc-preview').innerHTML='<img src="'+d.preview+'" style="max-width:100%;border-radius:var(--r-sm);border:1px solid var(--border2);">';}));}
-function testBenchcam(){const s=document.getElementById('rc-bench-status');if(s){s.textContent='Grabbing bench frame and counting…';s.style.color='var(--muted)';}document.getElementById('rc-bench-preview').innerHTML='';saveRotcam().then(()=>fetch('/api/benchcam_test',{method:'POST'}).then(r=>r.json()).then(d=>{if(s){if(d.ok){s.textContent='Bench: '+(d.bench_rows==null?'no clear count (blocked/empty)':d.bench_rows+' row(s) of cooked chickens')+' ✓';s.style.color='var(--green)';}else{s.textContent='Could not read bench cam: '+(d.error||'unknown');s.style.color='var(--red)';}}if(d.preview)document.getElementById('rc-bench-preview').innerHTML='<img src="'+d.preview+'" style="max-width:100%;border-radius:var(--r-sm);border:1px solid var(--border2);">';}).catch(()=>{if(s){s.textContent='Test failed.';s.style.color='var(--red)';}}));}
+function fillAiKey(){const k=document.getElementById('ai-key');if(k){k.value='';k.placeholder=appData.rotcam_has_key?'(saved — leave blank to keep)':'AIza…';}const st=document.getElementById('ai-key-status');if(st)st.textContent='';const u=appData.rotcam_usage||{};const uel=document.getElementById('ai-usage');if(uel)uel.innerHTML=(u.total!=null)?('Gemini usage (estimate): <b>'+u.today+'</b> checks today ≈ <b>$'+(u.cost_today||0).toFixed(2)+'</b> &middot; <b>'+u.total+'</b> total ≈ <b>$'+(u.cost_total||0).toFixed(2)+'</b><br><span style="opacity:.65">Rough estimate — see Google AI Studio &rarr; Spend for the exact bill.</span>'):'';}
+function saveAiKey(){const k=document.getElementById('ai-key'),st=document.getElementById('ai-key-status');if(!k||!st)return;const v=(k.value||'').trim();if(!v){st.textContent='Paste the key first';st.style.color='var(--amber)';return;}st.textContent='Saving…';st.style.color='var(--muted)';
+  fetch('/api/rotcam_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gemini_key:v})}).then(r=>r.json()).then(d=>{if(!d||!d.ok){st.textContent='Could not save the AI key';st.style.color='var(--red)';return;}k.value='';k.placeholder='(saved — leave blank to keep)';st.textContent='Saved';st.style.color='var(--green)';loadAppData();gemHealthLoad(true);}).catch(()=>{st.textContent='Could not save the AI key';st.style.color='var(--red)';});}
 function fillNoWait(){const en=document.getElementById('nw-enabled');if(en)en.checked=!!appData.nowait_enabled;const ed=document.getElementById('nw-exclude-delivery');if(ed)ed.checked=(appData.nowait_exclude_delivery!==false);const eo=document.getElementById('nw-exclude-online');if(eo)eo.checked=(appData.nowait_exclude_online!==false);const ta=document.getElementById('nw-items');if(ta)ta.value=(appData.nowait_items&&appData.nowait_items.length?appData.nowait_items:['Salad','BBQ Chicken','Whole Chicken']).join('\n');const wt=document.getElementById('nw-wait-items');if(wt)wt.value=(appData.wait_items||[]).join('\n');const am=document.getElementById('nw-alarm-min');if(am)am.value=(appData.nowait_alarm_min!=null?appData.nowait_alarm_min:3);const wam=document.getElementById('nw-wait-alarm-min');if(wam)wam.value=(appData.wait_alarm_min!=null?appData.wait_alarm_min:10);
   const dd=document.getElementById('nw-days');if(dd){const active=(Array.isArray(appData.nowait_days)&&appData.nowait_days.length)?appData.nowait_days.map(Number):[0,1,2,3,4,5,6];dd.innerHTML=DNAMES.map((n,i)=>'<label style="display:flex;align-items:center;gap:5px;font-size:var(--fs-sm);cursor:pointer;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r-sm);padding:6px 9px;"><input type="checkbox" class="nw-day" data-d="'+i+'" '+(active.indexOf(i)>=0?'checked':'')+' style="width:15px;height:15px;"> '+n+'</label>').join('');}
   const st=document.getElementById('nw-start');if(st)st.value=appData.nowait_start||'';const ee=document.getElementById('nw-end');if(ee)ee.value=appData.nowait_end||'';
@@ -6306,8 +6046,8 @@ function saveNoWait(){const items=document.getElementById('nw-items').value.spli
 function _logTime(it){if(it.ts)return new Date(it.ts).toLocaleString('en-AU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});if(/^\d{2}:\d{2}/.test(it.time||''))return it.time;const d=new Date(it.time);return isNaN(d)?(it.time||''):d.toLocaleString('en-AU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});}
 function renderPhotoLog(){const box=document.getElementById('photo-log');if(!box)return;const items=[];(appData.packdown_log||[]).forEach(e=>{if(e.photo&&e.done)items.push({photo:e.photo,name:e.taskName||'Task',time:e.time,ts:e.ts});});Object.entries(appData.jobs_done||{}).forEach(([jid,v])=>{if(v&&v.photo){const job=(appData.quiet_jobs||[]).find(j=>j.id===jid);items.push({photo:v.photo,name:job?job.text:'Job',time:v.time,ts:v.ts});}});items.sort((a,b)=>(b.ts||0)-(a.ts||0));const recent=items.slice(0,48);if(!recent.length){box.innerHTML='<div style="color:var(--muted);font-size:var(--fs-sm);">No task photos yet. They appear here once the camera is on and staff complete tasks.</div>';return;}box.innerHTML=recent.map(it=>`<div style="width:92px;text-align:center;"><img src="/photos/${it.photo}" onclick="enlargePhoto('${it.photo}')" style="width:92px;height:92px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--border2);cursor:pointer;"><div style="font-size:var(--fs-xs);color:var(--text);margin-top:3px;line-height:1.2;max-height:24px;overflow:hidden;">${it.name}</div><div style="font-size:var(--fs-xs);color:var(--muted);">${_logTime(it)}</div></div>`).join('');}
 function saveCameraConfig(which){const P=which==='cl'?'cam2-':'cam-';const g=id=>document.getElementById(P+id);const body={ip:g('ip').value.trim(),port:g('port').value.trim(),channel:g('channel').value.trim(),url_override:g('url').value.trim(),enabled:g('enabled').checked};if(which==='cl')body.which='cl';const u=g('user').value;if(u)body.user=u;const p=g('pass').value;if(p)body.pass=p;camStatus('Saving…','muted',which);fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(d.ok){camStatus(d.enabled?('Saved — '+(which==='cl'?'checklist ':'')+'camera ON.'):('Saved (off'+(which==='cl'?' — checklist falls back to the main camera).':' — tasks use PIN).')),'green',which);loadAppData();}else camStatus('Error saving.','red',which);});}
-function copyMainCamera(){_askPrompt('Which channel is the checklist camera on?','3',function(ch){if(ch===null||ch===undefined)return;const chn=parseInt(ch,10);if(isNaN(chn)){camStatus('Enter a channel number (e.g. 3).','red','cl');return;}camStatus('Copying main camera login…','muted','cl');fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',copy_from_main:true,channel:chn,enabled:true})}).then(r=>r.json()).then(d=>{if(d.ok){camStatus('Copied — checklist camera ON (channel '+chn+'). Testing…','green','cl');loadAppData();setTimeout(()=>testCamera('cl'),700);}else camStatus('Could not copy.','red','cl');}).catch(()=>camStatus('Could not reach server.','red','cl'));},{body:'Copies the prep/routines camera login into the checklist camera.',numeric:true,yesLabel:'Copy login'});}
-function testCamera(which){const P=which==='cl'?'cam2-':'cam-';camStatus('Contacting camera…','muted',which);const pv=document.getElementById(P+'preview');if(pv)pv.innerHTML='';saveCameraConfig(which);setTimeout(()=>{fetch('/api/camera_test'+(which==='cl'?'?cam=cl':''),{method:'POST'}).then(r=>r.json()).then(d=>{if(d.ok&&d.preview){camStatus('Camera works! &#10003;','green',which);if(pv)pv.innerHTML='<img src="'+d.preview+'" style="max-width:100%;border-radius:var(--r-sm);border:1px solid var(--border2);">';}else camStatus('Could not get a photo: '+(d.error||'unknown'),'red',which);});},600);}
+function copyMainCamera(){_askPrompt('Which channel is the checklist camera on?','3',function(ch){if(ch===null||ch===undefined)return;const chn=parseInt(ch,10);if(isNaN(chn)){camStatus('Enter a channel number (e.g. 3).','red','cl');return;}camStatus('Copying main camera login…','muted','cl');fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',copy_from_main:true,channel:chn,enabled:true})}).then(r=>r.json()).then(d=>{if(d.ok){camStatus('Copied — checklist camera ON (channel '+chn+'). Testing…','green','cl');loadAppData();setTimeout(()=>testCamera('cl'),700);}else camStatus('Could not copy.','red','cl');}).catch(()=>camStatus('Could not reach server.','red','cl'));},{body:'Copies the prep task photos camera login into the checklist camera.',numeric:true,yesLabel:'Copy login'});}
+function testCamera(which){const P=which==='cl'?'cam2-':'cam-';camStatus('Contacting camera…','muted',which);const pv=document.getElementById(P+'preview');if(pv)pv.innerHTML='';saveCameraConfig(which);setTimeout(()=>{fetch('/api/camera_test'+(which==='cl'?'?cam=cl':''),{method:'POST'}).then(r=>r.json()).then(d=>{if(d.ok&&d.preview){camStatus('Camera works! ✓','green',which);if(pv)pv.innerHTML='<img src="'+d.preview+'" style="max-width:100%;border-radius:var(--r-sm);border:1px solid var(--border2);">';}else camStatus('Could not get a photo: '+(d.error||'unknown'),'red',which);});},600);}
 
 function _uiBusy(){const ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable))return true;return !!document.querySelector('.modal-overlay.open');}
 async function pollTemps(){try{const r=await fetch('/temps'),d=await r.json();
@@ -6320,7 +6060,7 @@ async function pollTemps(){try{const r=await fetch('/temps'),d=await r.json();
   // (iPad, wall) picks up new code without a manual refresh. Bust the cache so it really re-fetches.
   if(d.ui_ver){if(window._uiVer==null)window._uiVer=d.ui_ver;else if(d.ui_ver!==window._uiVer)window._srvRestarted=true;}
   if(window._srvRestarted&&!_uiBusy()){try{location.reload(true);}catch(e){location.reload();}return;}
-  _applyRemoteSilence(d.alarm_silences!==undefined?d.alarm_silences:d.alarm_silence_ts);document.getElementById('ble-dot').className='status-dot '+(d.connected?'connected':'scanning');document.getElementById('ble-msg').textContent=d.connected?'FM230':'BLE';Object.entries(d.probes).forEach(([pid,temp])=>{probeData[parseInt(pid)].temp=temp;});window._rfxSensors=d.rfx_sensors||{};window._rfxBattery=d.rfx_battery||{};window._rfxAge=d.rfx_age||{};window._rfxCharging=d.rfx_charging||{};window._rfxState=d.rfx_state||{};window._rfxDock=d.rfx_dock||{};try{_probeChargeSync();}catch(e){}try{_probeBattMorningCheck();}catch(e){}window._probeEta=d.eta||{};
+  _applyRemoteSilence(d.alarm_silences!==undefined?d.alarm_silences:d.alarm_silence_ts);document.getElementById('ble-dot').className='status-dot '+(d.connected?'connected':'scanning');Object.entries(d.probes).forEach(([pid,temp])=>{probeData[parseInt(pid)].temp=temp;});window._rfxSensors=d.rfx_sensors||{};window._rfxBattery=d.rfx_battery||{};window._rfxAge=d.rfx_age||{};window._rfxCharging=d.rfx_charging||{};window._rfxState=d.rfx_state||{};window._rfxDock=d.rfx_dock||{};try{_probeChargeSync();}catch(e){}try{_probeBattMorningCheck();}catch(e){}window._probeEta=d.eta||{};
 // Independent of the long render chain below: these used to sit INSIDE it, so one throw anywhere
 // killed every later call — including the walk-in indicator — inside a silent catch.
 try{handleWalkin(d.walkin||{});}catch(e){console.warn('walkin:',e);}
@@ -6339,7 +6079,7 @@ _recordTempHist();if(d.names)Object.entries(d.names).forEach(([pid,name])=>{prob
       // adopts it, so one tap silences the whole shop for the chosen time.
       if(st.snooze_until){const su=st.snooze_until*1000,m=_psnMap();
         if(su>Date.now()&&su>((m[p]||0)+1500)){m[p]=su;_psnSet(m);
-          if(_probeAlarms[p]){probeToken[p]++;delete _probeAlarms[p];_updateFlash();if(typeof renderProbeAlerts==='function')renderProbeAlerts();}}}});if(d.drop_times){dropTimes.bbq=d.drop_times.bbq;dropTimes.fried=d.drop_times.fried;}if(d.settings&&!window._sLoaded){window._sLoaded=true;serverSettings=d.settings;syncProbeSettingsUI(d.settings);}else if(d.settings)serverSettings=d.settings;if(Array.isArray(d.reminder_acks))window._remAcks=d.reminder_acks;if(d.timers)syncTimers(d.timers,d.batch_log);_probeConnCheck(d);renderProbes();if(typeof renderAlarmBar==='function')renderAlarmBar();if(d.rot){window._lastRotCooking=d.rot.rows_cooking||0;window._rotLevels=d.rot.levels||'';window._rotCPat=d.rot.cpat||'';window._rotDone=d.rot.done||'';window._rotProg=d.rot.prog||[];renderRotLive(d.rot);}renderRotcamCard();renderBenchcamCard();if(d.fry)renderFryLive(d.fry);handleWait(d.wait||{});handleWalkin(d.walkin||{});}catch(e){}}
+          if(_probeAlarms[p]){probeToken[p]++;delete _probeAlarms[p];_updateFlash();if(typeof renderProbeAlerts==='function')renderProbeAlerts();}}}});if(d.drop_times){dropTimes.bbq=d.drop_times.bbq;dropTimes.fried=d.drop_times.fried;}if(d.settings&&!window._sLoaded){window._sLoaded=true;serverSettings=d.settings;syncProbeSettingsUI(d.settings);}else if(d.settings)serverSettings=d.settings;if(Array.isArray(d.reminder_acks))window._remAcks=d.reminder_acks;if(d.timers)syncTimers(d.timers,d.batch_log);_probeConnCheck(d);renderProbes();if(typeof renderAlarmBar==='function')renderAlarmBar();if(d.rot){window._lastRotCooking=d.rot.rows_cooking||0;window._rotLevels=d.rot.levels||'';window._rotCPat=d.rot.cpat||'';window._rotDone=d.rot.done||'';window._rotProg=d.rot.prog||[];renderRotLive(d.rot);}renderRotcamCard();if(d.fry)renderFryLive(d.fry);handleWait(d.wait||{});handleWalkin(d.walkin||{});}catch(e){}}
 let _spark=[],_lsSig='';
 function renderLiveStatus(rot,fry,bleConn){
   const el=document.getElementById('rl-live');if(!el)return;
@@ -7477,8 +7217,7 @@ function setupTab(t){
 }
 function _setupTabOld(t){const isP=t==='products';document.getElementById('setup-products').style.display=isP?'':'none';document.getElementById('setup-suppliers').style.display=isP?'none':'';document.getElementById('setup-tab-products').classList.toggle('on',isP);document.getElementById('setup-tab-suppliers').classList.toggle('on',!isP);}
 function toggleSupplierForm(force){const w=document.getElementById('supplier-form-wrap');if(!w)return;const show=force===undefined?(w.style.display==='none'):force;w.style.display=show?'block':'none';const t=document.getElementById('supplier-form-toggle');if(t)t.style.display=show?'none':'block';}
-function saveSupRemindSwitch(kind,on){const k='sup_remind_'+kind+'_enabled';appData[k]=!!on;fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[k]:!!on})}).then(r=>{if(!r.ok)throw 0;_toast&&_toast((kind==='sms'?'SMS':'Email')+' order reminders '+(on?'ON':'OFF'));}).catch(()=>{_askAlert('Could not save — check the connection and try again.');});}
-function renderSupplierAdmin(){['sms','email'].forEach(k=>{const c=document.getElementById('sup-remind-'+k+'-on');if(c)c.checked=!!appData['sup_remind_'+k+'_enabled'];});document.getElementById('supplier-list-admin').innerHTML=(appData.suppliers||[]).map((s,i)=>{const days=(s.remind_days||[]).map(d=>DNAMES[d]).join(', ')||'Every day';const ddays=(s.delivery_days||[]).map(d=>DNAMES[d]).join(', ');return `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><div class="row-between"><span style="font-size:var(--fs-md);font-weight:600;">${s.name} <span class="tag tag-amber" style="margin-left:4px;">${s.category||'Uncategorised'}</span></span><span><button class="btn" style="padding:3px 8px;font-size:var(--fs-sm);margin-right:4px;" onclick="editSupplier(${i})">Edit</button><button class="btn btn-danger" style="padding:3px 8px;font-size:var(--fs-sm);" onclick="removeSupplier(${i})">&#10005;</button></span></div>${s.email?`<div style="font-size:var(--fs-sm);color:var(--muted);">${s.email}</div>`:`<div style="font-size:var(--fs-sm);color:var(--muted);opacity:.7;">No email — order by phone/app</div>`}${s.remind_time?`<div style="font-size:var(--fs-sm);color:var(--cyan);"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg> ${s.remind_time} | ${days}</div>`:''}${ddays?`<div style="font-size:var(--fs-sm);color:var(--green,#34d399);">Delivery: ${ddays}${s.delivery_time?` at ${_hhmm(s.delivery_time)||s.delivery_time}`:''} — &quot;put stock away&quot; reminder</div>`:''}</div>`;}).join('')||'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">No suppliers yet.</div>';const sel=document.getElementById('new-prod-supplier');if(sel)sel.innerHTML=(appData.suppliers||[]).map(s=>`<option value="${s.id}">${s.name}</option>`).join('');}
+function renderSupplierAdmin(){document.getElementById('supplier-list-admin').innerHTML=(appData.suppliers||[]).map((s,i)=>{const days=(s.remind_days||[]).map(d=>DNAMES[d]).join(', ')||'Every day';const ddays=(s.delivery_days||[]).map(d=>DNAMES[d]).join(', ');return `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><div class="row-between"><span style="font-size:var(--fs-md);font-weight:600;">${s.name} <span class="tag tag-amber" style="margin-left:4px;">${s.category||'Uncategorised'}</span></span><span><button class="btn" style="padding:3px 8px;font-size:var(--fs-sm);margin-right:4px;" onclick="editSupplier(${i})">Edit</button><button class="btn btn-danger" style="padding:3px 8px;font-size:var(--fs-sm);" onclick="removeSupplier(${i})">&#10005;</button></span></div>${s.email?`<div style="font-size:var(--fs-sm);color:var(--muted);">${s.email}</div>`:`<div style="font-size:var(--fs-sm);color:var(--muted);opacity:.7;">No email — order by phone/app</div>`}${s.remind_time?`<div style="font-size:var(--fs-sm);color:var(--cyan);"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg> ${s.remind_time} | ${days}</div>`:''}${ddays?`<div style="font-size:var(--fs-sm);color:var(--green,#34d399);">Delivery: ${ddays}${s.delivery_time?` at ${_hhmm(s.delivery_time)||s.delivery_time}`:''} — &quot;put stock away&quot; reminder</div>`:''}</div>`;}).join('')||'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">No suppliers yet.</div>';const sel=document.getElementById('new-prod-supplier');if(sel)sel.innerHTML=(appData.suppliers||[]).map(s=>`<option value="${s.id}">${s.name}</option>`).join('');}
 function _prodRule(p){const pk=_pkg(p),cu=pk.countUnit;const pack=pk.split?(' · '+pk.ps+' '+cu+'/'+pk.orderUnit):'';const hasRe=p.reorder_at!==undefined&&p.reorder_at!==null&&p.reorder_at!=='';if(hasRe)return 'Reorder at '+p.reorder_at+' '+cu+' or below'+pack;const t=p.targets||{};const vals=[0,1,2,3,4,5,6].map(d=>t[d]).filter(v=>v!==undefined&&v!=='');const same=vals.length&&vals.every(v=>v===vals[0]);return 'Target '+(same?vals[0]:[0,1,2,3,4,5,6].map(d=>t[d]!==undefined?t[d]:'–').join('/'))+' '+cu+'/day'+pack;}
 function renderProductAdmin(){
   const products=appData.products||[],suppliers=appData.suppliers||[];
@@ -7492,20 +7231,8 @@ function renderProductAdmin(){
   group('No supplier',products.filter(p=>!suppliers.find(s=>s.id===p.supplier_id)));
   document.getElementById('product-list-admin').innerHTML=html;
 }
-function addSupplier(){const name=document.getElementById('new-supplier-name').value.trim();const email=document.getElementById('new-supplier-email').value.trim();if(!name){_askAlert('Enter a supplier name.');return;}const category=document.getElementById('new-supplier-category').value.trim()||'Uncategorised';const remind_time=document.getElementById('new-sup-remind-time').value.trim();const remind_email=document.getElementById('new-sup-remind-email').value.trim();const remind_sms=document.getElementById('new-sup-remind-sms').value.trim();const remind_days=[];document.querySelectorAll('#new-sup-days .day-pill.on').forEach(p=>remind_days.push(parseInt(p.dataset.d)));const order_days=[];document.querySelectorAll('#new-sup-order-days .day-pill.on').forEach(p=>order_days.push(parseInt(p.dataset.d)));const delivery_days=[];document.querySelectorAll('#new-sup-delivery-days .day-pill.on').forEach(p=>delivery_days.push(parseInt(p.dataset.d)));const delivery_time=document.getElementById('new-sup-delivery-time').value.trim();const lead_days=(function(){const v=parseInt((document.getElementById('new-sup-lead')||{}).value);return (isFinite(v)&&v>=0)?v:1;})();appData.suppliers=appData.suppliers||[];if(editingSupplier){const ex=appData.suppliers.find(s=>s.id===editingSupplier);if(ex)Object.assign(ex,{name,email,category,remind_time,remind_email,remind_sms,remind_days,order_days,delivery_days,delivery_time,lead_days});editingSupplier=null;setBtn('btn-add-supplier','+ Add Supplier');}else{appData.suppliers.push({id:'sup_'+Date.now(),name,email,category,remind_time,remind_email,remind_sms,remind_days,order_days,delivery_days,delivery_time,lead_days});}saveKeys(['suppliers']);renderSupplierAdmin();renderProductAdmin();['new-supplier-name','new-supplier-email','new-supplier-category','new-sup-remind-time','new-sup-remind-email','new-sup-remind-sms','new-sup-delivery-time','new-sup-lead'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.querySelectorAll('#new-sup-days .day-pill, #new-sup-order-days .day-pill, #new-sup-delivery-days .day-pill').forEach(p=>p.classList.remove('on'));setBtn('btn-add-supplier','+ Add Supplier');toggleSupplierForm(false);}
-function testSupplierSms(){
-  const el=document.getElementById('new-sup-remind-sms'),st=document.getElementById('sup-sms-test-status'),btn=document.getElementById('sup-sms-test-btn');
-  const phone=(el.value||'').trim();
-  if(!phone){st.textContent='Enter a mobile number above first.';st.style.color='var(--amber)';return;}
-  if(btn){btn.disabled=true;btn.textContent='Sending…';}st.textContent='';st.style.color='var(--muted)';
-  fetch('/api/supplier_sms_test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone})})
-    .then(r=>r.json()).then(d=>{
-      if(btn){btn.disabled=false;btn.textContent='Send test text now';}
-      if(d.ok){st.textContent='✓ Sent to '+d.sent+' number'+(d.sent>1?'s':'')+' — check the phone'+(d.sent>1?'s':'')+'.';st.style.color='var(--green)';}
-      else{st.textContent='Failed: '+(d.error||'unknown error');st.style.color='var(--red)';}
-    }).catch(()=>{if(btn){btn.disabled=false;btn.textContent='Send test text now';}st.textContent='Could not reach the server.';st.style.color='var(--red)';});
-}
-function editSupplier(i){const s=(appData.suppliers||[])[i];if(!s)return;editingSupplier=s.id;document.getElementById('new-supplier-name').value=s.name||'';document.getElementById('new-supplier-email').value=s.email||'';document.getElementById('new-supplier-category').value=s.category||'';document.getElementById('new-sup-remind-time').value=_hhmm(s.remind_time)||'';document.getElementById('new-sup-remind-email').value=s.remind_email||'';document.getElementById('new-sup-remind-sms').value=s.remind_sms||'';setDayPills('#new-sup-days',s.remind_days);setBtn('btn-add-supplier','Save Changes');toggleSupplierForm(true);document.querySelectorAll('#new-sup-order-days .day-pill').forEach(p=>p.classList.toggle('on',(s.order_days||[]).includes(parseInt(p.dataset.d))));document.querySelectorAll('#new-sup-delivery-days .day-pill').forEach(p=>p.classList.toggle('on',(s.delivery_days||[]).includes(parseInt(p.dataset.d))));document.getElementById('new-sup-delivery-time').value=_hhmm(s.delivery_time)||'';const _ld=document.getElementById('new-sup-lead');if(_ld)_ld.value=(s.lead_days!=null?s.lead_days:1);document.getElementById('new-supplier-name').scrollIntoView({behavior:'smooth',block:'center'});}
+function addSupplier(){const name=document.getElementById('new-supplier-name').value.trim();const email=document.getElementById('new-supplier-email').value.trim();if(!name){_askAlert('Enter a supplier name.');return;}const category=document.getElementById('new-supplier-category').value.trim()||'Uncategorised';const remind_time=document.getElementById('new-sup-remind-time').value.trim();const remind_days=[];document.querySelectorAll('#new-sup-days .day-pill.on').forEach(p=>remind_days.push(parseInt(p.dataset.d)));const order_days=[];document.querySelectorAll('#new-sup-order-days .day-pill.on').forEach(p=>order_days.push(parseInt(p.dataset.d)));const delivery_days=[];document.querySelectorAll('#new-sup-delivery-days .day-pill.on').forEach(p=>delivery_days.push(parseInt(p.dataset.d)));const delivery_time=document.getElementById('new-sup-delivery-time').value.trim();const lead_days=(function(){const v=parseInt((document.getElementById('new-sup-lead')||{}).value);return (isFinite(v)&&v>=0)?v:1;})();appData.suppliers=appData.suppliers||[];if(editingSupplier){const ex=appData.suppliers.find(s=>s.id===editingSupplier);if(ex)Object.assign(ex,{name,email,category,remind_time,remind_days,order_days,delivery_days,delivery_time,lead_days});editingSupplier=null;setBtn('btn-add-supplier','+ Add Supplier');}else{appData.suppliers.push({id:'sup_'+Date.now(),name,email,category,remind_time,remind_days,order_days,delivery_days,delivery_time,lead_days});}saveKeys(['suppliers']);renderSupplierAdmin();renderProductAdmin();['new-supplier-name','new-supplier-email','new-supplier-category','new-sup-remind-time','new-sup-delivery-time','new-sup-lead'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.querySelectorAll('#new-sup-days .day-pill, #new-sup-order-days .day-pill, #new-sup-delivery-days .day-pill').forEach(p=>p.classList.remove('on'));setBtn('btn-add-supplier','+ Add Supplier');toggleSupplierForm(false);}
+function editSupplier(i){const s=(appData.suppliers||[])[i];if(!s)return;editingSupplier=s.id;document.getElementById('new-supplier-name').value=s.name||'';document.getElementById('new-supplier-email').value=s.email||'';document.getElementById('new-supplier-category').value=s.category||'';document.getElementById('new-sup-remind-time').value=_hhmm(s.remind_time)||'';setDayPills('#new-sup-days',s.remind_days);setBtn('btn-add-supplier','Save Changes');toggleSupplierForm(true);document.querySelectorAll('#new-sup-order-days .day-pill').forEach(p=>p.classList.toggle('on',(s.order_days||[]).includes(parseInt(p.dataset.d))));document.querySelectorAll('#new-sup-delivery-days .day-pill').forEach(p=>p.classList.toggle('on',(s.delivery_days||[]).includes(parseInt(p.dataset.d))));document.getElementById('new-sup-delivery-time').value=_hhmm(s.delivery_time)||'';const _ld=document.getElementById('new-sup-lead');if(_ld)_ld.value=(s.lead_days!=null?s.lead_days:1);document.getElementById('new-supplier-name').scrollIntoView({behavior:'smooth',block:'center'});}
 function removeSupplier(i){appData.suppliers.splice(i,1);saveKeys(['suppliers']);renderSupplierAdmin();}
 let _prodMode='reorder';
 function _fillProdSupplier(val){const sel=document.getElementById('pe-supplier');sel.innerHTML=(appData.suppliers||[]).map(s=>`<option value="${s.id}">${s.name}</option>`).join('');if(val)sel.value=val;}
@@ -7970,8 +7697,6 @@ function renderRotLive(rot){
   const _lwWarn=(R.low_warn!=null?R.low_warn:4),_lwCrit=(R.low_crit!=null?R.low_crit:2);
   const lvl=(H<(R.open_hour||10)||H>(R.close_hour||21))?'none':(avail<=_lwCrit?'crit':avail<_lwWarn?'warn':'none');
   const alvl=updateStockAlert('bbq',lvl);
-  const cerr=(rot.cam_err||'').trim();
-  const showErr=rot.cam&&cerr&&!/block|skip/i.test(cerr);   // ignore the normal transient "view blocked" reads
   const nCook=(rot.levels&&/^[01]{6}$/.test(rot.levels))?rot.levels.split('').filter(c=>c==='1').length:(rot.rows_cooking||0);   // count from the SAME live pattern the animation shows → badge & animation always match
   const _lastPull=(rot.pulls&&rot.pulls.length)?rot.pulls[rot.pulls.length-1].ts:0;
   // sold-per-hour: sold today / hours open so far (min 0.5h so the first half hour isn't a wild number)
@@ -7985,18 +7710,16 @@ function renderRotLive(rot){
   const _ageMin=_lastPull?((Date.now()-_lastPull)/60000):null;
   const stale=false;                 // owner: removed the "oldest stock … old" freshness note (mis-fired on old pull timestamps)
   const staleHtml='';
-  const sig=[avail,rot.sold_today,rot.square,alvl,nCook,rot.levels,rot.cam,rot.mode,showErr?cerr:'',_lastPull,stale,Math.round(_rate*10)].join('|');
+  const sig=[avail,rot.sold_today,rot.square,alvl,nCook,rot.levels,rot.cam,rot.mode,_lastPull,stale,Math.round(_rate*10)].join('|');
   if(sig===_rotSig)return;_rotSig=sig;
   const modePill='';   // owner: dropped the "probe count" pill — counting mode lives in Settings
-  const camErrHtml=showErr?`<div class="rl-camerr" title="${cerr.replace(/"/g,'&quot;')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Camera not counting: ${cerr.length>54?cerr.slice(0,54)+'…':cerr}</span></div>`:'';
   const cookHtml='';   // owner: dropped the "N rows cooking" pill
   const numCol=alvl==='crit'?'var(--red)':'var(--amber)';
   const lowPill=alvl==='none'?'':`<div class="rl-lowpill ${alvl}">Cook more</div>`;
   el.innerHTML=`<div class="rl-card ${alvl==='crit'?'crit':alvl==='warn'?'warn':''}" onclick="ackStock('bbq')"><div class="rl-top"><div class="rl-chip"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 23a7 7 0 0 0 7-7c0-2.2-1.1-4.1-2.7-5.8-.5 1.1-1.3 1.9-2.1 2.2.6-2.4-.4-4.9-2.8-7-.3 2.7-2.1 4.1-3.5 5.6A7 7 0 0 0 5 16a7 7 0 0 0 7 7Z"/></svg></div>${cookHtml}${modePill}</div>
-    <div class="rl-hero">${lowPill}<div class="rl-heroRow"><button class="rl-step" onclick="event.stopPropagation();rotStep(-0.25)" title="Quarter bird down">&minus;</button><div class="rl-hero-num" style="color:${numCol};font-size:${_rlNumSize(fmtBird(avail))};">${fmtBird(avail)}</div><button class="rl-step" onclick="event.stopPropagation();rotStep(0.25)" title="Quarter bird up">+</button></div><div class="rl-hero-lab">available</div><div class="rl-trial" title="Trial probe-counter running in the background — what the NEW pull detection would count. Does not change your real stock. Set it up in Settings → Rotisserie.">trial <b>${fmtBird(rot.shadow||0)}</b></div></div>
+    <div class="rl-hero">${lowPill}<div class="rl-heroRow"><button class="rl-step" onclick="event.stopPropagation();rotStep(-0.25)" title="Quarter bird down">&minus;</button><div class="rl-hero-num" style="color:${numCol};font-size:${_rlNumSize(fmtBird(avail))};">${fmtBird(avail)}</div><button class="rl-step" onclick="event.stopPropagation();rotStep(0.25)" title="Quarter bird up">+</button></div><div class="rl-hero-lab">available</div></div>
     <div class="rl-foot"><div class="rl-foot-stat"><span class="rl-foot-num">${fmtBird(rot.sold_today||0)}</span><span class="rl-foot-lab">sold today</span></div>${rateHtml}<div class="rl-foot-src">${rot.square?'<span class="rl-dot"></span> Square live':'○ manual'}</div></div>
     ${staleHtml}
-    ${camErrHtml}
     <div class="rl-actions"><button class="rl-abtn rl-add" onclick="putOnRow()">+ Cooked row</button><button class="rl-abtn rl-remove" onclick="removeRow()">&minus; Row</button><button class="rl-abtn rl-adjust" onclick="openAdjust('bbq')">Adjust</button>${window.DASH_V2?`<button class="rl-abtn rl-adjust" onclick="openPullLog(event)">Pull log</button>`:''}</div>
     ${_pullLogHtml(rot.pulls)}
   </div>`;
@@ -8102,43 +7825,6 @@ function renderRotcamCard(){
     img.src='/api/rotcam_stream?t='+Date.now();   // desktop = smooth MJPEG (the original, known-good)
   }
 }
-function renderBenchcamCard(){
-  const el=document.getElementById('rl-benchcam');if(!el)return;
-  el.style.display='none';   // bench cam removed from the dashboard — no longer used (rotisserie cam handles counting)
-  const rl=document.getElementById('rot-live');if(rl)rl.classList.remove('bench-min');
-  if(el.dataset.built){const im=document.getElementById('benchcam-stream');if(im)im.src='';if(window._benchPollT){clearInterval(window._benchPollT);window._benchPollT=null;}}
-  return;
-  // eslint-disable-next-line no-unreachable
-  const c=appData.rotcam_public||{};
-  if(!c.bench_configured||c.feed_enabled===false){el.style.display='none';applyBenchMin();return;}
-  el.style.display='';applyBenchMin();
-  if(el.dataset.built)return;
-  el.dataset.built='1';
-  el.innerHTML=`<div class="bench-mini" onclick="toggleBenchMin(event)" title="Restore bench cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="bm-label">Bench cam</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></div>
-    <div class="rl-card cam-card" onclick="enlargeBenchcam()">
-    <div class="rl-top"><div class="rl-tag">BENCH CAM &middot; AI</div><span class="rl-cam-tag"><b>&#9679;</b>LIVE</span><button class="cam-min-btn" onclick="toggleBenchMin(event)" title="Minimise bench cam">&minus;</button></div>
-    <div class="cam-wrap"><img id="benchcam-stream" alt=""><div class="cam-msg" id="benchcam-msg">Connecting…</div></div>
-    <div class="rl-camhint">green box = a chicken the AI sees &middot; tap to enlarge</div></div>`;
-  const bim=document.getElementById('benchcam-stream');
-  bim.onerror=()=>{const m=document.getElementById('benchcam-msg');if(m){m.style.display='';m.textContent='Bench cam offline';}};
-  if(_camIsPhone()){                                   // phones can't play MJPEG in <img> → poll stills
-    if(window._benchPollT)clearInterval(window._benchPollT);
-    const poll=()=>{const im=document.getElementById('benchcam-stream');if(!im){clearInterval(window._benchPollT);window._benchPollT=null;return;}const n=new Image();n.onload=()=>{im.src=n.src;const m=document.getElementById('benchcam-msg');if(m)m.style.display='none';};n.src='/api/benchcam_frame?t='+Date.now();};
-    poll();window._benchPollT=setInterval(poll,1200);
-  }else{                                               // desktop/tablet → smooth MJPEG stream like the rotisserie cam
-    bim.onload=()=>{const m=document.getElementById('benchcam-msg');if(m)m.style.display='none';};
-    bim.src='/api/benchcam_stream?t='+Date.now();
-  }
-}
-function enlargeBenchcam(){let o=document.getElementById('benchcam-enlarge');if(!o){o=document.createElement('div');o.id='benchcam-enlarge';o.style.cssText='position:fixed;inset:0;z-index:640;background:rgba(0,0,0,.96);display:flex;align-items:center;justify-content:center;padding:16px;';o.onclick=function(){o.style.display='none';if(window._benchBigT){clearInterval(window._benchBigT);window._benchBigT=null;}};document.body.appendChild(o);}
-  o.innerHTML='<img id="benchcam-big-img" style="max-width:96vw;max-height:92vh;border-radius:var(--radius);background:#000;display:block;"><div id="benchcam-big-msg" style="position:absolute;color:#cbd2dc;font-size:var(--fs-md);font-weight:600;pointer-events:none;">Loading bench camera…</div>';o.style.display='flex';
-  const im=document.getElementById('benchcam-big-img');const msg=document.getElementById('benchcam-big-msg');
-  im.onload=()=>{if(msg)msg.style.display='none';};im.onerror=()=>{if(msg){msg.style.display='';msg.textContent='Bench camera not responding…';}};
-  if(_camIsPhone()){
-    const poll=()=>{const el=document.getElementById('benchcam-big-img');if(!el||o.style.display==='none'){if(window._benchBigT){clearInterval(window._benchBigT);window._benchBigT=null;}return;}el.src='/api/benchcam_frame?t='+Date.now();};
-    poll();if(window._benchBigT)clearInterval(window._benchBigT);window._benchBigT=setInterval(poll,1200);
-  }else{ im.src='/api/benchcam_stream?t='+Date.now(); }   // smooth MJPEG
-}
 function _camIsPhone(){try{return window.matchMedia('(max-width:600px)').matches;}catch(e){return false;}}
 function openRotcam(ev){if(ev)ev.stopPropagation();
   const m=document.getElementById('rotcam-big-msg');if(m){m.style.display='';m.textContent='Connecting…';}
@@ -8158,9 +7844,6 @@ function closeRotcam(){const big=document.getElementById('rotcam-big');if(big)bi
 // --- animated rotisserie panel (toggle alternative to the raw cam) ---
 try{window._rotViewMode=localStorage.getItem('rotViewMode')||'anim';}catch(e){window._rotViewMode='anim';}
 window._rowState=window._rowState||['empty','empty','empty','empty','empty','empty'];
-let _benchMin=false;try{_benchMin=localStorage.getItem('benchMin')==='1';}catch(e){}
-function applyBenchMin(){const rl=document.getElementById('rot-live');if(rl)rl.classList.toggle('bench-min',_benchMin);}
-function toggleBenchMin(ev){if(ev)ev.stopPropagation();_benchMin=!_benchMin;try{localStorage.setItem('benchMin',_benchMin?'1':'0');}catch(e){}applyBenchMin();}
 function applyRotView(){const w=document.querySelector('#rl-cam .cam-wrap');if(w)w.classList.toggle('show-anim',(window._rotViewMode||'anim')==='anim');const lbl=document.getElementById('ra-toggle-lbl');if(lbl)lbl.textContent=(window._rotViewMode==='anim'?'Cam view':'Animated');const hint=document.querySelector('#rl-cam .rl-camhint');if(hint)hint.textContent=(window._rotViewMode==='anim'?'live rotisserie status · tap to enlarge cam':'tap to enlarge');}
 function toggleRotView(ev){if(ev)ev.stopPropagation();window._rotViewMode=(window._rotViewMode==='anim'?'cam':'anim');try{localStorage.setItem('rotViewMode',window._rotViewMode);}catch(e){}applyRotView();renderRotAnim();}
 const _CHICK_SVG='<div class="ra-chk"></div>';
@@ -9020,7 +8703,7 @@ function openAdjust(key){_adjKey=key;const bbq=key==='bbq';
 function adjustStep(delta){fetch(_adjKey==='bbq'?'/api/rot_adjust':'/api/fry_adjust',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta})}).then(r=>r.json()).then(s=>_adjShow(s.available));}
 function adjustApplySet(){const n=parseFloat(document.getElementById('adjust-set').value);if(isNaN(n)||n<0){_askAlert('Enter a number (0 or more).');return;}fetch(_adjKey==='bbq'?'/api/rot_adjust':'/api/fry_adjust',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({set:n})}).then(r=>r.json()).then(s=>_adjShow(s.available));}
 function resetDayCounts(){const bbq=_adjKey==='bbq';_askConfirm('Reset '+(bbq?'rotisserie':'fryer')+' counts to fresh?','This zeroes "sold today" and available. Already-counted Square orders won\'t recount.',function(){fetch(bbq?'/api/rot_reset':'/api/fry_reset',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(s=>{if(bbq)_rotSig='';else _frySig='';_adjShow(s.available);if(typeof _toast==='function')_toast('Counts reset.');}).catch(()=>_askAlert('Reset failed — is the server updated? (needs a restart)'));},'Reset counts');}
-function renderServicePage(){const alerts=appData.service_alerts||[],container=document.getElementById('service-container'),empty=document.getElementById('service-empty');if(alerts.length===0){container.innerHTML='';empty.style.display='block';return;}empty.style.display='none';const hhmm=nowHHMM();const todayAlerts=alerts.filter(a=>_taskActiveToday(a));if(todayAlerts.length===0){container.innerHTML='<div style="color:var(--muted);padding:20px;text-align:center;">No routines scheduled for today.</div>';return;}const sd=appData.service_done||{};const clk='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg>';container.innerHTML=todayAlerts.map(a=>{const st=sd[a.id]||{};const done=!!st.done;const overdue=!done&&hhmm>=a.time;const days=_recurLabel(a);return `<div class="alert-card ${overdue?'active-now':''} ${done?'rt-done':''}"><div class="task-check ${done?'done':''}" onclick="toggleRoutine('${a.id}')">${done?'&#10003;':''}</div><div class="alert-icon">${a.icon||clk}</div><div style="flex:1;"><div class="alert-title ${done?'rt-strike':''}">${a.name}</div><div class="alert-sub">${a.detail||''}</div><div class="alert-time-display">${a.time}${overdue?' · DUE NOW':''}</div><div class="alert-days">${days}</div>${proofHtml(Object.assign({done:done},st))}</div></div>`;}).join('');}
+function renderServicePage(){const alerts=appData.service_alerts||[],container=document.getElementById('service-container'),empty=document.getElementById('service-empty');if(!container||!empty)return;if(alerts.length===0){container.innerHTML='';empty.style.display='block';return;}empty.style.display='none';const hhmm=nowHHMM();const todayAlerts=alerts.filter(a=>_taskActiveToday(a));if(todayAlerts.length===0){container.innerHTML='<div style="color:var(--muted);padding:20px;text-align:center;">No routines scheduled for today.</div>';return;}const sd=appData.service_done||{};const clk='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg>';container.innerHTML=todayAlerts.map(a=>{const st=sd[a.id]||{};const done=!!st.done;const overdue=!done&&hhmm>=a.time;const days=_recurLabel(a);return `<div class="alert-card ${overdue?'active-now':''} ${done?'rt-done':''}"><div class="task-check ${done?'done':''}" onclick="toggleRoutine('${a.id}')">${done?'&#10003;':''}</div><div class="alert-icon">${a.icon||clk}</div><div style="flex:1;"><div class="alert-title ${done?'rt-strike':''}">${a.name}</div><div class="alert-sub">${a.detail||''}</div><div class="alert-time-display">${a.time}${overdue?' · DUE NOW':''}</div><div class="alert-days">${days}</div>${proofHtml(Object.assign({done:done},st))}</div></div>`;}).join('');}
 function toggleRoutine(id){
   appData.service_done=appData.service_done||{};
   const cur=appData.service_done[id];
@@ -9035,35 +8718,6 @@ function toggleRoutine(id){
 }
 function updateServiceBadge(){const b=document.getElementById('service-badge');if(!b)return;const now=nowHHMM();const sd=appData.service_done||{};const due=(appData.service_alerts||[]).some(a=>_taskActiveToday(a)&&now>=a.time&&!((sd[a.id]||{}).done));b.className='nav-badge'+(due?' show':'');if(!due)document.getElementById('nav-service-btn')?.classList.remove('alarming');}
 function _routinesDailyReset(){const today=_prepToday();if(appData.service_reset_day===today)return;if(appData.service_reset_day){appData.service_done={};saveKeys(['service_done']);}appData.service_reset_day=today;saveKeys(['service_reset_day']);_routineNag={};const pg=document.getElementById('page-service');if(pg&&pg.classList.contains('active'))renderServicePage();}
-let _alertDates=[];
-function renderAlertDates(){const el=document.getElementById('new-alert-dates-list');if(!el)return;el.innerHTML=_alertDates.length?_alertDates.map(d=>`<span class="filter-chip on" style="cursor:default;">${d} <span style="cursor:pointer;margin-left:4px;" onclick="removeAlertDate('${d}')">&#10005;</span></span>`).join(''):'<span style="font-size:var(--fs-sm);color:var(--muted);">No dates added yet.</span>';}
-function addAlertDate(){const i=document.getElementById('new-alert-date'),v=i.value;if(!v)return;if(!_alertDates.includes(v))_alertDates.push(v);_alertDates.sort();i.value='';renderAlertDates();}
-function removeAlertDate(d){_alertDates=_alertDates.filter(x=>x!==d);renderAlertDates();}
-function onAlertRecurChange(){const r=document.getElementById('new-alert-recur').value;
-  document.getElementById('new-alert-days-wrap').style.display=(r==='weekly'||r==='fortnightly')?'':'none';
-  document.getElementById('new-alert-anchor-wrap').style.display=(r==='weekly'||r==='fortnightly')?'':'none';
-  document.getElementById('new-alert-dates-wrap').style.display=(r==='dates')?'':'none';}
-function _resetAlertForm(){['new-alert-name','new-alert-time','new-alert-icon','new-alert-detail','new-alert-anchor'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('new-alert-recur').value='daily';document.querySelectorAll('#new-alert-days .day-pill').forEach(p=>p.classList.remove('on'));_alertDates=[];renderAlertDates();onAlertRecurChange();}
-function openServiceAdmin(){editingAlert=null;setBtn('btn-add-alert','+ Add Routine');_resetAlertForm();renderServiceAdminList();openModal('service-admin-modal');}
-function renderServiceAdminList(){document.getElementById('service-admin-list').innerHTML=(appData.service_alerts||[]).map((a,i)=>{const days=_recurLabel(a);return `<div class="row-between" style="padding:5px 0;border-bottom:1px solid var(--border);"><span style="font-size:var(--fs-lg);">${a.icon||'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg>'}</span><span style="flex:1;margin:0 8px;font-size:var(--fs-md);">${a.name}</span><span style="font-family:var(--font-mono);font-size:var(--fs-sm);color:var(--amber);">${a.time}</span><span style="font-size:var(--fs-xs);color:var(--muted);margin:0 6px;">${days}</span><span><button class="btn" style="padding:3px 8px;font-size:var(--fs-sm);margin-right:4px;" onclick="editServiceAlert(${i})">Edit</button><button class="btn btn-danger" style="padding:3px 8px;font-size:var(--fs-sm);" onclick="removeServiceAlert(${i})">&#10005;</button></span></div>`;}).join('')||'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">No routines yet.</div>';}
-function addServiceAlert(){const name=document.getElementById('new-alert-name').value.trim();const time=document.getElementById('new-alert-time').value.trim();const icon=document.getElementById('new-alert-icon').value.trim()||'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg>';const detail=document.getElementById('new-alert-detail').value.trim();if(!name||!time){_askAlert('Enter name and time.');return;}
-  const recur=document.getElementById('new-alert-recur').value;
-  const days=[];document.querySelectorAll('#new-alert-days .day-pill.on').forEach(p=>days.push(parseInt(p.dataset.d)));
-  const start_date=document.getElementById('new-alert-anchor').value||'';
-  const dates=_alertDates.slice();
-  if((recur==='weekly'||recur==='fortnightly')&&days.length===0){_askAlert('Pick at least one day of the week.');return;}
-  if(recur==='dates'&&dates.length===0){_askAlert('Add at least one date.');return;}
-  const fields={name,time,icon,detail,recur,days,start_date,dates};
-  appData.service_alerts=appData.service_alerts||[];
-  if(editingAlert){const ex=appData.service_alerts.find(a=>a.id===editingAlert);if(ex)Object.assign(ex,fields);editingAlert=null;setBtn('btn-add-alert','+ Add Routine');}else{appData.service_alerts.push(Object.assign({id:'alert_'+Date.now()},fields));}
-  saveAppData();renderServiceAdminList();_resetAlertForm();}
-function editServiceAlert(i){const a=(appData.service_alerts||[])[i];if(!a)return;editingAlert=a.id;
-  document.getElementById('new-alert-name').value=a.name||'';document.getElementById('new-alert-time').value=a.time||'';document.getElementById('new-alert-icon').value=a.icon||'';document.getElementById('new-alert-detail').value=a.detail||'';
-  document.getElementById('new-alert-recur').value=a.recur||((a.days&&a.days.length)?'weekly':'daily');
-  document.getElementById('new-alert-anchor').value=a.start_date||a.anchor||'';
-  setDayPills('#new-alert-days',a.days);_alertDates=(a.dates||[]).slice();renderAlertDates();onAlertRecurChange();
-  setBtn('btn-add-alert','Save Changes');document.getElementById('new-alert-name').scrollIntoView({behavior:'smooth',block:'center'});}
-function removeServiceAlert(i){appData.service_alerts.splice(i,1);saveAppData();renderServiceAdminList();}
 
 // RECIPES
 let recipeFilter='All';
@@ -9633,7 +9287,7 @@ function renderOrderAlerts(){
 function dismissOrderAlert(id){_orderAlertDismissed[id]=true;fetch('/api/order_ack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).catch(()=>{});renderOrderAlerts();}
 function printOrder(id,btn){if(!btn)return;btn.disabled=true;const o=btn.textContent;btn.textContent='Printing…';fetch('/api/print_order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(r=>r.json()).then(d=>{btn.textContent=d.ok?'✓ Printed':'Error';if(!d.ok&&typeof _toast==='function')_toast('Print: '+(d.error||'failed'));setTimeout(()=>{btn.disabled=false;btn.textContent=o;},1600);}).catch(()=>{btn.disabled=false;btn.textContent=o;});}
 setInterval(pollOrders,4000);pollOrders();
-// ── PREP LABEL PRINTER (NIIMBOT B1) ──
+// ── PREP LABEL PRINTER (Brother QL) ──
 let _lblItem=null,_lblItemName='',_lblStaff='',_lblQty=1;
 function openLabelModal(){_lblItem=null;_lblItemName='';_lblStaff='';_lblQty=1;const s=document.getElementById('lbl-search');if(s)s.value='';const q=document.getElementById('lbl-qty');if(q)q.textContent='1';const sh=document.getElementById('lbl-shelf');if(sh)sh.value='';const st=document.getElementById('lbl-status');if(st)st.textContent='';renderLabelItems();renderLabelPreview();openModal('label-modal');}
 function renderLabelItems(){
@@ -10014,11 +9668,6 @@ function savePrepItem(){
 // JOBS (legacy quiet-jobs — kept for data, no longer a tab)
 function renderJobsPage(){const jd=appData.jobs_done||{};if(!document.getElementById('jobs-list'))return;document.getElementById('jobs-list').innerHTML=(appData.quiet_jobs||[]).map((j,i)=>`<div class="job-item ${jd[j.id]?'done':''}" onclick="completeJob('${j.id}')"><div class="job-priority ${j.priority||'med'}"></div><div><div style="font-size:var(--fs-md);font-weight:500;">${j.text}</div><div style="font-size:var(--fs-sm);color:var(--muted);">${j.area||''}</div>${j.remind_time?`<div class="job-reminder"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/></svg> ${j.remind_time}${j.days&&j.days.length>0?' | '+j.days.map(d=>DNAMES[d]).join(', '):''}</div>`:''}${jd[j.id]?proofHtml(Object.assign({done:true},jd[j.id])):''}</div></div>`).join('')||'<div class="empty-state"><div class="empty-illu illu-rooster"></div>No jobs. Tap Setup.</div>';}
 function completeJob(jobId){appData.jobs_done=appData.jobs_done||{};if(appData.jobs_done[jobId]){delete appData.jobs_done[jobId];saveKeys(['jobs_done']);renderJobsPage();return;}const job=(appData.quiet_jobs||[]).find(j=>j.id===jobId);completeWithProof('Complete Job',job?job.text:'',function(rec){appData.jobs_done[jobId]=rec;saveKeys(['jobs_done']);renderJobsPage();});}
-function openJobsAdmin(){editingJob=null;setBtn('btn-add-job','+ Add Job');renderJobsAdminList();openModal('jobs-admin-modal');}
-function renderJobsAdminList(){document.getElementById('jobs-admin-list').innerHTML=(appData.quiet_jobs||[]).map((j,i)=>`<div class="row-between" style="padding:5px 0;border-bottom:1px solid var(--border);"><span style="flex:1;font-size:var(--fs-md);">${j.text}</span><span style="font-size:var(--fs-xs);color:var(--cyan);margin:0 6px;">${j.remind_time||''}</span><span class="tag ${j.priority==='high'?'tag-red':j.priority==='low'?'tag-green':'tag-amber'}">${j.priority||'med'}</span><button class="btn" style="padding:3px 8px;font-size:var(--fs-sm);margin-left:8px;" onclick="editJob(${i})">Edit</button><button class="btn btn-danger" style="padding:3px 8px;font-size:var(--fs-sm);margin-left:4px;" onclick="removeJob(${i})">&#10005;</button></div>`).join('')||'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">No jobs yet.</div>';}
-function addJob(){const text=document.getElementById('new-job-text').value.trim();const area=document.getElementById('new-job-area').value.trim();const priority=document.getElementById('new-job-priority').value;const remind_time=document.getElementById('new-job-time').value.trim();const days=[];document.querySelectorAll('#new-job-days .day-pill.on').forEach(p=>days.push(parseInt(p.dataset.d)));if(!text){_askAlert('Enter a job.');return;}appData.quiet_jobs=appData.quiet_jobs||[];if(editingJob){const ex=appData.quiet_jobs.find(j=>j.id===editingJob);if(ex)Object.assign(ex,{text,area,priority,remind_time,days});editingJob=null;setBtn('btn-add-job','+ Add Job');}else{appData.quiet_jobs.push({id:'job_'+Date.now(),text,area,priority,remind_time,days});}saveAppData();renderJobsAdminList();document.getElementById('new-job-text').value='';document.getElementById('new-job-area').value='';document.getElementById('new-job-time').value='';document.querySelectorAll('#new-job-days .day-pill').forEach(p=>p.classList.remove('on'));}
-function editJob(i){const j=(appData.quiet_jobs||[])[i];if(!j)return;editingJob=j.id;document.getElementById('new-job-text').value=j.text||'';document.getElementById('new-job-area').value=j.area||'';document.getElementById('new-job-priority').value=j.priority||'med';document.getElementById('new-job-time').value=j.remind_time||'';setDayPills('#new-job-days',j.days);setBtn('btn-add-job','Save Changes');document.getElementById('new-job-text').scrollIntoView({behavior:'smooth',block:'center'});}
-function removeJob(i){appData.quiet_jobs.splice(i,1);saveAppData();renderJobsAdminList();}
 async function checkSquareActivity(){if(!document.getElementById('busy-indicator'))return;try{const r=await fetch('/api/square_activity'),d=await r.json();const ind=document.getElementById('busy-indicator');if(!d.configured){document.getElementById('busy-label').textContent='Square not connected';ind.className='busy-indicator quiet';document.getElementById('busy-sub').textContent='Add your Square token in Settings.';document.getElementById('jobs-badge').className='nav-badge';return;}document.getElementById('busy-label').textContent=d.busy?'BUSY — Keep serving!':'QUIET — Complete a job!';ind.className='busy-indicator '+(d.busy?'busy':'quiet');document.getElementById('busy-sub').textContent=d.error?('Square error: '+d.error):(d.sales_last_30min+' sale(s) in last 30 min');document.getElementById('jobs-badge').className='nav-badge'+(d.busy?'':' show');}catch(e){}}
 
 // SETTINGS
@@ -10030,7 +9679,7 @@ function setupSettingsTabs(){const modal=document.querySelector('#settings-modal
   const grpOf=t=>{t=(t||'').toLowerCase();
     if(t.includes('square')||t.includes('cook log')||t.includes('sales feed')||t.includes('phone order'))return 'Sales';
     if(t.includes('probe')||t.includes('alarm')||t.includes('stock-check')||t.includes('rotisserie')||t.includes('hand-out')||t.includes('products')||t.includes('display food')||t.includes('oven step'))return 'Kitchen';
-    if(t.includes('task photos')||t.includes('recent task')||t.includes('store camera'))return 'Camera';
+    if(t.includes('task photos')||t.includes('recent task')||t.includes('store camera')||t.includes('camera')||t.includes('ai key'))return 'Camera';
     if(t.includes('staff'))return 'Staff';
     return 'General';};
   let cur='General',sec='';const slugs=[];
@@ -10057,30 +9706,6 @@ function toggleSettingsSection(sec){if(_setCollapsed.has(sec))_setCollapsed.dele
   const modal=document.querySelector('#settings-modal .modal');if(modal){const h=[...modal.querySelectorAll('.sec-head')].find(x=>x.dataset.sec===sec);if(h)h.classList.toggle('collapsed',_setCollapsed.has(sec));}
   _applySettingsVis();}
 function openBooks(){closeSidebar();const go=()=>window.open('/books','_blank');if(gateUnlocked('books')){go();return;}requirePin('Manager Code','Weekly Books needs a Manager or Admin PIN',()=>{sectionUnlockedAt['books']=Date.now();go();},SETTINGS_ROLES);}
-// ── Dashboard project to-do (sidebar) ──────────────────────────────────────────────
-let _devTasks=[];
-const _DEV_DEFAULTS=[
-  "Weekly Books — build the always-on server auto-sync (pull Square + payout emails + invoices on a schedule, no manual Sync/Load)",
-  "Weekly Books — lock the overhead amounts (GST $1800 vs $2000) and add a Water line",
-  "Rotisserie AI — build the editable prompt editor in Settings (edit the AI's rules in plain English)",
-  "Prep settings — option to split the rotisserie section into separate collapsible sub-sections",
-  "Longer passcode option + different permission groups"
-];
-function openDevTodo(){closeSidebar();openModal('devtodo-modal');
-  fetch('/api/dev_tasks').then(r=>r.json()).then(d=>{
-    _devTasks=Array.isArray(d.tasks)?d.tasks:[];
-    if(!_devTasks.length){_devTasks=_DEV_DEFAULTS.map((t,i)=>({id:'d'+i+'_'+Date.now(),text:t,done:false}));saveDevTasks();}
-    renderDevTasks();
-  }).catch(()=>renderDevTasks());}
-function renderDevTasks(){const el=document.getElementById('devtask-list');if(!el)return;
-  const done=_devTasks.filter(t=>t.done).length;
-  el.innerHTML='<div style="font-size:var(--fs-md);color:var(--muted);margin-bottom:10px;"><b style="color:var(--text);">'+done+' of '+_devTasks.length+'</b> done</div>'
-    +(_devTasks.length?_devTasks.map(t=>'<div class="devtask'+(t.done?' done':'')+'"><input type="checkbox" '+(t.done?'checked':'')+' onchange="toggleDevTask(\''+t.id+'\')"><span class="devtask-txt">'+_mEsc(t.text)+'</span><button class="devtask-del" title="Remove" onclick="delDevTask(\''+t.id+'\')">&times;</button></div>').join('')
-    :'<div style="font-size:var(--fs-md);color:var(--muted);text-align:center;padding:18px;">No jobs yet — add one above.</div>');}
-function toggleDevTask(id){const t=_devTasks.find(x=>x.id===id);if(t){t.done=!t.done;saveDevTasks();renderDevTasks();}}
-function addDevTask(){const inp=document.getElementById('devtask-new');const v=(inp.value||'').trim();if(!v)return;_devTasks.push({id:'d'+Date.now(),text:v,done:false});inp.value='';saveDevTasks();renderDevTasks();}
-function delDevTask(id){_devTasks=_devTasks.filter(x=>x.id!==id);saveDevTasks();renderDevTasks();}
-function saveDevTasks(){fetch('/api/dev_tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tasks:_devTasks})}).catch(()=>{});}
 function openSettingsModal(){if(!gateUnlocked('settings')){requirePin('Manager Code','Settings needs a Manager or Admin PIN',u=>{sectionUnlockedAt['settings']=Date.now();_openSettingsModal();},SETTINGS_ROLES);return;}_openSettingsModal();}
 function applyFriedVis(){document.body.classList.toggle('hide-fried',appData.fried_enabled===false);}
 function saveFriedVis(on){appData.fried_enabled=!!on;applyFriedVis();fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fried_enabled:!!on})}).catch(()=>{});}
@@ -10128,7 +9753,7 @@ function renderAlarmCenter(){const host=document.getElementById('alarm-center');
                                 :[['on','Sound on'],['off','Sound off']];
     const sel='<select class="input acr-style" onclick="event.stopPropagation();" onchange="_acStyleSet(\''+key+'\',this.value)">'
       +opts.map(o=>'<option value="'+o[0]+'"'+(o[0]===style?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
-    const toneName=c.has_custom?'own sound file':(c.sound_preset&&_TONES[c.sound_preset]?_TONES[c.sound_preset].name:(_DEF_TONE_NAME[key]||'built-in tone'));
+    const toneName=c.has_custom?'own sound file':(c.sound_preset&&_TONES[c.sound_preset]?_TONES[c.sound_preset].name:('Built-in: '+(_DEF_TONE_NAME[key]||'default')));
     const summary=[(key==='probeAlmost'?'single ping':''),toneName,(_devMutedFor(tgt,key)?('muted on '+tgt):''),(_devPopMutedFor(tgt,key)?('hidden on '+tgt):'')].filter(Boolean).join(' · ');
     let det='';
     if(open){
@@ -10202,7 +9827,7 @@ function alarmUpload(key,input){const f=input.files&&input.files[0];if(!f)return
 function alarmResetSound(key){fetch('/api/alarm_sound/'+key,{method:'DELETE'}).then(r=>r.json()).then(d=>{if(d.ok){appData.alarm_cfg=appData.alarm_cfg||{};appData.alarm_cfg[key]=appData.alarm_cfg[key]||{};appData.alarm_cfg[key].has_custom=false;renderAlarmCenter();}}).catch(()=>{});}
 function alarmSetTone(key,val){alarmSet(key,'sound_preset',val);const c=_acfg(key);if(val&&_TONES[val]){try{_TONES[val].fn(c.volume);}catch(e){}}}
 function alarmPreviewTone(key){const c=_acfg(key);if(c.sound_preset&&_TONES[c.sound_preset]){try{_TONES[c.sound_preset].fn(c.volume);}catch(e){}}else _alarmSynth(key,c.volume);}
-function _openSettingsModal(){const cfg=appData.email_config||{};document.getElementById('cfg-email').value=cfg.smtp_user||'';document.getElementById('cfg-apppass').value='';document.getElementById('server-url-display').textContent=window.location.origin;var _su=document.getElementById('status-url-display');if(_su)_su.textContent=window.location.origin+'/status';const sq=appData.square_config||{};document.getElementById('sq-token').value=sq.access_token||'';document.getElementById('sq-location').value=sq.location_id||'';document.getElementById('sq-threshold').value=sq.busy_threshold||3;if(serverSettings&&serverSettings.cooked_temp)syncProbeSettingsUI(serverSettings);rfxLoad();const rc=appData.report_config||{};document.getElementById('rep-enabled').checked=rc.enabled!==false;document.getElementById('rep-time').value=rc.time||'22:30';document.getElementById('rep-to').value=rc.to||'';loadCookLog();fillRotisserieSettings();editingStaff=null;setBtn('btn-add-staff','+ Add Staff');renderStaffAdmin();fillCameraSettings();fillNoWait();fillRotcam();gemHealthLoad();fillFeatures();fillGoogle();dialpadLoad();walkinLoad();tablesLoad();packevLoad();ovenLoad();intablesLoad();frontdoorLoad();displayLoad();kdsLoad();lpLoad();plLoad();renderCamsList();openModal('settings-modal');setupSettingsTabs();showSettingsTab('General');loadSalesFeed();if(!_salesFeedTimer)_salesFeedTimer=setInterval(loadSalesFeed,8000);renderDeployHealth();loadAppData().then(renderDeployHealth);}
+function _openSettingsModal(){const cfg=appData.email_config||{};document.getElementById('cfg-email').value=cfg.smtp_user||'';document.getElementById('cfg-apppass').value='';document.getElementById('server-url-display').textContent=window.location.origin;var _su=document.getElementById('status-url-display');if(_su)_su.textContent=window.location.origin+'/status';const sq=appData.square_config||{};document.getElementById('sq-token').value=sq.access_token||'';document.getElementById('sq-location').value=sq.location_id||'';document.getElementById('sq-threshold').value=sq.busy_threshold||3;if(serverSettings&&serverSettings.cooked_temp)syncProbeSettingsUI(serverSettings);rfxLoad();loadCookLog();fillRotisserieSettings();editingStaff=null;setBtn('btn-add-staff','+ Add Staff');renderStaffAdmin();fillCameraSettings();fillNoWait();fillAiKey();gemHealthLoad();fillFeatures();fillGoogle();dialpadLoad();walkinLoad();tablesLoad();packevLoad();ovenLoad();intablesLoad();frontdoorLoad();displayLoad();kdsLoad();lpLoad();plLoad();renderCamsList();openModal('settings-modal');setupSettingsTabs();showSettingsTab('General');loadSalesFeed();if(!_salesFeedTimer)_salesFeedTimer=setInterval(loadSalesFeed,8000);renderDeployHealth();loadAppData().then(renderDeployHealth);}
 function saveSquareConfig(){const access_token=document.getElementById('sq-token').value.trim();const location_id=document.getElementById('sq-location').value.trim();const busy_threshold=parseInt(document.getElementById('sq-threshold').value)||3;appData.square_config={access_token,location_id,busy_threshold};const s=document.getElementById('square-status');saveAppData().then(()=>{s.textContent='Saved! Busy/quiet updates within 30s.';s.style.color='var(--green)';});}
 async function testSquare(){const access_token=document.getElementById('sq-token').value.trim();const location_id=document.getElementById('sq-location').value.trim();const busy_threshold=parseInt(document.getElementById('sq-threshold').value)||3;appData.square_config={access_token,location_id,busy_threshold};const s=document.getElementById('square-status');s.textContent='Testing...';s.style.color='var(--muted)';await saveAppData();try{const r=await fetch('/api/test_square',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(d.ok){s.textContent='✓ Connected — '+d.count+' sale(s) in last 30 min.';s.style.color='var(--green)';}else{s.textContent='Error: '+d.error;s.style.color='var(--red)';}}catch(e){s.textContent='Error contacting server.';s.style.color='var(--red)';}}
 function fillGoogle(){const p=document.getElementById('google-conn-pill');if(p){const on=!!appData.google_connected;p.textContent=on?'● connected':'○ not connected';p.style.color=on?'var(--green)':'var(--muted)';}['g-cid','g-csec','g-rtok'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});const s=document.getElementById('google-status');if(s)s.textContent='';}
@@ -10231,7 +9856,7 @@ function _dedupeStaff(){
   if(out.length===arr.length)return false;
   appData.staff=out;return true;
 }
-function renderStaffAdmin(){if(_dedupeStaff())saveKeys(['staff']);document.getElementById('staff-list-admin').innerHTML=(appData.staff||[]).map((s,i)=>`<div class="staff-row"><span class="staff-name">${_mEsc(s.name||'')}</span><span class="tag tag-amber staff-role">${_mEsc(s.role||'')}</span><span class="staff-pin">${(s.has_pin||s.pin)?'PIN &#9679;&#9679;&#9679;&#9679; set':'<span style="color:var(--amber);">no PIN</span>'}</span><button class="btn staff-edit" onclick="editStaff(${i})">Edit</button><button class="btn btn-danger staff-del" onclick="removeStaff(${i})">&#10005;</button></div>`).join('')||'<div style="color:var(--muted);font-size:var(--fs-sm);padding:6px 0;">Default PIN: 0000 (Admin)</div>';}
+function renderStaffAdmin(){if(_dedupeStaff())saveKeys(['staff']);document.getElementById('staff-list-admin').innerHTML=(appData.staff||[]).map((s,i)=>`<div class="staff-row"><span class="staff-name">${_mEsc(s.name||'')}</span><span class="tag tag-amber staff-role">${_mEsc(s.role||'')}</span><span class="staff-pin">${(s.has_pin||s.pin)?'PIN &#9679;&#9679;&#9679;&#9679; set':'<span style="color:var(--amber);">no PIN</span>'}</span><button class="btn staff-edit" onclick="editStaff(${i})">Edit</button><button class="btn btn-danger staff-del" onclick="removeStaff(${i})">&#10005;</button></div>`).join('')||'';}
 function _staffFormClear(){editingStaff=null;setBtn('btn-add-staff','+ Add Staff');const g=id=>document.getElementById(id);if(g('new-staff-name'))g('new-staff-name').value='';if(g('new-staff-pin'))g('new-staff-pin').value='';if(g('new-staff-role'))g('new-staff-role').value='cashier';}
 function addStaff(){
   const name=document.getElementById('new-staff-name').value.trim();
@@ -10509,7 +10134,7 @@ function checkAllReminders(){
       document.querySelector('.nav-btn[data-page="jobs"]')?.classList.add('alarming');
     });
   })();}catch(e){}
-  if(document.getElementById('page-service').classList.contains('active'))renderServicePage();
+  if(document.getElementById('page-service')?.classList.contains('active'))renderServicePage();
   if(document.getElementById('page-packdown').classList.contains('active'))renderPackdownPage();
   updatePrepBadge();
   updatePackdownBadge();
@@ -10752,14 +10377,11 @@ function addNote(){const text=document.getElementById('note-text').value.trim();
 function deleteNote(id){appData.handover_notes=(appData.handover_notes||[]).filter(n=>n.id!==id);saveAppData();renderNotes();updateNotesBadge();}
 function clearNotes(){_askConfirm('Clear all shift notes?','',function(){appData.handover_notes=[];saveAppData();renderNotes();updateNotesBadge();},'Clear notes');}
 
-// ── DAILY REPORT + COOK LOG ──
-function saveReportConfig(){appData.report_config={enabled:document.getElementById('rep-enabled').checked,time:document.getElementById('rep-time').value.trim()||'22:30',to:document.getElementById('rep-to').value.trim()};const s=document.getElementById('report-status');saveAppData().then(()=>{s.textContent='Saved.';s.style.color='var(--green)';});}
+// ── PROFIT REPORTS + COOK LOG ──
 function plLoad(){fetch('/api/pl_config').then(r=>r.json()).then(d=>{const g=id=>document.getElementById(id);if(!g('pl-daily-on'))return;g('pl-daily-on').checked=!!d.daily_enabled;g('pl-daily-time').value=d.daily_time||'23:30';g('pl-weekly-on').checked=!!d.weekly_enabled;g('pl-weekly-day').value=d.weekly_day||'mon';g('pl-weekly-time').value=d.weekly_time||'07:00';g('pl-monthly-on').checked=!!d.monthly_enabled;g('pl-monthly-time').value=d.monthly_time||'07:00';g('pl-to').value=d.to||'';const s=g('pl-status');if(d.last_note){s.textContent=d.last_note;s.style.color='var(--muted)';}}).catch(()=>{});}
 function plSave(){const g=id=>document.getElementById(id),s=g('pl-status');const body={daily_enabled:g('pl-daily-on').checked,daily_time:g('pl-daily-time').value.trim()||'23:30',weekly_enabled:g('pl-weekly-on').checked,weekly_day:g('pl-weekly-day').value,weekly_time:g('pl-weekly-time').value.trim()||'07:00',monthly_enabled:g('pl-monthly-on').checked,monthly_time:g('pl-monthly-time').value.trim()||'07:00',to:g('pl-to').value.trim()};s.textContent='Saving…';s.style.color='var(--muted)';fetch('/api/pl_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{s.textContent=d.ok?'Saved ✓':'Failed';s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='Could not reach the server.';s.style.color='var(--red)';});}
 function plSend(kind){const g=id=>document.getElementById(id),s=g('pl-status');s.textContent='Building the '+kind+' profit report and emailing it (can take a minute — it reads Square, your payout emails and the invoices)…';s.style.color='var(--muted)';fetch('/api/pl_send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,to:g('pl-to').value.trim()})}).then(r=>r.json()).then(d=>{s.textContent=d.ok?('Sent ✓ to '+d.to+(d.summary?' — '+d.summary:'')):('Error: '+(d.error||'unknown'));s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='Error contacting server.';s.style.color='var(--red)';});}
 function plPreview(kind){window.open('/api/pl_send?kind='+encodeURIComponent(kind)+'&preview=1','_blank');}
-function sendReportNow(){const s=document.getElementById('report-status');s.textContent='Sending…';s.style.color='var(--muted)';fetch('/api/send_report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:document.getElementById('rep-to').value.trim()})}).then(r=>r.json()).then(d=>{s.textContent=d.ok?'Report sent!':'Error: '+(d.error||'unknown');s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='Error contacting server.';s.style.color='var(--red)';});}
-function viewReportPreview(){window.open('/api/daily_report','_blank');}
 let _salesFeedTimer=null;
 function loadSalesFeed(){
   const open=document.getElementById('settings-modal').classList.contains('open');
@@ -10801,7 +10423,6 @@ async function init(){
   checkUpdateBanner();setInterval(()=>{const _fin=()=>{if(typeof checkUpdateBanner==='function')checkUpdateBanner();if(typeof renderDeployHealth==='function')renderDeployHealth();};if(typeof loadAppData==='function')loadAppData().then(_fin).catch(_fin);else _fin();},60000);   // refresh from server so the 'update ready' banner clears on every device once applied, + refresh deploy health
   checkUiVersion();setInterval(checkUiVersion,60000);
   checkGeminiHealth();setInterval(checkGeminiHealth,120000);   // red banner while AI is down
-  refreshNiimStatus();setInterval(refreshNiimStatus,60000);   // reads stored state only — never touches Bluetooth
   // Idle auto-close: an open menu or Settings shuts itself after 30s untouched, and the unlock lapses
   // with it — walking away from an open admin surface must not leave it open for the next person.
   window._uiIdleLast=Date.now();

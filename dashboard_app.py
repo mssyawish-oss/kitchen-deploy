@@ -9,7 +9,6 @@ except Exception: SSL_CTX=ssl.create_default_context()
 from email.mime.text import MIMEText
 from flask import Flask, Response, request, jsonify, send_file, session, redirect
 
-NOTIFY_CHAR  = "0000ff01-0000-1000-8000-00805f9b34fb"
 PRINTER_PORT = 9100
 BASE_DIR     = os.path.dirname(os.path.abspath(__file__))   # all data lives next to this script (portable to any machine)
 HISTORY_FILE = os.path.join(BASE_DIR, "bbq_history.json")
@@ -110,7 +109,6 @@ if len(db.get("foodwatch_log") or [])>150:
 probe_temps={1:None,2:None,3:None,4:None}
 probe_names={1:"Probe 1",2:"Probe 2",3:"Probe 3",4:"Probe 4"}
 probe_lock=threading.Lock()
-ble_status={"connected":False,"message":"Scanning..."}
 settings={"cooked_temp":80.0,"almost_temp":70.0,"overdone_temp":90.0,"use_by_minutes":90,"quality_minutes":90,"printer_ip":"192.168.0.151","bbq_drop_minutes":70,"fried_drop_minutes":15,"bbq_pieces":4,"fried_pieces":18,"probe_pull_temp":60.0,"probe_count_temp":75.0,"probe_confirm_secs":15,"probe_pull_drop":12.0,"probe_pull_rate":3.0,"probe_offline_mins":10,"standby_steady":True,"standby_after_secs":60,"shadow_band":74.0,"shadow_drop":8.0,"shadow_climb":6.0,"shadow_floor":45.0,"probe_silent_secs":90,"probe_out_on":True,"probe_out_spread":1.0,"probe_out_mins":10,"probe_out_steady":0.5,"probe_out_min":12.0,"probe_out_max":38.0,"probe_hot_c":45.0,"probe_flat_pct":10}
 probe_state={i:{"status":"idle","alerted":False,"printed":False,"peak_temp":None,"removed":False,"removal_timer":None,"cook_start":None,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"last_val":None,"last_change_at":0.0} for i in range(1,5)}
 SERVER_BOOT_ID=int(time.time())   # changes on every (re)start → clients watching this auto-reload when the server comes back, so a restart on ONE device clears the "update ready" bar + loads new code on ALL devices
@@ -389,131 +387,6 @@ def build_rotisserie_profile(text,mapping):
 
 DEFAULT_ROT_MAP={'BBQ CHICKEN|WHOLE':1.0,'BBQ CHICKEN|1/2':0.5,'BBQ CHICKEN|1/4':0.25,'1/2 BBQ CHICKEN PACK|Regular':0.5,'1/4 BBQ CHICKEN PACK|Regular':0.25}
 
-def compose_daily_report():
-    now=datetime.now();today=now.strftime("%Y-%m-%d")
-    L=["BRUNO'S CHICKEN SHOP — DAILY REPORT",now.strftime("%A %d %B %Y, %H:%M"),"="*40,""]
-    cooks=[c for c in db.get("cook_log",[]) if c.get("time","")[:10]==today]
-    L.append(f"COOKED BATCHES: {len(cooks)}")
-    for c in cooks[-40:]:
-        cm=c.get("cook_mins")
-        L.append(f"  {c.get('time','')[11:16]}  {c.get('name','?')}  {c.get('temp','?')}C"+(f"  ({cm} min)" if cm else ""))
-    L.append("")
-    L.append(f"Avg cook time:  BBQ {avg_cook_time('bbq',settings['bbq_drop_minutes'])} min   Fried {avg_cook_time('fried',settings['fried_drop_minutes'])} min")
-    L.append("")
-    tasks=db.get("packdown_tasks",[]);last={}
-    for e in db.get("packdown_log",[]):
-        if e.get("time","")[:10]==today and e.get("taskId"): last[e.get("taskId")]=e   # append-only log → keep the LAST entry per task
-    done={tid:e for tid,e in last.items() if e.get("done")}   # count only tasks whose FINAL state is done (a tick later un-ticked = NOT done)
-    L.append(f"PACKDOWN: {len(done)}/{len(tasks)} tasks completed")
-    miss=[t for t in tasks if t.get("id") not in done]
-    if miss:
-        L.append("  MISSED:")
-        for t in miss: L.append(f"   - {t.get('name','?')} ({t.get('shift','day')} shift)")
-    if done:
-        L.append("  Completed:")
-        for e in list(done.values())[:50]: L.append(f"   - {e.get('taskName','?')}  by {e.get('staff','?')} at {e.get('time','')[11:16]}")
-    L.append("")
-    notes=db.get("handover_notes",[])
-    if notes:
-        L.append(f"HANDOVER NOTES ({len(notes)}):")
-        for n in notes[-25:]: L.append(f"   - {n.get('text','')}"+(f"  — {n.get('who')}" if n.get('who') else ""))
-        L.append("")
-    return "\n".join(L)
-
-def report_loop():
-    sent_date=None
-    while True:
-        try:
-            cfg=db.get("report_config",{}) or {}
-            if cfg.get("enabled",True) and (db.get("email_config",{}) or {}).get("smtp_user"):
-                now=datetime.now();today=now.strftime("%Y-%m-%d");hhmm=now.strftime("%H:%M");t=cfg.get("time","22:30")
-                if sent_date!=today and t<=hhmm<_add_min(t,3):
-                    to=cfg.get("to") or db["email_config"].get("smtp_user")
-                    try: send_email(to,"Bruno's — Daily Report "+now.strftime("%d/%m/%Y"),compose_daily_report());print("Daily report sent to",to)
-                    except Exception as e: print(f"report send:{e}")
-                    sent_date=today
-        except Exception as e: print(f"report_loop:{e}")
-        time.sleep(60)
-
-# ── ORDER REMINDERS — sent server-side, once per (recipient+message) per day, so that multiple open
-#    dashboards can't each fire their own email. That client-side blast was the cause of duplicate
-#    "place your order" spam (every tablet/phone/tab sent its own copy every time the clock matched). ──
-_reminder_sent={}          # "to|msg" -> "YYYY-MM-DD"
-_reminder_lock=threading.Lock()
-def _send_reminder_once(to,msg,subject="Kitchen Reminder"):
-    to=(to or "").strip()
-    if not to: return False
-    today=datetime.now().strftime("%Y-%m-%d");key=to+"|"+msg
-    with _reminder_lock:
-        if _reminder_sent.get(key)==today: return False     # already sent today → skip the duplicate
-        _reminder_sent[key]=today
-        if len(_reminder_sent)>800:                          # prune stale keys from previous days
-            for k,v in list(_reminder_sent.items()):
-                if v!=today: _reminder_sent.pop(k,None)
-    try:
-        send_email(to,subject,msg);return True
-    except Exception as e:
-        with _reminder_lock: _reminder_sent.pop(key,None)   # send failed → allow a retry on the next tick
-        print(f"reminder send:{e}");return False
-
-def _norm_hhmm(s):
-    """Reminder times were entered as free text — '3:00pm', '12:00pm', '9am', '15:00', '09:00'.
-    Normalise any of them to 24-hour 'HH:MM' so they compare against the clock. '' if unparseable.
-    (Without this a supplier saved as '12:00pm' never equals strftime('%H:%M')='12:00', so the
-    reminder silently never fired.)"""
-    s=(s or "").strip().lower().replace(" ","")
-    if not s: return ""
-    m=re.match(r"^(\d{1,2})(?::(\d{2}))?(am|pm)?$",s)
-    if not m: return ""
-    h=int(m.group(1)); mn=int(m.group(2) or 0); ap=m.group(3)
-    if ap=="am":
-        if h==12: h=0
-    elif ap=="pm":
-        if h!=12: h+=12
-    if h>23 or mn>59: return ""
-    return "%02d:%02d"%(h,mn)
-
-def _send_sms_reminder_once(sms,msg):
-    """SMS reminder — deduped per day like the email one. The field may hold MORE THAN ONE number
-    (separate them with a comma, semicolon or new line) so one reminder can text two+ people; each
-    number is sent and deduped on its own. Goes through _clicksend_sms, so it sends with the
-    'Brunos' sender ID (clicksend.sender) automatically, same as vouchers."""
-    numbers=[n.strip() for n in re.split(r"[,;\n]+",sms or "") if n.strip()]
-    if not numbers: return False
-    today=datetime.now().strftime("%Y-%m-%d");sent_any=False
-    for num in numbers:
-        key="sms:"+num+"|"+msg
-        with _reminder_lock:
-            if _reminder_sent.get(key)==today: continue
-            _reminder_sent[key]=today
-        try:
-            ok,err=_clicksend_sms(num,msg)
-            if ok: sent_any=True
-            else:
-                with _reminder_lock: _reminder_sent.pop(key,None)
-                print("sms reminder:",err)
-        except Exception as e:
-            with _reminder_lock: _reminder_sent.pop(key,None)
-            print("sms reminder:",e)
-    return sent_any
-
-def reminder_loop():
-    while True:
-        try:
-            now=datetime.now();hhmm=now.strftime("%H:%M");dow=now.weekday()   # Mon=0..Sun=6 (matches the UI)
-            cfg=db.get("email_config",{}) or {}
-            for sup in (db.get("suppliers",[]) or []):
-                if _norm_hhmm(sup.get("remind_time"))!=hhmm: continue
-                days=sup.get("remind_days") or []
-                if days and dow not in days: continue
-                msg="Order reminder: place stock order with "+(sup.get("name") or "supplier")+" now."
-                # Master switches (Setup → Suppliers). OFF unless explicitly turned on — owner, 28 Sep:
-                # "don't need SMS reminders anymore, leave the setting there but have it off".
-                if db.get("sup_remind_email_enabled") and cfg.get("smtp_user"): _send_reminder_once(sup.get("remind_email"),msg,"Bruno's — Order Reminder")
-                if db.get("sup_remind_sms_enabled"): _send_sms_reminder_once(sup.get("remind_sms"),msg)   # sends as "Brunos"
-        except Exception as e: print(f"reminder_loop:{e}")
-        time.sleep(20)
-
 def backup_loop():
     """Once-a-day local backup of kitchen_data.json (all settings, stock, logs, credentials).
     Keeps the last 14 days in BASE_DIR/backups. Protects against a bad save / accidental wipe.
@@ -691,17 +564,13 @@ def _rfx_saver():
     except Exception: return False
 
 def _probe_source():
-    try: return (db.get("thermoworks") or {}).get("source","ble")
-    except Exception: return "ble"
-
-def handle_data(sender,data):
-    if _probe_source()=="rfx": return   # RFX (cloud) is driving the probes → ignore the BLE dock
-    if len(data)<6: return
-    if data[1]==0x00:
-        pid=data[2];raw=int.from_bytes(data[4:6],"little");temp_c=round((raw-1186)/15.5+23,1)
-        if 1<=pid<=4 and 0<temp_c<400:
-            with probe_lock: probe_temps[pid]=temp_c
-            check_probe_status(pid,temp_c)
+    # The FM230 Bluetooth dock is retired (4 Dec 2026): ThermoWorks RFX is the only probe source. An old saved
+    # "ble"/"fm230" value in db["thermoworks"]["source"] is ignored on purpose, so the probes can never go dark on it.
+    return "rfx"
+def _probe_link():
+    # what /data reports as the probe link (was the Bluetooth dock's status): now the RFX cloud feed's health
+    ok=_rfx_status.get("ok") is True
+    return {"connected":ok,"message":"Probes online" if ok else ("Connecting to probes..." if _rfx_status.get("ok") is None else "Probes offline")}
 
 # ── ThermoWorks RFX (cloud) probe source — opt-in alternative to the FM230 BLE dock ──
 try:
@@ -928,12 +797,12 @@ def dock_watch_loop():
         time.sleep(max(10,wait))
 
 def rfx_poll_loop():
-    """When probe_source=='rfx', pull temps from ThermoWorks Cloud and feed them through the SAME
-    check_probe_status pipeline as the BLE dock, so alarms/cook/standby/stock all behave identically."""
+    """Pull temps from ThermoWorks Cloud (RFX, the only probe source) and feed them through the
+    check_probe_status pipeline, which drives alarms/cook/standby/stock."""
     while True:
         cfg=(db.get("thermoworks") or {})
         try:
-            if rfx_bridge and cfg.get("source")=="rfx" and cfg.get("map") and (cfg.get("api_key") or (cfg.get("email") and cfg.get("password"))):
+            if rfx_bridge and _probe_source()=="rfx" and cfg.get("map") and (cfg.get("api_key") or (cfg.get("email") and cfg.get("password"))):
                 # Blank a quiet probe after ~2 missed check-ins (was 5 min, 20 in saver mode) so a probe put on
                 # the block stops showing its old temperature almost straight away. The probe's heartbeat is
                 # ~60s in BOTH modes (measured 14 Oct), so saver mode no longer needs a longer window.
@@ -984,29 +853,6 @@ def rfx_poll_loop():
         if _rfx_status.get("ok") is False and not _rfx_status.get("login_ok"): time.sleep(60); continue
         time.sleep(max(2,int((cfg.get("poll_secs") or 5) or 5)))   # reads are ~1-2s now (cached login + parallel), so poll fast
 
-async def ble_loop():
-    from bleak import BleakScanner,BleakClient
-    while True:
-        try:
-            if _probe_source()=="rfx":
-                # RFX (cloud) is driving the probes, so the dock isn't needed — and with the FM230 gone
-                # this loop would scan 10s out of every 13s FOREVER. A permanent BLE discover hogs the
-                # Windows adapter and makes the NIIMBOT label printer's connection fail intermittently.
-                # Idle here instead; flipping the source back to 'ble' resumes scanning within 5s.
-                ble_status.update({"connected":False,"message":"RFX in use — dock idle"})
-                await asyncio.sleep(5); continue
-            ble_status.update({"connected":False,"message":"Scanning for FM230..."})
-            devices=await BleakScanner.discover(timeout=10)
-            device=next((d for d in devices if d.name=="FM230"),None)
-            if not device: ble_status["message"]="FM230 not found — retrying...";await asyncio.sleep(3);continue
-            async with BleakClient(device.address) as client:
-                ble_status.update({"connected":True,"message":"Connected to FM230"})
-                await client.start_notify(NOTIFY_CHAR,handle_data)
-                while client.is_connected: await asyncio.sleep(0.5)
-        except Exception as e:
-            print(f"BLE:{e}")
-            ble_status.update({"connected":False,"message":"Retrying..."});await asyncio.sleep(3)
-
 def send_email(to,subject,body,cc=None):
     cfg=db.get("email_config",{})
     if not cfg.get("smtp_user"): raise Exception("Email not configured")
@@ -1014,7 +860,7 @@ def send_email(to,subject,body,cc=None):
     cc=[c for c in (cc or []) if c and c.strip().lower()!=(to or "").strip().lower()]
     msg=MIMEText(body);msg["Subject"]=subject;msg["From"]=sender;msg["To"]=to
     if cc: msg["Cc"]=", ".join(cc)
-    with smtplib.SMTP(cfg.get("smtp_host","smtp.gmail.com"),cfg.get("smtp_port",587)) as s:
+    with smtplib.SMTP(cfg.get("smtp_host","smtp.gmail.com"),cfg.get("smtp_port",587),timeout=30) as s:
         s.ehlo();s.starttls(context=SSL_CTX);s.login(cfg["smtp_user"],cfg["smtp_pass"]);s.sendmail(sender,[to]+cc,msg.as_string())
 
 # ── SQUARE POS — poll recent payments to gauge how busy we are ──
@@ -2160,7 +2006,7 @@ def _gzip_resp(resp):
     except Exception: pass
     return resp
 _QUIET_PATHS=("/temps","/api/orders","/api/order_status","/api/product_jobs","/api/data","/api/display_status",
-              "/api/products_offline","/api/version","/api/niimbot_status","/api/dev_seen","/api/ck_status",
+              "/api/products_offline","/api/version","/api/dev_seen","/api/ck_status",
               "/api/gemini_health","/api/selfupdate_status","/api/cam/","/static/","/api/pos_img","/api/order_log","/api/order_cart")
 class _QuietPoll(_logging.Filter):
     def filter(self,rec):
@@ -3461,7 +3307,7 @@ def api_rfx_config():
             if str(d.get("password") or "").strip(): tw["password"]=str(d["password"]).strip()   # blank = keep saved
             if str(d.get("api_key") or "").strip(): tw["api_key"]=str(d["api_key"]).strip()      # blank = keep saved
             if d.get("clear_api_key"): tw.pop("api_key",None)
-            if "source" in d: tw["source"]="rfx" if d.get("source")=="rfx" else "ble"
+            if "source" in d: tw["source"]="rfx"   # only source left (FM230 Bluetooth dock retired)
             if "tx_mode" in d: tw["tx_mode"]="saver" if d.get("tx_mode")=="saver" else "fast"
 
             if "poll_secs" in d:
@@ -3471,7 +3317,7 @@ def api_rfx_config():
             db["thermoworks"]=tw; save_data(db)
         return jsonify({"ok":True})
     tw=db.get("thermoworks") or {}
-    return jsonify({"email":tw.get("email",""),"source":tw.get("source","ble"),"tx_mode":tw.get("tx_mode","fast"),
+    return jsonify({"email":tw.get("email",""),"source":_probe_source(),"tx_mode":tw.get("tx_mode","fast"),
                     "poll_secs":tw.get("poll_secs",20),"map":tw.get("map") or {},
                     "has_password":bool(tw.get("password")),"has_api_key":bool(tw.get("api_key")),"status":_rfx_status})
 
@@ -4351,28 +4197,6 @@ def _sq_follow_mod_id(vid,depth=6):
         seen.add(vid); vid=m[vid]; depth-=1
     return vid
 
-def _sq_find_modifier_by_name(name):
-    """Last resort when there's no id-map entry (map pruned, or the add-on was rebuilt in Square).
-    Returns an id ONLY when exactly one add-on carries that name — never guess which one to 86."""
-    nm=(name or "").strip().lower()
-    if not nm: return None
-    hdr=_sq_headers()
-    if not hdr: return None
-    hits=[]; cursor=None
-    try:
-        for _pg in range(40):
-            u=SQUARE_BASE+"/v2/catalog/list?types=MODIFIER_LIST"+(("&cursor="+urllib.parse.quote(cursor)) if cursor else "")
-            with urllib.request.urlopen(urllib.request.Request(u,headers=hdr),timeout=25,context=SSL_CTX) as r:
-                data=json.loads(r.read().decode())
-            for ml in data.get("objects") or []:
-                for mod in ((ml.get("modifier_list_data") or {}).get("modifiers") or []):
-                    if ((mod.get("modifier_data") or {}).get("name") or "").strip().lower()==nm:
-                        hits.append(mod.get("id"))
-            cursor=data.get("cursor")
-            if not cursor: break
-    except Exception as e:
-        print("find_modifier_by_name:",e); return None
-    return hits[0] if len(hits)==1 else None
 
 def _norm_name(s):
     # normalise an add-on name so slight spelling differences count as the SAME add-on: DROP '&' and the
@@ -6125,7 +5949,7 @@ def send_email_html(to,subject,html,text=""):
     tos=[t for t in re.split(r'[,;\s]+',(to or "")) if t] or [cfg["smtp_user"]]
     msg=MIMEMultipart("alternative"); msg["Subject"]=subject; msg["From"]=sender; msg["To"]=", ".join(tos)
     msg.attach(MIMEText(text or re.sub(r'<[^>]+>',' ',html),"plain","utf-8")); msg.attach(MIMEText(html,"html","utf-8"))
-    with smtplib.SMTP(cfg.get("smtp_host","smtp.gmail.com"),cfg.get("smtp_port",587)) as sm:
+    with smtplib.SMTP(cfg.get("smtp_host","smtp.gmail.com"),cfg.get("smtp_port",587),timeout=30) as sm:
         sm.ehlo();sm.starttls(context=SSL_CTX);sm.login(cfg["smtp_user"],cfg["smtp_pass"]);sm.sendmail(sender,tos,msg.as_string())
     return tos
 
@@ -6741,7 +6565,7 @@ def api_cam_test():
 def api_features():
     d=request.get_json(silent=True) or {}
     with data_lock:
-        for k in ("stock_alarm_enabled","probe_alarm_enabled","stock_prompt_enabled","products_off_enabled","fried_enabled","sup_remind_sms_enabled","sup_remind_email_enabled"):
+        for k in ("stock_alarm_enabled","probe_alarm_enabled","stock_prompt_enabled","products_off_enabled","fried_enabled"):
             if k in d: db[k]=bool(d[k])
         if "stock_prompt_hours" in d:
             try: db["stock_prompt_hours"]=max(1,min(8,int(d["stock_prompt_hours"])))
@@ -7191,9 +7015,6 @@ def _rot_rect_px(r,W,H):
     if x2<x1: x1,x2=x2,x1
     if y2<y1: y1,y2=y2,y1
     return int(W*x1),int(H*y1),int(W*x2),int(H*y2)
-def _rot_boxes():   # legacy helper kept for any other callers: per-shelf (top,bottom) with the vertical offset
-    boxes,bx,off,skew=_rot_cal()
-    return [(_clamp01(a+off),_clamp01(b+off)) for (a,b) in boxes]
 def _rotcam_boxes_composite(jpeg):
     # crop the 6 calibrated shelf boxes and stack them into one labelled image so the AI judges each shelf alone.
     try:
@@ -10048,43 +9869,6 @@ def api_frontdoor_log_clear():
     except Exception: pass
     return jsonify({"ok":True})
 
-_ROW_WINDOW=180   # seconds to pair a "row left the spit" (front cam) with a "new row on the bench" (side cam)
-def _try_credit():
-    if _rot_mode()=="probe": return               # probes are counting stock this session → ignore camera credits
-    # The COUNT comes from the ROTISSERIE (each shelf-row that leaves the spit = one row of birds).
-    # The BENCH only CONFIRMS a chicken actually landed recently — it never decides the NUMBER (it sees
-    # individual chickens, not clean rows, so counting bench items over-counts). So: a rotisserie misread
-    # alone can't add stock (needs bench confirmation), and bench fluctuation alone can't add stock (needs
-    # a real shelf-row to have left).
-    off=ROTCAM.get("off_credits",0)
-    bench_ok=(time.time()-ROTCAM.get("rise_ts",0))<_ROW_WINDOW and ROTCAM.get("bench_rises",0)>0
-    if off>0 and bench_ok:
-        rot_put_on(off)                                     # +birds_per_row per row the rotisserie saw leave
-        ROTCAM["off_credits"]=0; ROTCAM["bench_rises"]=0    # consume both sides
-def _note_row_off(k):
-    # front camera saw k shelf-rows go empty → k rows came off the spit (await bench confirmation)
-    if k<=0: return
-    now=time.time()
-    if now-ROTCAM.get("off_ts",0)>_ROW_WINDOW: ROTCAM["off_credits"]=0   # stale → reset
-    ROTCAM["off_credits"]=ROTCAM.get("off_credits",0)+k; ROTCAM["off_ts"]=now
-    _try_credit()
-def _rotcam_bench_apply(n):
-    if n is None: return                                   # blocked/error → hold, don't touch stock
-    # DEBOUNCE: the bench is on wheels — a frame caught mid-move, motion-blurred, or with the bench
-    # half out of view can misread for ONE read. Require two CONSECUTIVE equal reads before we trust a
-    # count, so a transient blip never moves stock.
-    last=ROTCAM.get("bench_raw_last"); ROTCAM["bench_raw_last"]=n
-    if n!=last: return                                     # not confirmed yet — wait for the next read to agree
-    settled=ROTCAM.get("bench_rows",0)
-    if n==settled: return                                  # confirmed, but no change
-    if isinstance(n,int) and n>settled:                    # confirmed NEW row(s) on the bench
-        now=time.time()
-        if now-ROTCAM.get("rise_ts",0)>_ROW_WINDOW: ROTCAM["bench_rises"]=0
-        ROTCAM["bench_rises"]=ROTCAM.get("bench_rises",0)+(n-settled); ROTCAM["rise_ts"]=now
-        ROTCAM["force_shelf"]=True   # bench saw a row land → check the spit IMMEDIATELY (don't wait for the timer)
-        _try_credit()    # credits stock ONLY if the rotisserie cam recently saw a row come off (else: a warmer
-                         # chicken being cut on the bench — NOT new stock — so it's ignored)
-    ROTCAM["bench_rows"]=n                                  # update the settled count (rises and falls)
 # --- DEDICATED SIDE-ANGLE BENCH CAMERA (2nd Tapo) -----------------------------------
 # A second camera mounted to the side keeps the unloading bench in full view wherever it
 # rolls, and can see rows placed side-by-side or stacked. When configured, the bench watcher
@@ -10251,310 +10035,9 @@ def _rotcam_read():
         if err: return None,None,err
     rows,err=_rotcam_count(jpeg)
     return rows,jpeg,err
-def _rot_min_cook_secs():
-    try: return max(0,int((db.get("rotisserie") or {}).get("min_cook_min",35)))*60
-    except Exception: return 35*60
-_ROT_OFF_CONFIRM=12   # a shelf must read EMPTY continuously for this long before we treat it as a real removal (kills flicker)
-_ROT_SWAP_CONFIRM=3   # a shelf must read RAW for this many reads after being cooked before we count a fast-swap (kills colour flicker)
-_ROT_REMOVAL_WINDOW=240  # a real removal = a person was at the oven (view BLOCKED) within this many seconds of the shelf emptying
-_ROT_AFTER_SECS=30       # after the AI auto-counts a row OFF, keep reading the scene for this long so the owner sees what happened next
-# (after-window read cadence is _ROT_AFTER_GRAB; reads run in parallel — see _rotcam_auto_session)
-def _rotcam_apply(rows):
-    ROTCAM["last_count"]=rows; ROTCAM["last_ts"]=time.time()
-    pat=ROTCAM.get("levels","")
-    if not (isinstance(pat,str) and len(pat)==6 and set(pat)<=set("01")):
-        # no valid per-shelf pattern → just track the cooking count for display; do NOT credit (too unreliable)
-        h=ROTCAM["hist"]; h.append(rows); ROTCAM["hist"]=h[-4:]
-        if len(h)>=2 and h[-1]==h[-2]: ROTCAM["cooking"]=h[-1]
-        ROTCAM["last_decision"]="no clean 6-shelf read this frame — not counting"
-        return
-    # per-shelf: confirm the pattern over two reads (ignore one-off misreads), then run a per-shelf DWELL state
-    # machine. A row only credits if it was loaded continuously long enough to be a real cook (>= min_cook) AND
-    # is then sustained-empty (not a momentary glare/occlusion flicker). This stops the over-count (e.g. 72).
-    ph=ROTCAM.get("pat_hist",[]); ph.append(pat); ROTCAM["pat_hist"]=ph[-3:]
-    if not (len(ph)>=2 and ph[-1]==ph[-2]):
-        ROTCAM["last_decision"]="read "+pat+" — waiting for the next read to agree before acting (anti-flicker)"
-        return       # wait for two matching reads
-    confirmed=ph[-1]; now=time.time()
-    ROTCAM["cooking_pat"]=confirmed; ROTCAM["cooking"]=confirmed.count("1")
-    la=ROTCAM.setdefault("shelf_loaded_at",[0,0,0,0,0,0])   # when each shelf first went loaded
-    oa=ROTCAM.setdefault("shelf_off_at",[0,0,0,0,0,0])      # when each shelf first read empty (after being loaded)
-    ck=ROTCAM.setdefault("shelf_cooked",[False,False,False,False,False,False])  # has this shelf visibly reached cooked (R/O) this load?
-    mr=ROTCAM.setdefault("shelf_max_rank",[0,0,0,0,0,0])    # highest doneness rank seen this load (cooking only goes up)
-    if len(la)!=6: la=ROTCAM["shelf_loaded_at"]=[0,0,0,0,0,0]
-    if len(oa)!=6: oa=ROTCAM["shelf_off_at"]=[0,0,0,0,0,0]
-    if len(ck)!=6: ck=ROTCAM["shelf_cooked"]=[False,False,False,False,False,False]
-    if len(mr)!=6: mr=ROTCAM["shelf_max_rank"]=[0,0,0,0,0,0]
-    sw=ROTCAM.setdefault("shelf_swap_streak",[0,0,0,0,0,0])  # consecutive "raw after cooked" reads (swap confirmation)
-    if len(sw)!=6: sw=ROTCAM["shelf_swap_streak"]=[0,0,0,0,0,0]
-    done=ROTCAM.get("done","") or ""                       # per-shelf doneness letters 0/N/A/R/O (if doneness read on)
-    _RANK={"N":1,"A":2,"R":3,"O":4}                         # chickens only cook FORWARD, so rank only goes up
-    min_cook=_rot_min_cook_secs(); credit=0; changed=False; events=[]
-    for i in range(6):
-        if confirmed[i]=="1":                              # loaded
-            oa[i]=0
-            rank=_RANK.get(done[i] if i<len(done) else "",0)
-            if la[i]==0:                                   # newly loaded
-                la[i]=now; mr[i]=rank; sw[i]=0; changed=True
-            else:
-                if rank>mr[i]: mr[i]=rank; changed=True
-                if mr[i]>=3 and rank==1:                    # was Ready/Overdone, now reads raw.
-                    sw[i]+=1; changed=True                  # doneness is too noisy (glare flips R<->N) to CREDIT a swap;
-                    if sw[i]>=_ROT_SWAP_CONFIRM:            # if raw holds, just treat it as a fresh raw row and
-                        la[i]=now; mr[i]=rank; ck[i]=False; sw[i]=0   # restart its cook dwell — NO credit here
-                elif rank>=2:                               # back to cooked-ish → that was just a flicker, not a swap
-                    sw[i]=0
-            if rank>=3 and not ck[i]: ck[i]=True; changed=True  # row visibly reached cooked
-        elif la[i]>0:                                      # empty, and it was loaded → candidate removal
-            if oa[i]==0: oa[i]=now; changed=True           # start the "off" timer
-            elif now-oa[i]>=_ROT_OFF_CONFIRM:              # sustained empty → real removal, not a flicker
-                # Credit ONLY when it's genuinely a person removing a cooked row — all three must hold:
-                #  (1) the shelf cooked long enough to be real (loaded >= min_cook),
-                #  (2) it then actually emptied and stayed empty (>= off-confirm, handled above), and
-                #  (3) a PERSON was at the oven (view BLOCKED) just before it emptied — a real removal, not glare.
-                # This is what the owner asked for: "person in front + door open + top row gone => +4 (one row)".
-                cooked_long=(oa[i]-la[i]>=min_cook)
-                top_shelf=(i<=2)                               # OWNER RULE: cooked rows ONLY ever come off the TOP shelves (1, 2, 3) — never 4/5/6 (we don't finish-cook down there)
-                done_on=(isinstance(done,str) and len(done)==6)# is a colour/doneness read available this frame?
-                visibly_cooked=(ck[i] or not done_on)          # if we can see colour, REQUIRE the row actually went golden — a white/raw row is not a cooked row coming off
-                if top_shelf and cooked_long and visibly_cooked:
-                    credit+=1; events.append({"shelf":i,"credited":True,"reason":"counted — cooked (golden) row left a top shelf (1-3) after a full cook"})
-                elif not top_shelf:
-                    events.append({"shelf":i,"credited":False,"reason":"not counted — shelf %d: cooked rows only come off the top shelves (1-3), never 4/5/6"%(i+1)})
-                elif done_on and not ck[i]:
-                    events.append({"shelf":i,"credited":False,"reason":"not counted — shelf %d never turned golden this load (read raw/white), so it wasn't a cooked row"%(i+1)})
-                else:                                          # emptied too soon to be a finished cook — log it (with the real minutes) so early-pulls/misreads are visible
-                    mins=int(max(0,oa[i]-la[i])/60)
-                    events.append({"shelf":i,"credited":False,"reason":"shelf had only been loaded ~%d min (needs ~%d min to count as a finished cook)"%(mins,int(min_cook/60))})
-                la[i]=0; oa[i]=0; ck[i]=False; mr[i]=0; sw[i]=0; changed=True  # consume this shelf
-    # Only move stock if the owner has explicitly turned camera auto-counting ON. Off by default —
-    # camera counting through glare/swaps is unreliable, so manual + Cooked row is the trustworthy default.
-    auto=bool((db.get("rotcam_config") or {}).get("auto_count",True))
-    if _rot_mode()=="probe": auto=False           # probes are counting stock this session → camera must not also credit
-    if credit>0 and auto: rot_put_on(credit)
-    if changed or credit>0: _rot_save()                    # persist timers so a restart keeps crediting progress
-    bpr=_rot_cfg().get("bpr",4)
-    if events:
-        ROTCAM["last_decision"]="; ".join((("✓ COUNTED shelf %d (+%d)"%(e["shelf"]+1,bpr)) if e["credited"] else ("✗ skipped shelf %d"%(e["shelf"]+1))) for e in events)
-    else:
-        ROTCAM["last_decision"]="confirmed read "+confirmed+" — no shelf completed a removal this frame"
-    return events if auto else []   # the loop logs+screenshots every detected removal (counted or skipped) so misses are visible
-def _rotcam_log_event(ev,jpeg):
-    # Log EVERY detected shelf-removal (counted OR skipped) with a few screenshots, so the owner sees each
-    # row that comes off — and when it isn't counted, exactly why. Saves into rotcam_credits/<id>/.
-    try:
-        from PIL import Image, ImageDraw; import io, base64
-        c=_rot_cfg(); bpr=c["bpr"]; now=time.time(); shelf=int(ev.get("shelf",0)); credited=bool(ev.get("credited"))
-        eid=int(now)*10+shelf                                    # unique per shelf so two emptying at once don't collide
-        d=os.path.join(BASE_DIR,"rotcam_credits",str(eid)); os.makedirs(d,exist_ok=True); shots=[]
-        comp=ROTCAM.get("last_comp")                             # the 6-strip the AI actually judged
-        if isinstance(comp,str) and comp.startswith("data:"):
-            try: open(os.path.join(d,"comp.jpg"),"wb").write(base64.b64decode(comp.split(",",1)[1])); shots.append({"n":"comp.jpg","ts":int(now)})
-            except Exception: pass
-        if jpeg:                                                 # full frame with the boxes; this shelf amber if counted, red if skipped
-            try:
-                im=Image.open(io.BytesIO(jpeg)).convert("RGB"); W,H=im.size; dr=ImageDraw.Draw(im); cal=_rot_cal6()
-                hotcol=(255,170,30) if credited else (255,95,95)
-                for i in range(6):
-                    x1,y1,x2,y2=_rot_rect_px(cal[i],W,H); hot=(i==shelf); col=hotcol if hot else (0,255,0)
-                    dr.rectangle([x1,y1,x2,y2],outline=col,width=5 if hot else 2)
-                    lbl=("shelf %d  +%d"%(i+1,bpr)) if (hot and credited) else (("shelf %d  (not counted)"%(i+1)) if hot else ("shelf %d"%(i+1)))
-                    dr.text((x1+6,y1+4),lbl,fill=col)
-                if im.width>1100: im=im.resize((1100,int(im.height*1100/im.width)))
-                bo=io.BytesIO(); im.save(bo,"JPEG",quality=80); open(os.path.join(d,"boxes.jpg"),"wb").write(bo.getvalue()); shots.append({"n":"boxes.jpg","ts":int(now)})
-            except Exception: pass
-        ring=ROTCAM.get("frame_ring",[])                         # recent frames spanning the removal (each keeps its real capture time)
-        picks=([ring[0],ring[len(ring)//2],ring[-1]] if len(ring)>=3 else list(ring))
-        for n,item in enumerate(picks,1):
-            try: open(os.path.join(d,"seq%d.jpg"%n),"wb").write(item[1]); shots.append({"n":"seq%d.jpg"%n,"ts":int(item[0])})
-            except Exception: pass
-        entry={"id":eid,"ts":int(now),"credited":credited,"shelf":shelf+1,"shelves":[shelf+1],
-               "auto":bool(credited),"source":("auto-ai" if credited else "skip"),   # credited = the AI decided a row came off by itself
-               "rows":(1 if credited else 0),"birds":(bpr if credited else 0),"reason":ev.get("reason",""),
-               "person":(now-ROTCAM.get("last_blocked_ts",0))<=_ROT_REMOVAL_WINDOW,"levels":ROTCAM.get("levels",""),
-               "done":ROTCAM.get("done",""),"avail_after":round(ROT_LIVE.get("available",0),2),"shots":shots}
-        with rot_lock:
-            seq=int(db.get("rotcam_credit_seq",0))+1; db["rotcam_credit_seq"]=seq; entry["num"]=seq   # stable, ever-increasing # the owner can quote ("box #47 read wrong")
-            log=list(db.get("rotcam_credit_log",[]) or []); log.append(entry); db["rotcam_credit_log"]=log[-60:]; keep=set(str(e["id"]) for e in db["rotcam_credit_log"])   # copy-on-write (parallel saves)
-        try:                                                     # prune screenshot folders that fell off the log
-            import shutil; base=os.path.join(BASE_DIR,"rotcam_credits")
-            for nm in os.listdir(base):
-                if nm not in keep: shutil.rmtree(os.path.join(base,nm),ignore_errors=True)
-        except Exception: pass
-        save_data(db)
-        if credited:   # the AI counted a row off ON ITS OWN → log frame #1 (the moment), then a PARALLEL read session for 30s after
-            _rotcam_auto_trace_add(eid,1,0,jpeg,"✓ AUTO-COUNTED shelf %d (+%d) — %s"%(shelf+1,bpr,ev.get("reason","")),[{"shelf":shelf,"credited":True}])
-            threading.Thread(target=_rotcam_auto_session,args=(eid,shelf+1,now),daemon=True).start()
-    except Exception: pass
-
-def _rotcam_trace_shelves_from(lv,dn,events):
-    # Build the per-shelf read display from EXPLICIT levels/doneness strings (so a parallel read uses ITS OWN
-    # result, not shared ROTCAM state). Cooking-time notes read ROTCAM timing arrays (read-only, fine).
-    now=time.time(); lv=lv or ""; dn=dn or ""
-    la=ROTCAM.get("shelf_loaded_at",[0]*6); oa=ROTCAM.get("shelf_off_at",[0]*6)
-    _DN={"0":"empty","N":"raw","A":"almost","R":"ready","O":"overdone"}
-    cred={e["shelf"] for e in (events or []) if e.get("credited")}
-    skip={e["shelf"] for e in (events or []) if not e.get("credited")}
-    bpr=_rot_cfg().get("bpr",4); shelves=[]
-    for i in range(6):
-        occ=("loaded" if (i<len(lv) and lv[i]=="1") else ("empty" if lv else "?"))
-        done=_DN.get(dn[i],"") if i<len(dn) else ""
-        note=""
-        if occ=="loaded" and i<len(la) and la[i]: note="cooking %dm"%int((now-la[i])/60)
-        elif occ=="empty" and i<len(oa) and oa[i]: note="empty %ds"%int(now-oa[i])
-        if i in cred: note="✓ COUNTED +%d"%bpr
-        elif i in skip: note="✗ not counted"
-        shelves.append({"i":i+1,"occ":occ,"done":done,"note":note})
-    return shelves
-def _rotcam_trace_shelves(events):
-    lv=ROTCAM.get("levels","") or ""; dn=ROTCAM.get("done","") or ""
-    return _rotcam_trace_shelves_from(lv,dn,events),lv,dn
-
-def _rotcam_auto_trace_add(eid,n,after,jpeg,decision,events=None,lv=None,dn=None,raw=None):
-    # One PERSISTENT auto-trace frame: same shape as a live-trace record (id/raw/levels/done/shelves/decision),
-    # plus eid/n/after so the inspector can show the ordered reel. Image saved to disk → survives restarts.
-    # When lv/dn/raw are passed (parallel reads) the frame reflects THAT read; otherwise it uses ROTCAM state.
-    try:
-        now=time.time()
-        if lv is None: lv=ROTCAM.get("levels","") or ""; dn=ROTCAM.get("done","") or ""; raw=ROTCAM.get("last_raw","") or ""
-        shelves=_rotcam_trace_shelves_from(lv,dn,events)
-        with _gem_lock:                                  # atomic id allocation across parallel reads
-            tid=int(ROTCAM.get("trace_id",0))+1; ROTCAM["trace_id"]=tid
-        rec={"id":tid,"eid":int(eid),"n":int(n),"after":int(after),"ts":int(now),
-             "raw":(raw or "")[:140],"levels":lv or "","done":dn or "",
-             "decision":decision,"shelves":shelves,"img":"auto%d.jpg"%int(n)}
-        d=os.path.join(BASE_DIR,"rotcam_credits",str(int(eid))); os.makedirs(d,exist_ok=True)
-        if jpeg:
-            from PIL import Image as _I; import io as _io
-            im=_I.open(_io.BytesIO(jpeg)).convert("RGB")
-            if im.width>640: im=im.resize((640,int(im.height*640/im.width)))
-            bo=_io.BytesIO(); im.save(bo,"JPEG",quality=72); open(os.path.join(d,rec["img"]),"wb").write(bo.getvalue())
-            ROTCAM.setdefault("trace_img",{})[tid]=bo.getvalue()   # fast in-memory serve; disk is the durable copy
-        with rot_lock:
-            at=list(db.get("rotcam_auto_trace",[]) or []); at.append(rec); db["rotcam_auto_trace"]=at[-600:]   # copy-on-write so a concurrent save dump never sees a mutating list
-            save_data(db)
-        return tid
-    except Exception: return None
-
-_ROT_AFTER_GRAB=1.0      # during the after-window, dispatch a fresh read this often; PARALLEL pool absorbs the per-read latency
-_ROT_READ_WORKERS=6      # concurrent Gemini reads in the auto-trace pool (cost is not a concern per owner; capped to avoid 429s)
-_ROT_READ_POOL_REF=[None]
-def _rot_read_pool():
-    if _ROT_READ_POOL_REF[0] is None:
-        import concurrent.futures
-        _ROT_READ_POOL_REF[0]=concurrent.futures.ThreadPoolExecutor(max_workers=_ROT_READ_WORKERS,thread_name_prefix="rotread")
-    return _ROT_READ_POOL_REF[0]
-def _rotcam_session_frame(eid,n,after,jpeg,shelf):
-    # One PARALLEL follow-up read: pure Gemini read (no shared-state writes) → persist as an ordered auto-trace frame.
-    try:
-        r=_rotcam_gemini_read(jpeg)
-        lv=r.get("levels") or ""; dn=r.get("done") or ""
-        if r.get("err") and not lv: dec="watching +%ds after auto-count of shelf %s — %s"%(after,shelf,r.get("err"))
-        else: dec="watching +%ds after auto-count of shelf %s — AI reads %s"%(after,shelf,lv or "?")
-        _rotcam_auto_trace_add(eid,n,after,jpeg,dec,None,lv,dn,(r.get("raw") or ""))
-    except Exception: pass
-def _rotcam_auto_session(eid,shelf,start_ts):
-    # Own thread for _ROT_AFTER_SECS after a row is counted off: densely grab UNIQUE camera frames and read them
-    # IN PARALLEL, so frame density beats the single-call Gemini latency. Reads are pure → main counter untouched.
-    try:
-        pool=_rot_read_pool(); futs=[]; n=1; seen=set()
-        end=start_ts+_ROT_AFTER_SECS; nxt=start_ts+_ROT_AFTER_GRAB
-        while time.time()<end:
-            now=time.time()
-            if now>=nxt:
-                frame=ROTCAM.get("frame"); fts=ROTCAM.get("frame_ts",0)
-                if frame and (now-fts)<10 and fts not in seen:   # one read per real camera frame; skip duplicates
-                    seen.add(fts); n+=1
-                    futs.append(pool.submit(_rotcam_session_frame,eid,n,int(now-start_ts),frame,shelf))
-                nxt=now+_ROT_AFTER_GRAB
-            time.sleep(0.12)
-        for f in futs:                                           # let in-flight reads finish writing
-            try: f.result(timeout=45)
-            except Exception: pass
-    except Exception: pass
-def _rotcam_add_trace(jpeg,events,cerr):
-    # Per-frame debug record for the Settings inspector: the frame + exactly what the AI replied + what we
-    # parsed per shelf + the decision the logic made. Lets the owner see WHERE the AI is going wrong.
-    try:
-        now=time.time()
-        with _gem_lock: tid=int(ROTCAM.get("trace_id",0))+1; ROTCAM["trace_id"]=tid   # shared counter (parallel auto reads)
-        shelves,lv,dn=_rotcam_trace_shelves(events)
-        rec={"id":tid,"ts":int(now),"raw":(ROTCAM.get("last_raw","") or "")[:140],
-             "levels":lv,"done":dn,"decision":(cerr or ROTCAM.get("last_decision","")),"shelves":shelves}
-        tr=ROTCAM.setdefault("trace",[]); tr.append(rec); ROTCAM["trace"]=tr[-60:]
-        if jpeg:
-            from PIL import Image; import io
-            im=Image.open(io.BytesIO(jpeg)).convert("RGB")
-            if im.width>520: im=im.resize((520,int(im.height*520/im.width)))
-            bo=io.BytesIO(); im.save(bo,"JPEG",quality=68)
-            imgs=ROTCAM.setdefault("trace_img",{}); imgs[tid]=bo.getvalue()
-            keep={r["id"] for r in ROTCAM["trace"]}
-            for k in list(imgs.keys()):
-                if k not in keep: imgs.pop(k,None)
-    except Exception: pass
 def _hm_to_min(s,d):
     try: h,m=str(s).split(":"); return int(h)*60+int(m)
     except Exception: return d
-def rotcam_loop():
-    while True:
-        cfg=_rotcam_cfg()
-        try: iv=max(1,int(cfg.get("interval",120) or 120))            # shelf-count cadence (rows-cooking display) — allow fast sampling to catch rows coming off
-        except Exception: iv=120
-        try: bench_iv=max(1,int(cfg.get("bench_interval",6) or 6))     # loop wake cadence (also bench)
-        except Exception: bench_iv=6
-        nowt=datetime.now().astimezone(); mins=nowt.hour*60+nowt.minute
-        a=_hm_to_min(cfg.get("active_start"),595)   # default 09:55
-        b=_hm_to_min(cfg.get("active_end"),1200)    # default 20:00
-        open_now=a<=mins<b   # only count during the active window → controls cost
-        if cfg.get("enabled") and open_now and (cfg.get("gemini_key") or "").strip() and _rotcam_rtsp():
-            try:
-                jpeg=ROTCAM.get("frame")                                # reuse the persistent puller's in-memory frame (instant)
-                if not (jpeg and (time.time()-ROTCAM.get("frame_ts",0))<8):
-                    if _rotcam_analysis_active():                       # puller owns the single camera connection — don't open a 2nd; wait for its next frame
-                        jpeg=None; time.sleep(0.3)
-                    else:
-                        jpeg,gerr=_rotcam_grab()
-                        if gerr:
-                            ROTCAM["error"]=gerr; jpeg=None
-                            if "429" in gerr or "quota" in gerr.lower(): time.sleep(60); continue
-                if jpeg:
-                    ROTCAM["error"]=""
-                    if cfg.get("bench_enabled",False) and time.time()-ROTCAM.get("last_bench_ts",0)>=bench_iv:   # BENCH auto-count on its OWN slower timer (don't run it every fast shelf pass)
-                        ROTCAM["last_bench_ts"]=time.time()
-                        try:
-                            if _bench_rtsp():                           # dedicated side-angle bench camera (always sees the bench)
-                                # Tapo allows ONE connection. Reuse the live-feed stream frame if it's fresh
-                                # (a viewer is watching); only open our own grab when the feed stream is idle.
-                                bframe=ROTCAM.get("bench_live") if (ROTCAM.get("bench_live") and (time.time()-ROTCAM.get("bench_live_ts",0))<8) else None
-                                watching=(time.time()-ROTCAM.get("bench_want",0))<20
-                                if bframe is None and not watching:
-                                    bframe,berr=_bench_grab()
-                                    if berr: ROTCAM["bench_error"]=berr
-                                if bframe: _rotcam_bench_apply(_benchcam_count(bframe))
-                            else:                                       # fallback: crop the bottom of the front camera frame
-                                _rotcam_bench_apply(_rotcam_bench_count(jpeg))
-                        except Exception: pass
-                    if ROTCAM.pop("force_shelf",False) or time.time()-ROTCAM.get("last_shelf_ts",0)>=iv:   # SHELF count: on the timer, OR immediately when the bench just saw a row land
-                        ROTCAM["last_shelf_ts"]=time.time()
-                        try:                                       # roll a short buffer of recent frames for credit screenshots
-                            from PIL import Image as _Im; import io as _io
-                            _im=_Im.open(_io.BytesIO(jpeg)).convert("RGB")
-                            if _im.width>800: _im=_im.resize((800,int(_im.height*800/_im.width)))
-                            _bo=_io.BytesIO(); _im.save(_bo,"JPEG",quality=70)
-                            _rg=ROTCAM.setdefault("frame_ring",[]); _rg.append((time.time(),_bo.getvalue())); ROTCAM["frame_ring"]=_rg[-16:]
-                        except Exception: pass
-                        rows,cerr=_rotcam_count(jpeg)
-                        evs=[]
-                        if not cerr:
-                            evs=_rotcam_apply(rows) or []
-                            for ev in evs: _rotcam_log_event(ev,jpeg)   # log every detected removal (counted or skipped)
-                        _rotcam_add_trace(jpeg,evs,cerr)   # per-frame debug trace → Settings inspector
-                        if cerr and ("429" in cerr or "quota" in cerr.lower()): time.sleep(60); continue
-            except Exception as e: ROTCAM["error"]=str(e)
-        # after-count capture now runs in its OWN parallel thread per credited row (_rotcam_auto_session) — not here
-        # while actively counting, the Gemini call already paces the loop (~2-3s) — don't add a full extra
-        # second on top; just yield briefly. Only sleep the full cadence when idle (window closed / disabled).
-        time.sleep(0.1 if (open_now and cfg.get("enabled") and (cfg.get("gemini_key") or "").strip()) else max(1,min(iv,bench_iv)))
 
 @app.route("/api/rotcam_config",methods=["POST"])
 def api_rotcam_config():
@@ -10775,124 +10258,19 @@ def api_benchcam_test():
         import base64 as _b; out["preview"]="data:image/jpeg;base64,"+_b.b64encode(_downscale_jpeg(jpeg,720)).decode()
     return jsonify(out)
 
-# --- live feed: one persistent ffmpeg pulls MJPEG and keeps the latest frame ready, so
-#     requests are served instantly (no ~2s per-grab connect) → near-live, not laggy.
-#     The stream only runs while a viewer is actually watching (last_want kept fresh by polling). ---
-def _rotcam_analysis_active():
-    # true when the counting loop needs frames (camera on + inside the active window). The persistent MJPEG
-    # puller then keeps running EVEN WITH NOBODY watching the live feed, so each shelf-check reuses an in-memory
-    # frame instantly instead of opening a fresh ~8s ffmpeg connection every time.
-    cfg=_rotcam_cfg()
-    if not (cfg.get("enabled") and (cfg.get("gemini_key") or "").strip() and _rotcam_rtsp()): return False
-    nowt=datetime.now().astimezone(); mins=nowt.hour*60+nowt.minute
-    a=_hm_to_min(cfg.get("active_start"),595); b=_hm_to_min(cfg.get("active_end"),1200)
-    return a<=mins<b
-def rotcam_stream_loop():
-    import subprocess
-    while True:
-        if not _rotcam_rtsp() or ((time.time()-ROTCAM.get("last_want",0))>20 and not _rotcam_analysis_active()):
-            time.sleep(1); continue   # nobody watching AND not counting → don't burn the camera/CPU
-        url=_rotcam_rtsp(); p=None
-        try:
-            p=subprocess.Popen(["ffmpeg","-nostdin","-rtsp_transport","tcp","-i",url,
-                                "-an","-r","8","-q:v","6","-f","mjpeg","-"],
-                               stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=10**7)
-            ROTCAM["error"]=""; buf=b""
-            while True:
-                if (time.time()-ROTCAM.get("last_want",0))>20 and not _rotcam_analysis_active(): break   # viewer left AND not counting → stop
-                chunk=p.stdout.read(65536)
-                if not chunk: break
-                buf+=chunk
-                # drain every COMPLETE jpeg (SOI..EOI) in order, keep the latest as the live frame.
-                # (must scan front-to-back: a partial next frame always trails the last full one.)
-                while True:
-                    s=buf.find(b"\xff\xd8")
-                    if s<0: break
-                    e=buf.find(b"\xff\xd9", s+2)
-                    if e<0: break
-                    ROTCAM["frame"]=buf[s:e+2]; ROTCAM["frame_ts"]=time.time(); buf=buf[e+2:]
-                if len(buf)>4*10**6: buf=buf[-10**6:]
-        except FileNotFoundError:
-            ROTCAM["error"]="ffmpeg is not installed on this machine."; time.sleep(5)
-        except Exception as ex:
-            ROTCAM["error"]=str(ex)
-        finally:
-            if p:
-                try: p.kill()
-                except Exception: pass
-        time.sleep(0.5)
+# --- rotisserie / bench camera views. The camera auto-count is ARCHIVED (4 Dec 2026): its counting loop and the two
+#     background ffmpeg pullers are no longer part of the dash, so these routes only answer with a one-off grab
+#     when a camera is still set up. rotcam_config itself stays: it holds the shared Gemini key (_rotcam_cfg). ---
 
-def benchcam_stream_loop():
-    # same persistent-MJPEG trick as the rotisserie cam, for the side bench camera → smooth, no per-grab lag
-    import subprocess
-    while True:
-        if (time.time()-ROTCAM.get("bench_want",0))>20 or not _bench_rtsp():
-            time.sleep(1); continue
-        url=_bench_rtsp(); p=None
-        try:
-            p=subprocess.Popen(["ffmpeg","-nostdin","-rtsp_transport","tcp","-i",url,
-                                "-an","-r","8","-q:v","6","-f","mjpeg","-"],
-                               stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=10**7)
-            buf=b""
-            while True:
-                if (time.time()-ROTCAM.get("bench_want",0))>20: break
-                chunk=p.stdout.read(65536)
-                if not chunk: break
-                buf+=chunk
-                got=False
-                while True:
-                    s=buf.find(b"\xff\xd8")
-                    if s<0: break
-                    e=buf.find(b"\xff\xd9", s+2)
-                    if e<0: break
-                    ROTCAM["bench_live"]=buf[s:e+2]; ROTCAM["bench_live_ts"]=time.time(); buf=buf[e+2:]; got=True
-                if len(buf)>4*10**6: buf=buf[-10**6:]
-                # annotate ONCE here (throttled, shared by all viewers) instead of per-frame per-viewer in the
-                # stream generator — re-encoding every frame per connection was pinning the GIL → whole app laggy.
-                nowr=time.time()
-                if got and (nowr-ROTCAM.get("bench_render_ts",0))>=0.22:
-                    ROTCAM["bench_render"]=_bench_render(ROTCAM.get("bench_live")); ROTCAM["bench_render_ts"]=nowr
-        except Exception: time.sleep(5)
-        finally:
-            if p:
-                try: p.kill()
-                except Exception: pass
-        time.sleep(0.5)
 
-@app.route("/api/rotcam_stream")
-def api_rotcam_stream():
-    # smooth MJPEG video (multipart/x-mixed-replace) — the browser <img> plays it like a webcam,
-    # no per-frame reloads, so it looks like live TV instead of a stuttering snapshot.
-    if not _rotcam_rtsp(): return Response("camera not configured",status=404)
-    def gen():
-        last_ts=0; start=time.time()
-        while True:
-            ROTCAM["last_want"]=time.time()           # keep the background puller alive while watched
-            fr=ROTCAM.get("frame"); ts=ROTCAM.get("frame_ts",0)
-            if fr and ts!=last_ts:
-                last_ts=ts
-                yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "+str(len(fr)).encode()+b"\r\n\r\n"+fr+b"\r\n"
-            else:
-                time.sleep(0.04)
-            if not ROTCAM.get("frame") and (time.time()-start)>10: break   # camera never produced a frame → end
-    return Response(gen(),mimetype="multipart/x-mixed-replace; boundary=frame",
-                    headers={"Cache-Control":"no-store","Connection":"close"})
 
 @app.route("/api/rotcam_frame")
 def api_rotcam_frame():
     if not _rotcam_rtsp(): return Response("camera not configured",status=404)
-    ROTCAM["last_want"]=time.time()   # tell the puller a viewer is here (it refreshes ROTCAM["frame"])
-    # ALWAYS serve the last good frame instantly — even if a few seconds old — so the live view never blanks
-    # or blocks. The puller refreshes it in the background; this cheap cam only manages ~1 frame/several-sec,
-    # so a slightly-stale frame beats an 8s wait + a failing one-shot grab (which fought the puller for the
-    # camera's single RTSP connection and 503'd).
+    # no background puller any more (auto-count archived): reuse a frame grabbed in the last few seconds, else grab one now
     fr=ROTCAM.get("frame")
-    if fr: return Response(fr,mimetype="image/jpeg",headers={"Cache-Control":"no-store"})
-    for _ in range(50):               # no frame cached yet → wait briefly for the puller to spin up
-        fr=ROTCAM.get("frame")
-        if fr: return Response(fr,mimetype="image/jpeg",headers={"Cache-Control":"no-store"})
-        time.sleep(0.1)
-    jpeg,err=_rotcam_grab()           # truly never produced a frame → one last try
+    if fr and (time.time()-ROTCAM.get("frame_ts",0))<8: return Response(fr,mimetype="image/jpeg",headers={"Cache-Control":"no-store"})
+    jpeg,err=_rotcam_grab()
     if err or not jpeg: return Response(err or "no frame",status=503)
     ROTCAM["frame"]=jpeg; ROTCAM["frame_ts"]=time.time()
     return Response(jpeg,mimetype="image/jpeg",headers={"Cache-Control":"no-store"})
@@ -10919,35 +10297,11 @@ def _bench_render(jpeg,maxw=720):
         out=io.BytesIO(); im.save(out,"JPEG",quality=72); return out.getvalue()
     except Exception:
         return jpeg
-@app.route("/api/benchcam_stream")
-def api_benchcam_stream():
-    # smooth MJPEG for the bench (like the rotisserie) — zone + boxes drawn on each frame
-    if not _bench_rtsp(): return Response("bench camera not configured",status=404)
-    def gen():
-        last_ts=0; start=time.time()
-        while True:
-            ROTCAM["bench_want"]=time.time()
-            img=ROTCAM.get("bench_render"); ts=ROTCAM.get("bench_render_ts",0)
-            now=time.time()
-            if img and ts!=last_ts:    # serve the pre-rendered frame — NO PIL here (rendering happens once in the puller loop)
-                last_ts=ts
-                yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "+str(len(img)).encode()+b"\r\n\r\n"+img+b"\r\n"
-            else:
-                time.sleep(0.04)
-            if not ROTCAM.get("bench_live") and (now-start)>10: break
-    return Response(gen(),mimetype="multipart/x-mixed-replace; boundary=frame",
-                    headers={"Cache-Control":"no-store","Connection":"close"})
 
 @app.route("/api/benchcam_frame")
 def api_benchcam_frame():
     if not _bench_rtsp(): return Response("bench camera not configured",status=404)
-    ROTCAM["bench_want"]=time.time()                              # tell the bench streamer a viewer is here
-    for _ in range(50):                                          # wait up to ~5s for the first rendered frame
-        rnd=ROTCAM.get("bench_render")
-        if rnd and (time.time()-ROTCAM.get("bench_render_ts",0))<8:
-            return Response(rnd,mimetype="image/jpeg",headers={"Cache-Control":"no-store"})  # reuse the shared render — no per-request PIL
-        time.sleep(0.1)
-    jpeg,err=_bench_grab()                                        # fallback one-shot grab
+    jpeg,err=_bench_grab()                                        # one-off grab (the background bench streamer is archived)
     if err: return Response(err,status=503)
     return Response(_bench_render(jpeg),mimetype="image/jpeg",headers={"Cache-Control":"no-store"})
 
@@ -11038,7 +10392,7 @@ def temps():
                 # KEEP the temp visible (old code blanked it, which hid working probes) and just flag it.
                 item["status"]="standby"
             s[k]=item
-    return Response(json.dumps({"probes":t,"states":s,"eta":{p:_probe_eta(p) for p in probe_state},"names":probe_names,"status":ble_status["message"],"connected":ble_status["connected"],"settings":settings,"timer_triggers":dict(timer_triggers),"timers":timers_snapshot(),"batch_log":batch_day_log(),"reminder_acks":_reminder_acks_today(),"wait":wait_state(),"drop_times":{"bbq":avg_cook_time("bbq",settings["bbq_drop_minutes"]),"fried":avg_cook_time("fried",settings["fried_drop_minutes"])},"rot":rot_state(),"fry":fry_state(),"alarm_silence_ts":ALARM_SILENCE_TS,"alarm_silences":list(ALARM_SILENCES),"boot":SERVER_BOOT_ID,"ui_ver":_ui_ver(),"rfx_saver":_rfx_saver(),"rfx_sensors":(dict(RFX_SENSORS) if _probe_source()=="rfx" else {}),
+    return Response(json.dumps({"probes":t,"states":s,"eta":{p:_probe_eta(p) for p in probe_state},"names":probe_names,"status":_probe_link()["message"],"connected":_probe_link()["connected"],"settings":settings,"timer_triggers":dict(timer_triggers),"timers":timers_snapshot(),"batch_log":batch_day_log(),"reminder_acks":_reminder_acks_today(),"wait":wait_state(),"drop_times":{"bbq":avg_cook_time("bbq",settings["bbq_drop_minutes"]),"fried":avg_cook_time("fried",settings["fried_drop_minutes"])},"rot":rot_state(),"fry":fry_state(),"alarm_silence_ts":ALARM_SILENCE_TS,"alarm_silences":list(ALARM_SILENCES),"boot":SERVER_BOOT_ID,"ui_ver":_ui_ver(),"rfx_saver":_rfx_saver(),"rfx_sensors":(dict(RFX_SENSORS) if _probe_source()=="rfx" else {}),
 "rfx_battery":(dict(RFX_BATTERY) if _probe_source()=="rfx" else {}),
 "rfx_age":({p:int(_now-ts) for p,ts in RFX_SEEN.items()} if _probe_source()=="rfx" else {}),
 "rfx_charging":({p:True for p,c in RFX_CHARGING.items() if c} if _probe_source()=="rfx" else {}),
@@ -11099,7 +10453,10 @@ def reset_probe():
 
 @app.route("/clear_timer_trigger",methods=["POST"])
 def clear_timer_trigger():
-    d=request.get_json(silent=True) or {};pid=int(d.get("probe_id",0))
+    d=request.get_json(silent=True) or {}
+    if not isinstance(d,dict): d={}
+    try: pid=int(d.get("probe_id",0) or 0)
+    except (TypeError,ValueError): return jsonify({"ok":False,"error":"bad probe_id"}),400
     if 1<=pid<=4: timer_triggers[pid]=False
     return Response('{"ok":true}',mimetype="application/json")
 
@@ -11166,7 +10523,7 @@ def get_db():
     _cs=snap.get("clicksend") or {}   # never ship the ClickSend API key to the browser (SMS settings load via /api/comp_settings instead)
     safe["clicksend_public"]={"sms_ready":bool(_cs.get("user") and _cs.get("key")),"sender":_cs.get("sender",""),"has_media":bool(_cs.get("media_url"))}
     _tw=snap.get("thermoworks") or {}   # never ship the ThermoWorks password to the browser
-    safe["thermoworks_public"]={"email":_tw.get("email",""),"source":_tw.get("source","ble"),"poll_secs":_tw.get("poll_secs",20),"map":_tw.get("map") or {},"has_password":bool(_tw.get("password"))}
+    safe["thermoworks_public"]={"email":_tw.get("email",""),"source":_probe_source(),"poll_secs":_tw.get("poll_secs",20),"map":_tw.get("map") or {},"has_password":bool(_tw.get("password"))}
     safe["cameras_public"]=[]
     for c in (snap.get("cameras") or []):
         item={k:c.get(k) for k in ("id","name","ip","port","channel","enabled")}
@@ -11325,7 +10682,7 @@ def api_books_fin():
     if not _books_ok(): return jsonify({})   # same password gate as the books page — no login, no figures
     return jsonify(db.get("books_fin") or {})
 
-# ── PREP LABELS (NIIMBOT B1) — renders the sticker; sends to the printer once it's paired over Bluetooth ──
+# ── PREP LABELS — renders the sticker; _print_label sends it to the label printer (Brother QL-810W by default) ──
 _LBL_DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; _LBL_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 def _lbl_date(dt,withtime=False):
     s="%s %d %s"%(_LBL_DOW[dt.weekday()],dt.day,_LBL_MON[dt.month-1])
@@ -11543,26 +10900,7 @@ def _render_recipe_png(name,yld,items,is_new=False,xl=False):
             yy+=4
         x0+=colw+16+GAP
     return img
-_NIIM_CHR="bef8d6c9-9c21-4c9e-b632-bd58c1009f9f"   # NOTIFY + WRITE_NO_RESPONSE
-NIIM_W=567                                         # B1 Pro printhead width in dots (300 dpi)
-def _niim_pkt(cmd,data=b""):
-    data=bytes(data); ln=len(data); crc=cmd^ln
-    for b in data: crc^=b
-    return bytes([0x55,0x55,cmd,ln])+data+bytes([crc,0xAA,0xAA])
-def _niim_rows(img):
-    # 1-bit, MSB-first, stride bytes per row + the black-pixel count the printer expects
-    im=img.convert("L")
-    if im.width!=NIIM_W:
-        h=max(1,int(round(im.height*NIIM_W/im.width))); im=im.resize((NIIM_W,h))
-    im=im.convert("1")
-    px=im.load(); H=im.height; stride=(NIIM_W+7)//8; out=[]
-    for y in range(H):
-        row=bytearray(stride); total=0
-        for x in range(NIIM_W):
-            if not px[x,y]:                        # 0 = black
-                row[x>>3]|=(0x80>>(x&7)); total+=1
-        out.append((bytes(row),total))
-    return out,H
+NIIM_W=567                                         # label artwork width in dots (name kept from the retired NIIMBOT; the Brother path scales it to the 62mm tape)
 ESCPOS_W=576   # 80mm thermal printable width in dots (203 dpi) — must be a multiple of 8
 def _escpos_raster(img):
     """The prep label as an ESC/POS raster (GS v 0). Same artwork as the Bluetooth label, just scaled
@@ -11680,9 +11018,15 @@ def _star_raster(img):
 
 _LAST_PRINT_ERR=""   # why the most recent label print failed — surfaced in the print response
 def _label_cfg(): return db.get("label_printer") or {}
+def _label_mode():
+    """Which label printer is in use: 'brother' (QL-810W over WiFi, the default), 'relay' (another dash on the
+    LAN prints it) or 'network' (80mm thermal). The NIIMBOT Bluetooth printer is retired (4 Dec 2026): an old
+    saved 'niimbot' mode, a blank or anything unknown all mean the Brother."""
+    m=_label_cfg().get("mode")
+    return m if m in ("network","relay","brother") else "brother"
 def _network_label_print(img,qty=1,ip=None,port=None,fmt=None):
     """Print the label to the 80mm NETWORK thermal printer. No Bluetooth involved: no pairing, no radio
-    contention, no single-connection limit — none of the failure modes the NIIMBOT has."""
+    contention, no single-connection limit."""
     import socket
     cfg=_label_cfg()
     ip=(ip or cfg.get("ip") or "").strip()
@@ -11705,15 +11049,10 @@ def _network_label_print(img,qty=1,ip=None,port=None,fmt=None):
         return False,str(e)[:160]
 
 def _relay_label_print(img,qty=1):
-    """Hand the rendered label to ANOTHER dash on the LAN that still has Bluetooth and the NIIMBOT
-    pairing, and let that one do the BLE print.
-
-    Why: bleak drives Bluetooth through WinRT, which is Windows 10+ only, and Windows Server has no
-    Bluetooth stack at all — so a dash running on a server can never talk to the NIIMBOT no matter
-    what dongle is fitted. The 80mm network printer works but its paper barely sticks. This keeps the
-    label printer exactly where it already works and moves only the bytes."""
+    """Hand the rendered label to ANOTHER dash on the LAN and let that one print it on its own label
+    printer (its /api/label_relay). Used when this machine can't reach the printer itself."""
     cfg=_label_cfg(); url=(cfg.get("relay_url") or "").strip()
-    if not url: return False,"No label relay set — point it at the machine holding the NIIMBOT"
+    if not url: return False,"No label relay set — point it at the dash that has the label printer"
     if not url.lower().startswith(("http://","https://")): url="http://"+url
     url=url.rstrip("/")
     if not url.endswith("/api/label_relay"): url+="/api/label_relay"
@@ -11731,283 +11070,14 @@ def _relay_label_print(img,qty=1):
         return False,"can't reach the label relay: %s"%str(e)[:110]
 
 def _print_label(img,qty=1):
-    """Send a rendered label to whichever printer is selected. 'network' is the 80mm ESC/POS printer,
-    'relay' hands it to another machine's Bluetooth NIIMBOT; anything else prints over BLE here."""
+    """Send a rendered label to whichever printer is selected (see _label_mode): the Brother QL over WiFi,
+    the LAN relay, or the 80mm network printer."""
     global _LAST_PRINT_ERR
     _LAST_PRINT_ERR=""
-    m=(_label_cfg().get("mode") or "niimbot")
-    if m in ("network","relay","brother"):
-        ok,err=(_network_label_print if m=="network" else (_brother_label_print if m=="brother" else _relay_label_print))(img,qty)
-        _niim_note(ok,err)          # same status light, so the dashboard reflects whichever is in use
-        if not ok: _LAST_PRINT_ERR=str(err or "")
-        return ok
-    ok=_niimbot_print(img,qty)
-    if not ok:
-        # SELF-HEAL (21 Aug): direct-Bluetooth mode on a machine with no Bluetooth stack stranded label
-        # printing twice — a LAN-and-back mode switch and stale tablet saves both landed here. If a
-        # relay is configured, print through it and flip the stored mode back so the next print
-        # doesn't limp through this fallback.
-        if (_label_cfg().get("relay_url") or "").strip():
-            ok,err=_relay_label_print(img,qty)
-            _niim_note(ok,err)
-            if ok:
-                try:
-                    with data_lock: db.setdefault("label_printer",{})["mode"]="relay"; save_data(db)
-                except Exception: pass
-            else: _LAST_PRINT_ERR=str(err or "")
+    m=_label_mode()
+    ok,err=(_network_label_print if m=="network" else (_relay_label_print if m=="relay" else _brother_label_print))(img,qty)
+    if not ok: _LAST_PRINT_ERR=str(err or "")
     return ok
-
-def _niimbot_print(img,qty=1):
-    # Send `img` to the NIIMBOT B1 Pro over BLE. TWO protocol dialects:
-    #   'b1' (default) — the 2024+ firmware sequence per the community wiki (printers.niim.blue):
-    #        PrintStart[7B: totalPages u16 + zeros + pageColor], PageStart[1], SetPageSize[6B:
-    #        rows,cols,copies], rows, PageEnd[1], then POLL PrintStatus(0xA3→0xB3: page,print%,feed%)
-    #        until both hit 100. The app updated the printer's firmware and the old sequence — which
-    #        never sent PageStart at all — gets ACKed but silently never prints.
-    #   'v4' — the original sequence that ran for months pre-update (kept as a fallback switch).
-    # Row packets are acked every SYNC_EVERY writes (flow control: fire-and-forget drops rows on this
-    # Marvell adapter). Success = the printer's own progress reaching 100/100, not "bytes sent".
-    mac=((db.get("niimbot") or {}).get("mac") or "").strip()
-    task=((db.get("niimbot") or {}).get("task") or "b1").strip()
-    if not mac: return False
-    try:
-        import asyncio
-        from bleak import BleakClient
-    except Exception: return False
-    try: rows,H=_niim_rows(img)
-    except Exception: return False
-    dens=int((db.get("niimbot") or {}).get("density",3) or 3)
-    SYNC_EVERY=12
-    async def _run():
-        async with BleakClient(mac,timeout=25) as cl:
-            state={"page":0,"printp":0,"feedp":0,"d3row":0,"done":False,"armed":False}
-            def on_note(_c,data):
-                b=bytes(data)
-                if len(b)<7 or b[0]!=0x55 or b[1]!=0x55: return
-                if b[2]==0xB3 and b[3]>=4:                     # PrintStatus: page u16, print%, feed%
-                    state["page"]=(b[4]<<8)|b[5]; state["printp"]=b[6]; state["feedp"]=b[7]
-                    # Completion = a TRANSITION to 100, not merely reading 100. The status register
-                    # keeps the LAST job's 100% — a job the printer silently ignores polls straight
-                    # back "100%" and got reported as printed while nothing came out. So: arm on any
-                    # sub-100 reading (proof THIS page is actually being printed), finish when it
-                    # then reaches 100. Feed% stays ignored (healthy prints report feed 0 here).
-                    if b[6]<100: state["armed"]=True
-                    elif state.get("armed"): state["done"]=True
-                elif b[2]==0xD3 and b[3]>=2:                   # legacy progress (v4 firmwares)
-                    r=(b[4]<<8)|b[5]
-                    if r>state["d3row"]: state["d3row"]=r
-            try: await cl.start_notify(_NIIM_CHR,on_note)
-            except Exception: pass
-            async def send(raw,wait=0.05,ack=False):
-                await cl.write_gatt_char(_NIIM_CHR,raw,response=ack)
-                if wait: await asyncio.sleep(wait)
-            async def send_rows():
-                y=0; n=0
-                while y<H:
-                    row,total=rows[y]; run=1
-                    while y+run<H and rows[y+run][0]==row and run<200: run+=1
-                    n+=1; sync=(n%SYNC_EVERY==0)
-                    if total==0: await send(_niim_pkt(0x84,[y>>8,y&0xFF,run]),0,ack=sync)
-                    else: await send(_niim_pkt(0x85,bytes([y>>8,y&0xFF,0,total&0xFF,(total>>8)&0xFF,run])+row),0,ack=sync)
-                    y+=run
-            await send(bytes([0x03,0x55,0x55,0xC1,0x01,0x01,0xC1,0xAA,0xAA]),0.25)   # wake/init
-            q=max(1,int(qty)); ok=True
-            if task=="b1":
-                await send(_niim_pkt(0x21,[max(1,min(5,dens))]),0.12)
-                await send(_niim_pkt(0x23,[1]),0.12)
-                await send(_niim_pkt(0x01,[(q>>8)&0xFF,q&0xFF,0,0,0,0,0]),0.25)      # PrintStart 7B
-                for _ in range(q):
-                    await send(_niim_pkt(0x03,[1]),0.2)                              # PageStart — the missing piece
-                    await send(_niim_pkt(0x13,[H>>8,H&0xFF,NIIM_W>>8,NIIM_W&0xFF,0,1]),0.2)  # rows,cols,copies=1
-                    await send_rows()
-                    await send(_niim_pkt(0xE3,[1]),0.2)                              # PageEnd
-                    page_ok=False
-                    for _ in range(100):                                             # poll ≤30s
-                        await send(_niim_pkt(0xA3,[1]),0.3)
-                        if state["done"]: page_ok=True; break
-                    if not page_ok: ok=False
-                    state["done"]=False; state["armed"]=False                        # re-arm for next copy
-                await send(_niim_pkt(0xF3,[1]),0.2)                                  # PrintEnd
-                msg="" if ok else ("printer ignored the job (status stuck at previous print)" if (state["printp"]>=100 and not state.get("armed")) else "printer stalled at page %d, print %d%%, feed %d%%"%(state["page"],state["printp"],state["feedp"]))
-                return (ok,msg)
-            # ── legacy 'v4' dialect (pre-update firmware) ──
-            for _ in range(q):
-                state["d3row"]=0
-                await send(_niim_pkt(0x21,[max(1,min(5,dens))]),0.09)
-                await send(_niim_pkt(0x23,[1]),0.09)
-                await send(_niim_pkt(0x01,[0x00,0x01,0,0,0,0,0,3,0]),0.15)
-                await send(_niim_pkt(0xA3,[1]),0.05)
-                await send(_niim_pkt(0x13,[H>>8,H&0xFF,NIIM_W>>8,NIIM_W&0xFF,0,1,0,0,0,0,0,0,0]),0.15)
-                await send_rows()
-                await send(_niim_pkt(0xE3,[1]),0.05)
-                for _ in range(60):
-                    if state["d3row"]>=H-2: break
-                    await asyncio.sleep(0.3)
-                if state["d3row"]<H-2: ok=False
-                await asyncio.sleep(0.35)
-            await send(_niim_pkt(0xF3,[1]),0.2)
-            return (ok,"" if ok else "printer stopped at row %d of %d"%(state["d3row"],H))
-    try:
-        _r,_msg=asyncio.run(_run())
-        _niim_note(bool(_r),_msg)
-        return bool(_r)
-    except Exception as e:
-        try: app.logger.warning("niimbot print failed: %s",e)
-        except Exception: pass
-        _niim_note(False,e)
-        return False
-
-@app.route("/api/ble_scan")
-def api_ble_scan():
-    # list Bluetooth LE devices the SERVER can see — used to find the NIIMBOT printer's address
-    try:
-        import asyncio
-        from bleak import BleakScanner
-        async def _scan():
-            ds=await BleakScanner.discover(timeout=float(request.args.get("secs") or 8))
-            return [{"name":(d.name or ""),"address":d.address,"rssi":getattr(d,"rssi",None)} for d in ds]
-        out=asyncio.run(_scan())
-        out.sort(key=lambda x:-(x.get("rssi") if x.get("rssi") is not None else -999))
-        return jsonify({"ok":True,"count":len(out),"devices":out,
-                        "saved_mac":((db.get("niimbot") or {}).get("mac") or "")})
-    except Exception as e:
-        return jsonify({"ok":False,"error":str(e)})
-
-def _niim_note(ok,err=""):
-    # Remember how the last contact with the printer went. We deliberately do NOT poll the printer:
-    # an idle BLE connect/scan can knock the FM230 probe link over, so the light reflects the last real
-    # attempt (print or manual test) rather than a live ping.
-    try:
-        with data_lock:
-            n=dict(db.get("niimbot") or {})
-            n["last_ok"]=bool(ok); n["last_at"]=int(time.time()*1000)
-            if err: n["last_err"]=str(err)[:160]
-            elif ok: n.pop("last_err",None)
-            db["niimbot"]=n; save_data(db)
-    except Exception: pass
-
-@app.route("/api/niimbot_status")
-def api_niimbot_status():
-    n=db.get("niimbot") or {}
-    return jsonify({"ok":True,"mac":n.get("mac",""),"last_ok":n.get("last_ok"),
-                    "last_at":n.get("last_at"),"last_err":n.get("last_err",""),
-                    "density":n.get("density",3)})
-
-@app.route("/api/niimbot_diag",methods=["POST"])
-def api_niimbot_diag():
-    """Ask the printer what's wrong. The normal print path writes fire-and-forget (response=False) with a
-    no-op notify handler, so 'last_ok' only means the bytes left the PC — it can't tell a real print from
-    a printer that received the job and refused to feed. This connects, CAPTURES the notifications, and
-    returns them, so 'no paper comes out' becomes an actual status instead of a guess."""
-    mac=((db.get("niimbot") or {}).get("mac") or "").strip()
-    if not mac: return jsonify({"ok":False,"error":"No printer saved yet."})
-    try:
-        import asyncio
-        from bleak import BleakClient
-    except Exception as e:
-        return jsonify({"ok":False,"error":"Bluetooth unavailable: %s"%e})
-    seen=[]
-    async def _run():
-        async with BleakClient(mac,timeout=25) as cl:
-            def on_note(_c,data):
-                try: seen.append(bytes(data).hex())
-                except Exception: pass
-            try: await cl.start_notify(_NIIM_CHR,on_note)
-            except Exception as e: seen.append("notify-failed:"+str(e)[:60])
-            async def send(raw,wait=0.25):
-                await cl.write_gatt_char(_NIIM_CHR,raw,response=False)
-                await asyncio.sleep(wait)
-            await send(bytes([0x03,0x55,0x55,0xC1,0x01,0x01,0xC1,0xAA,0xAA]),0.4)
-            probes={}
-            for name,cmd in (("status",0xA3),("rfid_label",0x1A),("heartbeat",0xDC),("info",0x40)):
-                before=len(seen)
-                try: await send(_niim_pkt(cmd,[1]),0.6)
-                except Exception as e: seen.append("send-fail-%s:%s"%(name,str(e)[:40]))
-                probes[name]=seen[before:]
-            if request.args.get("print")=="1":
-                # Send a REAL (tiny) page and capture what the printer says at each step, so a refusal
-                # to feed shows up as an actual reply instead of silence.
-                from PIL import Image,ImageDraw
-                tiny=Image.new("L",(NIIM_W,120),255); ImageDraw.Draw(tiny).rectangle([20,20,NIIM_W-20,100],fill=0)
-                trows,tH=_niim_rows(tiny)
-                steps=[("density",_niim_pkt(0x21,[3]),0.2),("labeltype",_niim_pkt(0x23,[1]),0.2),
-                       ("printstart",_niim_pkt(0x01,[0x00,0x01,0,0,0,0,0,3,0]),0.4),
-                       ("dims",_niim_pkt(0x13,[tH>>8,tH&0xFF,NIIM_W>>8,NIIM_W&0xFF,0,1,0,0,0,0,0,0,0]),0.4)]
-                for nm,pkt,w in steps:
-                    before=len(seen)
-                    try: await send(pkt,w)
-                    except Exception as e: seen.append("fail-%s:%s"%(nm,str(e)[:40]))
-                    probes["print_"+nm]=seen[before:]
-                y=0
-                while y<tH:
-                    row,total=trows[y]; run=1
-                    while y+run<tH and trows[y+run][0]==row and run<200: run+=1
-                    if total==0: await send(_niim_pkt(0x84,[y>>8,y&0xFF,run]),0.004)
-                    else: await send(_niim_pkt(0x85,bytes([y>>8,y&0xFF,0,total&0xFF,(total>>8)&0xFF,run])+row),0.004)
-                    y+=run
-                before=len(seen); await send(_niim_pkt(0xE3,[1]),1.6); probes["print_endpage"]=seen[before:]
-                before=len(seen); await send(_niim_pkt(0xF3,[1]),0.6); probes["print_endprint"]=seen[before:]
-            return probes
-    try:
-        probes=asyncio.run(_run())
-        return jsonify({"ok":True,"connected":True,"replies":probes,"all":seen,
-                        "note":"empty replies = printer accepted the connection but answered nothing"})
-    except Exception as e:
-        return jsonify({"ok":False,"error":str(e)[:200],"all":seen})
-
-@app.route("/api/niimbot_calib",methods=["POST"])
-def api_niimbot_calib():
-    """Print a RULER down the label. Two rounds of guessing where the printer stops didn't converge, so
-    measure it: numbered bands every 50 dots. Whatever the last fully-printed number is tells us the real
-    usable height exactly, and label_height can then be set once instead of estimated."""
-    from PIL import Image,ImageDraw,ImageFont
-    W,H=NIIM_W,591
-    img=Image.new("L",(W,H),255); dr=ImageDraw.Draw(img)
-    def fnt(sz):
-        for c in ("arialbd.ttf","Arial Bold.ttf","DejaVuSans-Bold.ttf"):
-            for p in (c,os.path.join("C:\\Windows\\Fonts",c),"/Library/Fonts/"+c,"/usr/share/fonts/truetype/dejavu/"+c):
-                try: return ImageFont.truetype(p,sz)
-                except Exception: pass
-        return ImageFont.load_default()
-    f=fnt(34); fs=fnt(20)
-    dr.text((10,6),"CUT TEST - read the LAST number you can see",font=fs,fill=0)
-    for y in range(50,H,50):
-        dr.line([0,y,W,y],fill=0,width=3)
-        dr.text((12,y+6),str(y),font=f,fill=0)
-        dr.rectangle([W-70,y+4,W-14,y+40],fill=0)          # solid block: obvious if only half prints
-    ok=_niimbot_print(img,1)          # returns a BOOL, not (ok,err) — unpacking it 500'd the request
-    return jsonify({"ok":bool(ok),"height":H})
-
-@app.route("/api/niimbot_test",methods=["POST"])
-def api_niimbot_test():
-    # On-demand connect check / reconnect. Connects, then disconnects straight away — no print.
-    mac=((db.get("niimbot") or {}).get("mac") or "").strip()
-    if not mac: return jsonify({"ok":False,"error":"No printer saved yet — scan for it first."})
-    try:
-        import asyncio
-        from bleak import BleakClient
-    except Exception as e:
-        _niim_note(False,str(e)); return jsonify({"ok":False,"error":"Bluetooth unavailable on the server"})
-    async def _probe():
-        async with BleakClient(mac,timeout=12) as cl:
-            return bool(cl.is_connected)
-    try:
-        ok=bool(asyncio.run(_probe())); _niim_note(ok,"" if ok else "did not connect")
-        return jsonify({"ok":ok,"error":"" if ok else "Printer did not answer — is it switched on and in range?"})
-    except Exception as e:
-        _niim_note(False,e)
-        return jsonify({"ok":False,"error":"Couldn't reach the printer: "+str(e)[:120]})
-
-@app.route("/api/niimbot_mac",methods=["POST"])
-def api_niimbot_mac():
-    d=request.get_json(silent=True) or {}
-    mac=str(d.get("mac","")).strip()
-    with data_lock:
-        n=dict(db.get("niimbot") or {})
-        if mac: n["mac"]=mac
-        if "task" in d: n["task"]="v4" if d.get("task")=="v4" else "b1"   # protocol dialect (b1 = 2024+ firmware)
-        db["niimbot"]=n; save_data(db)
-    return jsonify({"ok":True,"mac":n.get("mac",""),"task":n.get("task","b1")})
 
 @app.route("/api/label_preview")
 def api_label_preview():
@@ -12119,12 +11189,12 @@ def api_brother_test():
 
 @app.route("/api/label_printer",methods=["GET","POST"])
 def api_label_printer():
-    """Which printer prep labels go to: the NIIMBOT over Bluetooth, or the 80mm network thermal printer."""
+    """Which printer prep labels go to: the Brother QL (default), the LAN relay, or the 80mm network thermal printer."""
     if request.method=="POST":
         d=request.get_json(silent=True) or {}
         with data_lock:
             c=dict(db.get("label_printer") or {})
-            if "mode" in d: c["mode"]=d.get("mode") if d.get("mode") in ("network","relay","niimbot","brother") else "niimbot"
+            if "mode" in d: c["mode"]=d.get("mode") if d.get("mode") in ("network","relay","brother") else "brother"
             if "brother_ip" in d: c["brother_ip"]=re.sub(r"[^0-9a-zA-Z.\-:]","",str(d.get("brother_ip") or ""))[:60]
             if "relay_url" in d: c["relay_url"]=str(d.get("relay_url") or "").strip()[:200]
             if "relay_key" in d: c["relay_key"]=str(d.get("relay_key") or "").strip()[:80]
@@ -12135,13 +11205,14 @@ def api_label_printer():
             if "format" in d: c["format"]=d.get("format") if d.get("format") in ("tspl","star","escpos") else "escpos"
             db["label_printer"]=c; save_data(db)
     c=_label_cfg()
-    return jsonify({"ok":True,"mode":c.get("mode") or "niimbot","ip":c.get("ip",""),
+    return jsonify({"ok":True,"mode":_label_mode(),"ip":c.get("ip",""),
                     "port":c.get("port") or PRINTER_PORT,"format":c.get("format") or "escpos",
                     "relay_url":c.get("relay_url",""),"relay_key":c.get("relay_key",""),"brother_ip":c.get("brother_ip","")})
 
 @app.route("/api/label_relay",methods=["POST"])
 def api_label_relay():
-    """Print a label another dash rendered, on THIS machine's Bluetooth NIIMBOT.
+    """Print a label another dash rendered, on THIS machine's own label printer (the Brother QL, or the
+    80mm network printer when that is the mode here). Never passes it on to another relay.
     Body = raw PNG, ?qty=N. LAN-only by design; set label_printer.relay_key on BOTH ends to lock it."""
     cfg=_label_cfg(); key=(cfg.get("relay_key") or "").strip()
     if key and request.headers.get("X-Label-Key","")!=key:
@@ -12156,8 +11227,8 @@ def api_label_relay():
     except Exception as e:
         return jsonify({"ok":False,"error":"unreadable image: %s"%str(e)[:80]})
     try:
-        ok=_niimbot_print(img,qty)
-        return jsonify({"ok":bool(ok),"error":None if ok else "NIIMBOT didn't take it (paired and awake?)"})
+        ok,err=(_network_label_print if _label_mode()=="network" else _brother_label_print)(img,qty)
+        return jsonify({"ok":bool(ok),"error":None if ok else (str(err or "")[:160] or "the label printer didn't take it")})
     except Exception as e:
         return jsonify({"ok":False,"error":str(e)[:140]})
 
@@ -12190,11 +11261,11 @@ def api_print_labels():
     try:
         for i in range(qty):
             # each copy in a batch gets its own "1/4", "2/4"… so staff can see none went missing
-            _render=(_render_label_thermal if (_label_cfg().get("mode") or "niimbot")=="network" else _render_label_png)
+            _render=(_render_label_thermal if _label_mode()=="network" else _render_label_png)
             img=_render(item,staff,prepped_s,useby_s,seq=i+1,total=qty,simple=simple)
             if first_img is None: first_img=img
             try:
-                if _print_label(img,1): printed+=1      # routes to NIIMBOT or the 80mm network printer
+                if _print_label(img,1): printed+=1      # routes to the Brother, the relay or the 80mm network printer
             except Exception as e: note="printer error: %s"%e; break
     except Exception as e: return jsonify({"ok":False,"error":"render: %s"%e})
     try:
@@ -12204,11 +11275,10 @@ def api_print_labels():
     if not printed and not note:
         # say what ACTUALLY failed — the old blanket "not paired" message pointed at Bluetooth even
         # when the real fault was the relay machine being off (cost an hour on 21 Aug)
-        _m=(_label_cfg().get("mode") or "niimbot"); _why=(" — "+_LAST_PRINT_ERR) if _LAST_PRINT_ERR else ""
-        if _m=="relay": note="Label relay didn't print%s. Is the relay machine (Surface) switched on? Label saved (labels/last_label.png)."%_why
+        _m=_label_mode(); _why=(" — "+_LAST_PRINT_ERR) if _LAST_PRINT_ERR else ""
+        if _m=="relay": note="Label relay didn't print%s. Is the relay machine switched on? Label saved (labels/last_label.png)."%_why
         elif _m=="network": note="Network printer didn't print%s. Label saved (labels/last_label.png)."%_why
-        elif _m=="brother": note="Brother QL-810W didn't print%s. Is it on and joined to the shop WiFi (Settings → Find Brother)? Label saved (labels/last_label.png)."%_why
-        else: note="Bluetooth print failed%s — NIIMBOT not paired on this machine. Label saved (labels/last_label.png)."%_why
+        else: note="Brother QL-810W didn't print%s. Is it on and joined to the shop WiFi (Settings → Find Brother)? Label saved (labels/last_label.png)."%_why
     return jsonify({"ok":True,"printed":bool(printed),"printed_count":printed,"qty":qty,"note":note})
 
 # ── DRY GOODS PACKAGING LABELS — compact tag (contents / packed date / by), saved for easy re-print ──
@@ -13297,9 +12367,6 @@ def api_pos_recent():
           "paid":r["paid"],"due_amt":r["due_amt"],"it":", ".join("%s× %s"%(x.get("q",1),x.get("n","")) for x in r["items"]),
           "marked":r["id"] in man} for r in rows]
     return jsonify({"ok":True,"rows":out})
-def _mark_rows(rows):
-    man=db.get("cater_manual") or {}
-    return [dict(r,marked=r["id"] in man) for r in rows]
 @app.route("/api/cater_mark",methods=["POST"])
 def api_cater_mark():
     d=request.get_json(silent=True) or {}
@@ -13345,7 +12412,7 @@ def api_cater_unmark():
 # matched by first name, plus a standing morning slot (Marcel, 18 Oct: Mark 7:00-12:30 every day). Front-of-house
 # names and the stale manual shift board are never offered: a label stamped with someone who wasn't there is a
 # food-safety record that lies. Settings override: db["label_staff"] = {"kitchen":[...], "fixed":[{name,from,to}]}.
-_LABEL_STAFF_DEFAULT={"kitchen":["bianca","leandro","deepak","toma","dhruv","druv","lia"],
+_LABEL_STAFF_DEFAULT={"kitchen":["bianca","leandro","deepak","dhruv","druv","lia"],
                       "fixed":[{"name":"Mark","from":"07:00","to":"12:30"}]}
 _TM_NAME_CACHE={}
 def _label_staff_cfg():
@@ -13921,31 +12988,28 @@ def log_drop():
     if bt in ("bbq","fried") and isinstance(mins,(int,float)) and mins>0: record_batch(bt,mins)
     return Response('{"ok":true}',mimetype="application/json")
 
-@app.route("/api/daily_report")
-def daily_report_preview(): return Response(compose_daily_report(),mimetype="text/plain")
 
-@app.route("/api/send_report",methods=["POST"])
-def send_report():
-    cfg=db.get("report_config",{}) or {}
-    to=(request.get_json(silent=True) or {}).get("to") or cfg.get("to") or (db.get("email_config",{}) or {}).get("smtp_user","")
-    try:
-        send_email(to,"Bruno's — Daily Report "+datetime.now().strftime("%d/%m/%Y"),compose_daily_report())
-        return jsonify({"ok":True})
-    except Exception as e: return jsonify({"ok":False,"error":str(e)})
 
 @app.route("/api/send_orders",methods=["POST"])
 def send_orders():
     data=request.get_json(silent=True) or {};orders=data.get("orders",{});suppliers=data.get("suppliers",[])
     now=datetime.now().strftime("%A %d %B %Y, %H:%M");days_str=data.get("days","")
     delivery=(data.get("delivery") or "").strip()   # the real delivery date — suppliers differ on lead time
-    errors=[];sent=0
+    errors=[];sent=0;sent_names=[];failed_names=[]
+    if not isinstance(orders,dict): orders={}
+    if not isinstance(suppliers,list): suppliers=[]
     for sup_id,items in orders.items():
-        sup=next((s for s in suppliers if s["id"]==sup_id),None)
+      # one supplier's bad data or mail failure must never stop the rest of the batch
+      _sn=str(sup_id)
+      try:
+        sup=next((s for s in suppliers if isinstance(s,dict) and s.get("id")==sup_id),None)
         if not sup: continue
+        _sn=(sup.get("name") or "This supplier")
+        items=[i for i in (items if isinstance(items,list) else []) if isinstance(i,dict)]
         if not (sup.get("email") or "").strip():   # email is optional now — no address = nothing to send to
-            errors.append(f"{sup.get('name','This supplier')} has no order email — add one in Setup, or just read/print the order.")
+            errors.append(f"{_sn} has no order email — add one in Setup, or just read/print the order.");failed_names.append(_sn)
             continue
-        lines="\n".join(f"  - {i['qty']} {i['unit']}  {i['name']}"+(f"  (code {i['code']})" if i.get('code') else "") for i in items)
+        lines="\n".join(f"  - {i.get('qty','')} {i.get('unit') or ''}  {i.get('name') or ''}"+(f"  (code {i['code']})" if i.get('code') else "") for i in items)
         # The supplier does not care which of OUR runs this covers — they need what, where and when
         # (owner, 13 Aug). Delivery details come from the shop settings so they stay correct.
         shop=(db.get("shop_name") or "Bruno's Chicken Shop").strip()
@@ -13963,10 +13027,13 @@ def send_orders():
               f"Please reply to confirm this order and the delivery date. If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
         # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
         cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
-        try: send_email(sup["email"],f"Order — {shop}"+(f" — delivery {delivery}" if delivery else ""),body,cc=cc);sent+=1
-        except Exception as e: errors.append(f"{sup['name']}: {e}"); continue
-        _order_log_add(sup,items,days_str)   # keep it: the dash had no memory of what was ordered
-    return jsonify({"ok":not errors,"error":"; ".join(errors),"sent":sent})
+        try: send_email(sup["email"],f"Order — {shop}"+(f" — delivery {delivery}" if delivery else ""),body,cc=cc);sent+=1;sent_names.append(_sn)
+        except Exception as e: errors.append(f"{_sn}: {e}"); failed_names.append(_sn); continue
+        try: _order_log_add(sup,items,days_str)   # keep it: the dash had no memory of what was ordered
+        except Exception as e: print("order log:",str(e)[:120])
+      except Exception as e:
+          errors.append(f"{_sn}: {e}"); failed_names.append(_sn)
+    return jsonify({"ok":not errors,"error":"; ".join(errors),"sent":sent,"sent_suppliers":sent_names,"failed_suppliers":failed_names})
 
 _ORDER_LOG_KEEP=400
 def _order_log_add(sup,items,days_str):
@@ -14040,11 +13107,6 @@ def api_order_log():
     log=log[::-1]
     return jsonify({"ok":True,"count":len(log),"orders":log[:120]})
 
-@app.route("/api/send_reminder",methods=["POST"])
-def send_reminder():
-    data=request.get_json(silent=True) or {};msg=data.get("message","Reminder");to=data.get("to","")
-    sent=_send_reminder_once(to,msg) if to else False   # per-day dedup: many open dashboards → still one email
-    return jsonify({"ok":True,"sent":sent})
 
 @app.route("/api/walkin_config",methods=["GET","POST"])
 def api_walkin_config():
@@ -14686,14 +13748,6 @@ def _ck_font(sz,bold=True):
         try: return ImageFont.truetype(p,sz)
         except Exception: pass
     return ImageFont.load_default()
-def _ck_wrap(d,text,font,maxw):
-    out=[];cur=""
-    for w in str(text).split():
-        t=(cur+" "+w).strip()
-        if d.textlength(t,font=font)<=maxw or not cur: cur=t
-        else: out.append(cur);cur=w
-    if cur: out.append(cur)
-    return out or [""]
 def _ck_pack_name(slip):
     # Orders API has only the pack's pieces, so rebuild the pack name: "1/4 CHICKEN PACK 2 SIDES"
     if not slip.get("sides") or (slip.get("chicken") or {}).get("catalog_object_id") not in CK_PACK_CHICKEN: return ""
@@ -14988,7 +14042,11 @@ def api_ck_config():
     for k in ("url","printer_ip"):
         if d.get(k): cur[k]=str(d[k]).strip()
     if "pass_check" in d: cur["pass_check"]=bool(d["pass_check"])
-    if "confirm_secs" in d: cur["confirm_secs"]=max(0.0,min(10.0,float(d["confirm_secs"])))
+    if "confirm_secs" in d:
+        try: _cs=float(d["confirm_secs"])
+        except (TypeError,ValueError): return jsonify({"ok":False,"error":"confirm_secs must be a number"}),400
+        if _cs!=_cs: return jsonify({"ok":False,"error":"confirm_secs must be a number"}),400
+        cur["confirm_secs"]=max(0.0,min(10.0,_cs))
     with data_lock: db["chicken_slips"]=cur;save_data(db)
     return jsonify({"ok":True,"cfg":cur})
 @app.route("/chickenslips")
@@ -15200,9 +14258,7 @@ if __name__=="__main__":
     except Exception as _e: print("pin migrate:",_e)
     threading.Thread(target=lambda:app.run(host="0.0.0.0",port=8080,debug=False,use_reloader=False,threaded=True),daemon=True).start()
     threading.Thread(target=square_poll_loop,daemon=True).start()
-    threading.Thread(target=report_loop,daemon=True).start()
     threading.Thread(target=pl_report_loop,daemon=True).start()
-    threading.Thread(target=reminder_loop,daemon=True).start()
     threading.Thread(target=pos_cache_loop,daemon=True).start()   # in-store orders list kept ready (catering picker)
     if _slips_enabled(): threading.Thread(target=slip_loop,daemon=True).start()   # combo box slips (server only)
     if _slips_enabled(): threading.Thread(target=ck_loop,daemon=True).start()                      # chicken slips when a Chicken KDS ticket is cleared
@@ -15235,18 +14291,7 @@ if __name__=="__main__":
     threading.Thread(target=timecard_audit_loop,daemon=True).start()                 # Sunday 11pm timecard tidy-up REPORT (read-only; never edits Square)
     threading.Thread(target=dialpad_poll_loop,daemon=True).start()                  # phone-order text-back (only acts when db['dialpad'].enabled)
     threading.Thread(target=backup_loop,daemon=True).start()                       # nightly local backup of kitchen_data.json
-    threading.Thread(target=rotcam_loop,daemon=True).start()
-    threading.Thread(target=rotcam_stream_loop,daemon=True).start()
-    threading.Thread(target=benchcam_stream_loop,daemon=True).start()
     # (3 Dec) no longer opens a browser tab on the server at every start - it piled up tabs on the Lenovo after each update; the server needs no page open
-    # The Bluetooth probe scan can hard-abort the whole process on a machine/launch context
-    # that lacks Bluetooth permission (macOS kills it — Python can't catch that). Set
-    # DASH_NO_BLE=1 to skip the probe scan and keep the rest of the dashboard running.
-    if os.environ.get("DASH_NO_BLE")=="1":
-        print("  (DASH_NO_BLE=1 — Bluetooth probe scanning disabled)")
-        while True: time.sleep(3600)
-    try:
-        asyncio.run(ble_loop())
-    except Exception as e:
-        print(f"BLE loop stopped: {e} — dashboard stays up without probes")
-        while True: time.sleep(3600)
+    # Nothing left to run on the main thread (the old Bluetooth probe-dock scan lived here): just keep the
+    # process alive while the worker threads above do the work.
+    while True: time.sleep(3600)
