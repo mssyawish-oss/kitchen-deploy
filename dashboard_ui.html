@@ -3608,6 +3608,7 @@ function _devMutes(){try{return JSON.parse(localStorage.getItem('alarmMutes')||'
 // warning about blocked sound was pure noise and kept reappearing). Default OFF everywhere; a screen
 // that is genuinely the "loud alarm" screen turns it on in the Alarm Center.
 function _audioWarnOn(){                                   // DEFAULT ON; off if THIS screen (local) or its central pref says so
+  try{ if(!(navigator.maxTouchPoints>0))return false; }catch(e){}   // owner 3 Dec: never on a computer (Mac/PC, no touchscreen) — only the shop's touch screens need it
   try{ if(localStorage.getItem('audioWarn')==='0')return false; }catch(e){}
   try{ if(((appData.device_prefs||{})[devName()]||{}).noAudioWarn)return false; }catch(e){}
   return true;
