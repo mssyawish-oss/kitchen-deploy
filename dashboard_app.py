@@ -13199,14 +13199,16 @@ def api_print_order():
 _POS_RECENT={"ts":0,"rows":[]}
 @app.route("/api/pos_recent")
 def api_pos_recent():
-    """Recent in-store orders (paid AND unpaid) for the 'mark as catering' picker - last 3 days, newest first."""
+    """Recent in-store orders (paid AND unpaid) for the 'mark as catering' picker - last 31 days (Marcel 3 Dec), newest first."""
+    if time.time()-_POS_RECENT["ts"]<90 and _POS_RECENT["rows"] and not request.args.get("fresh"):
+        return jsonify({"ok":True,"rows":_mark_rows(_POS_RECENT["rows"])})
     cfg=db.get("square_config",{}) or {}
     hdr,loc=_sq_hdr_loc(cfg)
     if not hdr: return jsonify({"ok":False,"error":"Square not connected","rows":[]})
-    begin=(datetime.now(timezone.utc)-timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    begin=(datetime.now(timezone.utc)-timedelta(days=31)).strftime("%Y-%m-%dT%H:%M:%SZ")
     raw=[]; cursor=None
     try:
-        for _pg in range(6):
+        for _pg in range(20):
             q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":["OPEN","COMPLETED"]}},
                "sort":{"sort_field":"CREATED_AT","sort_order":"DESC"}},"limit":500}
             if cursor: q["cursor"]=cursor
@@ -13232,9 +13234,13 @@ def api_pos_recent():
             rname=rname or rec.get("display_name") or ""; phone=phone or rec.get("phone_number") or ""
         rows.append({"id":o["id"],"label":(o.get("ticket_name") or "").strip() or rname or ("#"+o["id"][-5:]),
                      "cust":rname,"phone":phone,"created":o.get("created_at"),"total":total,"paid":paid,"due_amt":owe,
-                     "items":items,"icount":n,"src":src or "Point of Sale","marked":o["id"] in man})
+                     "items":items,"icount":n,"src":src or "Point of Sale","marked":o["id"] in man,
+                     "rcpt":(o.get("id") or "")[:4]})
     _POS_RECENT.update({"ts":time.time(),"rows":rows})
-    return jsonify({"ok":True,"rows":rows[:200]})
+    return jsonify({"ok":True,"rows":rows})
+def _mark_rows(rows):
+    man=db.get("cater_manual") or {}
+    return [dict(r,marked=r["id"] in man) for r in rows]
 @app.route("/api/cater_mark",methods=["POST"])
 def api_cater_mark():
     d=request.get_json(silent=True) or {}

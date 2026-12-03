@@ -9528,10 +9528,17 @@ function openCaterPick(){_cpSel=null;document.getElementById('cpick-title').text
   fetch('/api/pos_recent').then(r=>r.json()).then(d=>{_cpRows=d.rows||[];_cpList(d.ok?'':(d.error||'Could not load orders'));}).catch(()=>_cpList('Could not load orders'));}
 function _cpList(err){const b=document.getElementById('cpick-body');if(!b)return;
   if(err){b.innerHTML='<div style="padding:20px;color:#ef4444;">'+_mEsc(err)+'</div>';return;}
-  if(!_cpRows.length){b.innerHTML='<div style="padding:20px;color:var(--muted);">No in-store orders in the last 3 days</div>';return;}
-  b.innerHTML='<div style="max-height:62vh;overflow-y:auto;">'+_cpRows.map((r,i)=>{
+  if(!_cpRows.length){b.innerHTML='<div style="padding:20px;color:var(--muted);">No in-store orders in the last month</div>';return;}
+  b.innerHTML='<input class="input" id="cp-q" placeholder="Search ticket, name, phone, item or \$" oninput="_cpFilter()" style="width:100%;margin-bottom:8px;"><div id="cp-list" style="max-height:60vh;overflow-y:auto;"></div>';_cpFilter();}
+function _cpFilter(){const el=document.getElementById('cp-list');if(!el)return;const q=((document.getElementById('cp-q')||{}).value||'').trim().toLowerCase();
+  const qd=q.replace(/[^0-9]/g,'');
+  const hit=[];for(let i=0;i<_cpRows.length&&hit.length<150;i++){const r=_cpRows[i];
+    if(q){const t=(r.label+' '+(r.cust||'')+' '+(r.items||[]).map(x=>x.n).join(' ')+' '+(+r.total||0).toFixed(2)).toLowerCase();const ph=(r.phone||'').replace(/[^0-9]/g,'');
+      if(!(t.includes(q)||(qd.length>=4&&ph.includes(qd))||String(r.label).toLowerCase()===q))continue;}
+    hit.push(i);}
+  el.innerHTML=hit.length?hit.map(i=>{const r=_cpRows[i];
     const it=(r.items||[]).map(x=>x.q+'× '+x.n).join(', ');
-    return '<div class="cp-row" onclick="_cpPick('+i+')"><div class="l"><div class="n">'+_mEsc(r.label)+(r.marked?' <span class="ord-tag sched">CATERING</span>':'')+'</div><div class="i">'+_mEsc(_cpWhen(r.created))+' · '+_mEsc(it)+'</div></div><div class="r">$'+(r.total||0).toFixed(2)+'<br><span class="oc-paid '+(r.paid?'ok">PAID':'no">NOT PAID')+'</span></div></div>';}).join('')+'</div>';}
+    return '<div class="cp-row" onclick="_cpPick('+i+')"><div class="l"><div class="n">'+_mEsc(r.label)+(r.marked?' <span class="ord-tag sched">CATERING</span>':'')+'</div><div class="i">'+_mEsc(_cpWhen(r.created))+' · '+_mEsc(it)+'</div></div><div class="r">$'+(r.total||0).toFixed(2)+'<br><span class="oc-paid '+(r.paid?'ok">PAID':'no">NOT PAID')+'</span></div></div>';}).join(''):'<div style="padding:20px;color:var(--muted);">No match</div>';}
 function _cpPick(i){const r=_cpRows[i];if(!r)return;const ex=(_ordersData.cater||[]).find(o=>o.id===r.id&&o.manual);_cpForm(r,ex);}
 function openCaterEdit(id){const ex=(_ordersData.cater||[]).find(o=>o.id===id);if(!ex)return;_cpForm(null,ex);openModal('cpick-modal');}
 function _cpForm(r,ex){
