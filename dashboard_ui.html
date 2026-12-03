@@ -3595,9 +3595,12 @@ function _alarmSynth(key,v){
   if(key==='probeAlmost')return playAlmostTone(v);
   if(key==='probeReady')return playReadyTone(v);
   if(key==='probeOverdone')return playOverdoneTone(v);
+  if(key==='catering')return playCaterTone(v);
   playTone(960,'square',.25,.25*v);}                     // timer / rotstopped default beep
 function playAlarm(id){if(alarms[id])return;const key=_keyForId(id);if(!_acfg(key).enabled)return;alarms[id]=true;_alarmStart[id]=Date.now();function b(){if(!alarms[id])return;const c=_acfg(key);if(c.autostop&&(Date.now()-_alarmStart[id])>c.autostop*60000){alarms[id]=false;_updateFlash();return;}_alarmHit(key);setTimeout(()=>{if(alarms[id])b();},c.interval);}b();}
 // soft, friendly recurring chime for the "products still off" warning (gentle bell, not a buzzer)
+// catering order: its own rising 4-note call (Marcel 4 Dec 2026: must not sound like the timers)
+function playCaterTone(v){v=v==null?1:v;[[659,0],[880,150],[1109,300],[1319,450],[1319,650]].forEach(n=>setTimeout(()=>playTone(n[0],'triangle',.22,.34*v),n[1]));}
 function playProdChime(v){v=v==null?1:v;playTone(784,'sine',.45,.16*v);setTimeout(()=>playTone(988,'sine',.5,.16*v),230);setTimeout(()=>playTone(1319,'sine',.6,.13*v),470);}
 function startProdAlarm(){if(!_acfg('prodoff').enabled)return;if(_devPopMuted('prodoff'))return;if(alarms['prod-off'])return;alarms['prod-off']=true;const t0=Date.now();function loop(){if(!alarms['prod-off'])return;const c=_acfg('prodoff');if(c.autostop&&(Date.now()-t0)>c.autostop*60000){alarms['prod-off']=false;_updateFlash();return;}_alarmHit('prodoff');setTimeout(()=>{if(alarms['prod-off'])loop();},c.interval);}loop();}
 function stopAlarm(id){alarms[id]=false;_updateFlash();}
