@@ -6388,7 +6388,24 @@ function updateStockSummary(){const el=document.getElementById('stock-summary');
 // The old count-and-calculate screen + batches are HIDDEN, not deleted: appData.ordering_classic=true brings them back.
 let _o2Cat=null,_o2Sup=null,_o2List='fav',_o2Search='',_o2Cart={};
 function _o2Load(cb){if(_o2Cat)return cb();fetch('/static/order_catalog.json?_='+Date.now()).then(r=>r.json()).then(d=>{_o2Cat=d;cb();}).catch(()=>{const b=document.getElementById('ord2');if(b)b.innerHTML='<div class="empty-state">Could not load the supplier list.</div>';});}
-function _o2SaveCart(){try{localStorage.setItem('o2cart',JSON.stringify(_o2Cart));}catch(e){}}
+function _o2SaveCart(){try{localStorage.setItem('o2cart',JSON.stringify(_o2Cart));}catch(e){}_o2StampCart();}
+// When each supplier's unsent order was started (kept on this screen, survives refresh). Cleared when its cart empties.
+function _o2StampCart(){let T={};try{T=JSON.parse(localStorage.getItem('o2cartT')||'{}')||{};}catch(e){}
+  const has={};Object.keys(_o2Cart).forEach(k=>{if((_o2Cart[k]||{}).qty)has[k.split('|')[0]]=1;});
+  Object.keys(T).forEach(sid=>{if(!has[sid])delete T[sid];});Object.keys(has).forEach(sid=>{if(!T[sid])T[sid]={t:Date.now(),snooze:0};});
+  try{localStorage.setItem('o2cartT',JSON.stringify(T));}catch(e){}}
+// Owner 3 Dec: an order left unsent for 30+ minutes pops a warning (again every 30 min until sent or cleared).
+function _o2CartTick(){_o2LoadCart();_o2StampCart();let T={};try{T=JSON.parse(localStorage.getItem('o2cartT')||'{}')||{};}catch(e){}
+  const now=Date.now();const due=Object.keys(T).filter(sid=>now-T[sid].t>=30*60000&&now>=(T[sid].snooze||0));if(!due.length)return;
+  const box=document.getElementById('app-confirm');if(box&&box.style.display==='flex')return;
+  _o2Load(function(){_o2LoadCart();_o2StampCart();const sid=due[0];if(!T[sid])return;
+    const sup=(_o2Cat.suppliers||[]).find(x=>x.id===sid);const n=Object.keys(_o2Cart).filter(k=>k.split('|')[0]===sid&&(_o2Cart[k]||{}).qty).length;if(!sup||!n)return;
+    T[sid].snooze=now+30*60000;try{localStorage.setItem('o2cartT',JSON.stringify(T));}catch(e){}
+    const st=new Date(T[sid].t).toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'});
+    _dlg({title:'ORDER NOT SENT — '+sup.name,body:n+' item'+(n>1?'s':'')+' in the order since '+st+'. It has not been sent yet.',yesLabel:'Open order',noLabel:'Later',danger:false,
+      onYes:function(){try{navTo('stock');}catch(e){}setTimeout(function(){try{_o2Open(sid);}catch(e){}},400);}});
+  });}
+setTimeout(function(){_o2CartTick();setInterval(_o2CartTick,60000);},30000);
 function _o2LoadCart(){try{_o2Cart=JSON.parse(localStorage.getItem('o2cart')||'{}')||{};}catch(e){_o2Cart={};}}
 function _o2Key(it){return it.sup+'|'+(it.code||'')+'|'+it.name;}
 const _O2_SEC_ORDER=['Frozen','Chilled','Dairy','Meat','Sauces & Dressings','Spices & Seasonings','Tins & Jars','Dry Food','Beverages','Fruit & Veg','Packaging','Cleaning',''];
