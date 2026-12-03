@@ -1576,7 +1576,7 @@ def _cater_eve_at(b):
 # ── CATERING PRE-ORDER ALARM (Marcel 20 Nov 2026: "we don't get any surprise catering") ───────────────────
 # An order with anything from the catering menu (Square categories in _CATERING_CATS, not KIDS MEALS - those
 # are retail kids packs) gets an alarm on the dashes + a phone push + an automatic kitchen printout:
-#   ordered for the SAME day -> straight away;  ordered on an EARLIER day -> 10:30am on the day it's due
+#   ordered for the SAME day -> straight away;  ordered on an EARLIER day -> 10:15am on the day it's due
 #   (or 1 hour before it's due, if that's earlier). Fires once per order; db["cater_fired"] remembers.
 _CATER_VARS={"ids":set(),"ts":0.0,"busy":False}
 def _cater_vars_refresh():
@@ -1606,7 +1606,7 @@ def _cater_fire_at(b):
     if not due: return cr                                   # ASAP order = now
     crl=cr.astimezone(); dl=due.astimezone()
     if dl.date()<=crl.date(): return cr                     # ordered for today -> straight away
-    at=min(dl.replace(hour=10,minute=30,second=0,microsecond=0),dl-timedelta(minutes=60))
+    at=min(dl.replace(hour=10,minute=15,second=0,microsecond=0),dl-timedelta(minutes=60))
     return max(at,cr)
 def _cater_fire(a):
     when=""
@@ -1698,7 +1698,7 @@ def _orders_refresh(cfg):
                 if du and (now-du).total_seconds()>1800: continue   # long past its pickup - not a heads-up any more
                 a=dict(b); a["reason"]="Catering order"; a["cater_alert"]=True; alerts.append(a); continue
             # Any order booked on an EARLIER day for a later day (Marcel 2 Dec 2026): same morning popup + alarm as
-            # catering (10:30am on its day, or 1 h before it's due), until someone taps Got it. Print is a button -
+            # catering (10:15am on its day, or 1 h before it's due), until someone taps Got it. Print is a button -
             # no automatic printout / phone push (that stays catering-only).
             if b.get("sched") and b.get("due") and b["id"] not in cseen:
                 cr=_parse_dt(b.get("created")); du=_parse_dt(b.get("due"))
@@ -1728,7 +1728,7 @@ def _orders_refresh(cfg):
             if m["id"] in cseen or m["id"] in alert_ids: continue
             du=_parse_dt(m.get("due")); mk=_parse_dt(m.get("marked"))
             if not du: continue
-            dl=du.astimezone(); fa=min(dl.replace(hour=10,minute=30,second=0,microsecond=0),dl-timedelta(minutes=60))
+            dl=du.astimezone(); fa=min(dl.replace(hour=10,minute=15,second=0,microsecond=0),dl-timedelta(minutes=60))
             if mk and fa<mk: fa=(dl-timedelta(minutes=60)) if (dl-timedelta(minutes=60))>mk else None
             if fa and now>=fa and (now-du).total_seconds()<=1800:
                 a=dict(m); a["reason"]="Catering order"; a["cater_alert"]=True; alerts.append(a); alert_ids.add(m["id"])

@@ -9201,7 +9201,7 @@ function _cpSave(btn){if(!_cpSel)return;const g=id=>(document.getElementById(id)
 function _cpUnmark(){if(!_cpSel)return;const id=_cpSel.id;_askConfirm('Remove this from catering?','',function(){
   fetch('/api/cater_unmark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(()=>{closeModal('cpick-modal');pollOrders();});},'Remove');}
 // Catering order alarm (Marcel 20 Nov 2026): keeps sounding until someone taps Got it (or Silence on the chip).
-// The server decides WHEN (today's orders at once, earlier bookings 10:30am on the day) and prints + pings the phone.
+// The server decides WHEN (today's orders at once, earlier bookings 10:15am on the day) and prints + pings the phone.
 let _caterAlarm=false;const _caterSilenced={};
 function _caterSilence(){(_ordersData.alerts||[]).forEach(a=>{if(a.cater_alert)_caterSilenced[a.ack||a.id]=true;});_caterAlarm=false;_updateFlash();}
 function _caterAlarmTick(alerts){
