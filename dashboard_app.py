@@ -1355,81 +1355,11 @@ def _cook_guide_payload():                                     # /temps is polle
         _CG_CACHE["t"]=time.time()
     return _CG_CACHE["v"]
 
-# ── "Hand out now" alarm: orders containing a ready-now item (salad, whole chicken…) ──
-DEFAULT_NOWAIT=["SALAD","BBQ CHICKEN","WHOLE CHICKEN","DINNER PACK"]
-WAIT_LIVE={"day":None,"orders":{},"done":set(),"acked":set()}
-WAIT_EXPIRE_MIN=30   # drop a card after this long (assume handed out / forgotten)
-def _nowait_on(): return bool((db.get("nowait_enabled")))
-def _nowait_keywords():
-    if not _nowait_on(): return []
-    items=db.get("nowait_items")
-    if not isinstance(items,list) or not items: items=DEFAULT_NOWAIT
-    return [str(x).strip().upper() for x in items if str(x).strip()]
-def _wait_keywords():
-    # items that DO take time (burger, fried…) — an order with any of these never alarms
-    items=db.get("wait_items")
-    if not isinstance(items,list): return []
-    return [str(x).strip().upper() for x in items if str(x).strip()]
-def _exclude_delivery(): return db.get("nowait_exclude_delivery",True)!=False   # on by default
 def _is_delivery_src(src):
-    # delivery-platform orders are picked up by a courier, not a customer waiting at the
-    # counter — they should never trigger the "waiting too long" hand-out alarm
-    if not _exclude_delivery(): return False
+    # delivery-platform orders are picked up by a courier, not a customer waiting at the counter
+    # (used by the speed-of-service timing)
     s=(src or "").lower().replace(" ","")
     return any(k in s for k in ("uber","doordash","menulog","deliveroo"))
-def _exclude_online(): return db.get("nowait_exclude_online",True)!=False   # website (Square Online) orders aren't a counter-waiter; excluded by default
-def _is_online_src(src):
-    if not _exclude_online(): return False
-    s=(src or "").lower().replace(" ","")
-    return any(k in s for k in ("squareonline","online","ecom","website","webstore"))
-def _nowait_days():
-    d=db.get("nowait_days")
-    return [int(x) for x in d if str(x).strip()!=""] if isinstance(d,list) and len(d) else [0,1,2,3,4,5,6]   # weekdays the alarm is active, Mon=0..Sun=6
-def _nowait_active_now():
-    # the hand-out ALARM only sounds on the selected days + within the active time window (orders still show, just no alarm)
-    nowt=datetime.now().astimezone()
-    if nowt.weekday() not in _nowait_days(): return False
-    st=(db.get("nowait_start") or "").strip(); en=(db.get("nowait_end") or "").strip()
-    if st and en:
-        cur=nowt.hour*60+nowt.minute; a=_hm_to_min(st,0); b=_hm_to_min(en,1440)
-        if a==b: return True                          # equal start/end = no time restriction
-        if a<b:  return a<=cur<b
-        return cur>=a or cur<b                         # window crosses midnight (e.g. 18:00–02:00)
-    return True
-def _wait_reset():
-    today=datetime.now().astimezone().date().isoformat()
-    if WAIT_LIVE["day"]!=today: WAIT_LIVE.update({"day":today,"orders":{},"done":set(),"acked":set()})
-def wait_add(oid,items,src,eff,name="",kind="now"):
-    _wait_reset()
-    if not oid or oid in WAIT_LIVE["done"] or oid in WAIT_LIVE["orders"]: return
-    WAIT_LIVE["orders"][oid]={"items":items,"src":src or "","name":name or "","kind":kind,"ts":(eff.timestamp() if eff else time.time()),
-        "t":(eff.astimezone().strftime("%H:%M") if eff else datetime.now().strftime("%H:%M"))}
-def wait_autoclear(open_ids):
-    # an order that's no longer OPEN in Square = it was completed/cancelled on the pass KDS → clear it
-    for oid in list(WAIT_LIVE["orders"].keys()):
-        if oid not in WAIT_LIVE["done"] and oid not in open_ids:
-            WAIT_LIVE["orders"].pop(oid,None); WAIT_LIVE["done"].add(oid)
-def _nowait_alarm_min():
-    try: return max(0,int(db.get("nowait_alarm_min",3)))
-    except Exception: return 3
-def _wait_alarm_min():
-    try: return max(0,int(db.get("wait_alarm_min",10)))
-    except Exception: return 10
-def _thr_for(kind): return _wait_alarm_min() if kind=="wait" else _nowait_alarm_min()
-def wait_state():
-    _wait_reset()
-    if not _nowait_on(): return {"orders":[],"alarm":False,"enabled":False}
-    now=time.time(); out=[]
-    for oid,o in list(WAIT_LIVE["orders"].items()):
-        if oid in WAIT_LIVE["done"]: continue
-        mins=int((now-o["ts"])/60)
-        if mins>WAIT_EXPIRE_MIN: continue
-        kind=o.get("kind","now"); thr=_thr_for(kind)
-        out.append({"oid":oid,"name":o.get("name",""),"items":o["items"],"src":o.get("src",""),"t":o.get("t",""),
-                    "mins":mins,"late":mins>=thr,"kind":kind,"acked":oid in WAIT_LIVE["acked"]})
-    out.sort(key=lambda x:x["mins"],reverse=True)
-    return {"orders":out,"alarm":(_nowait_active_now() and any(o["late"] and not o["acked"] for o in out)),"enabled":True,
-            "alarm_min":_nowait_alarm_min(),"wait_alarm_min":_wait_alarm_min(),"active_now":_nowait_active_now()}
 
 def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
     # → per order: (id, bbq whole-bird equiv, fried pcs, scheduled_bool, due_datetime)
@@ -1437,7 +1367,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
     if not token or not loc: return []
     begin=(datetime.now(timezone.utc)-timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
     bm=_rot_map()
-    fm=_fried_map();kws=_nowait_keywords();wkws=_wait_keywords();out=[];allo=[];cursor=None
+    fm=_fried_map();out=[];allo=[];cursor=None
     for _pg in range(8):   # paginate so a full-day catch-up isn't truncated
         q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":list(states)}},"sort":{"sort_field":"CREATED_AT","sort_order":"ASC"}},"limit":500}
         if cursor: q["cursor"]=cursor
@@ -1446,7 +1376,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
         allo+=data.get("orders") or [];cursor=data.get("cursor")
         if not cursor: break
     for o in allo:
-        oid=o.get("id");birds=0.0;pcs=0.0;matched=[];now_items=[];w_items=[];all_li=[]
+        oid=o.get("id");birds=0.0;pcs=0.0;matched=[];all_li=[]
         for li in o.get("line_items") or []:
             name=(li.get("name") or "").strip();var=(li.get("variation_name") or "").strip();key=name+"|"+var
             try: q=float(li.get("quantity") or 0)
@@ -1458,14 +1388,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
             elif name=="FRIED CHICKEN":
                 mm=re.search(r"\d+",var);pcs+=q*(int(mm.group()) if mm else 1);hit=True
             if hit: matched.append(f"{int(q) if q==int(q) else q}x {name}"+(" "+var if var else ""))
-            up=(name+" "+var).upper();disp=f"{int(q) if q==int(q) else q}x {name}"+(" "+var if var else "")
-            if kws and any(kw in up for kw in kws): now_items.append(disp)
-            if wkws and any(w in up for w in wkws): w_items.append(disp)
-        # a cook-to-order item makes the WHOLE order a 'wait' order (longer timer); else ready-now (short timer)
-        if w_items: nowait=w_items+[x for x in now_items if x not in w_items];kind="wait"
-        elif now_items: nowait=now_items;kind="now"
-        else: nowait=[];kind=""
-        if not oid or (birds<=0 and pcs<=0 and not nowait): continue
+        if not oid: continue   # every order is returned: the Sales board + speed-of-service count all of them
         src=(o.get("source") or {}).get("name") or ""
         created=_parse_dt(o.get("created_at"))
         sched=False;due=None;rname="";ff=[]                     # only SCHEDULED pre-orders get the 15-min gate
@@ -1483,7 +1406,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
         oname=(o.get("ticket_name") or "").strip() or rname or (o.get("reference_id") or "").strip() or ("#"+(oid or "")[-5:])
         try: total=float((o.get("total_money") or {}).get("amount") or 0)/100.0   # order $ value (Square gives cents)
         except Exception: total=0.0
-        out.append((oid,birds,pcs,sched,due,created,matched,src,nowait,oname,fulfilled,kind,total,all_li))
+        out.append((oid,birds,pcs,sched,due,created,matched,src,oname,fulfilled,total,all_li))
     return out
 
 ORDERS_LIVE={"board":[],"alerts":[],"ts":0}   # KDS-mirror board + catering/large popup alerts (rebuilt each poll)
@@ -1943,8 +1866,8 @@ def square_poll_loop():
                     orders=open_orders+query_square_sales(cfg,minutes=comp_min,states=("COMPLETED",))
                     _first_sweep=True
                     # count TODAY's sales when due (scheduled → at due-15min; else at order time). skip future + pre-today (stale).
-                    # Marcel 13 Nov: a pre-order comes off today's chicken stock 1 HOUR before pickup (was 15 min);
-                    # the hand-out alarm keeps its 15 min. db['sched_stock_lead_min'] changes the stock lead.
+                    # Marcel 13 Nov: a pre-order comes off today's chicken stock 1 HOUR before pickup (was 15 min).
+                    # db['sched_stock_lead_min'] changes the stock lead.
                     try: _slead=int(db.get("sched_stock_lead_min",60) or 60)
                     except Exception: _slead=60
                     def _due(s,d,c,lead=15):
@@ -1954,7 +1877,7 @@ def square_poll_loop():
                     rb=fb=0.0;rids=[];fids=[];_pass=set();_stat_dirty=False
                     with rot_lock: _rseen=set(ROT_LIVE["seen"])      # snapshot under the lock → no double-count race vs rot_deduct mutating 'seen'
                     with fry_lock: _fseen=set(FRY_LIVE["seen"])
-                    for (oid,b,p,s,d,c,items,src,nowait,name,fulfilled,kind,total,allitems) in orders:
+                    for (oid,b,p,s,d,c,items,src,name,fulfilled,total,allitems) in orders:
                         if oid in _pass: continue                    # the SAME order can be in BOTH the OPEN and COMPLETED lists this poll → count it once
                         if not _due(s,d,c,_slead): continue
                         _pass.add(oid)
@@ -1965,18 +1888,6 @@ def square_poll_loop():
                         if db_: rb+=db_;rids.append(oid)
                         if dp_: fb+=dp_;fids.append(oid)
                         if db_ or dp_: sales_feed_add(oid,db_,dp_,s,items,src,(d if (s and d) else c))
-                    # hand-out alarm: pending = OPEN orders with a tracked item that AREN'T fulfilled yet;
-                    # clear ones that left OPEN or whose fulfillment was completed on the pass KDS
-                    if _nowait_on():
-                        open_ids=set()
-                        for (oid,b,p,s,d,c,items,src,nowait,name,fulfilled,kind,total,allitems) in open_orders:
-                            if nowait and _due(s,d,c) and not fulfilled and not _is_delivery_src(src) and not _is_online_src(src):
-                                # start the wait timer from when the order first reaches our kitchen queue
-                                # (matches the pass KDS), NOT Square's created_at — a pre-order/tab can be
-                                # "created" long before it ever fires to the kitchen. Scheduled orders still
-                                # count from their due time.
-                                open_ids.add(oid); wait_add(oid,nowait,src,(d if (s and d) else None),name,kind)
-                        wait_autoclear(open_ids)
                     if rids: rot_deduct(rb,rids)
                     if fids: fry_deduct(fb,fids)
                     if _stat_dirty: save_data(db)   # persist the sales board (once per poll, after counting)
@@ -1986,7 +1897,7 @@ def square_poll_loop():
             except Exception as e: print(f"sales-poll:{e}")
         else:
             square_status["configured"]=False
-        time.sleep(3)   # how fast a KDS-bump clears the alarm; 3s is snappy without risking Square rate limits
+        time.sleep(3)   # how fast a KDS-bump shows on the orders board; 3s is snappy without risking Square rate limits
 
 app=Flask(__name__)
 # ---- speed (3 Dec): gzip page + JSON for the tablets, and keep the constant polling out of the log ----
@@ -6606,7 +6517,7 @@ def api_restart():
 ALARM_SOUNDS_DIR=os.path.join(BASE_DIR,"alarm_sounds")
 try: os.makedirs(ALARM_SOUNDS_DIR,exist_ok=True)
 except Exception: pass
-_ALARM_KEYS={"probecharge","probeoffline","probe","probeAlmost","probeReady","probeOverdone","stock","prodoff","timer","ktimer","rotstopped","orders","service","walkin","prepcarry","checklist","preptasks","prepimportant","display","tables","intables","frontdoor","ovenstep","packev","orderdue"}   # MUST match the UI's _ALARM_DEF — a key missing here is SILENTLY dropped on save (the "my probe tones never stick" bug, 3 Aug 2026)
+_ALARM_KEYS={"probecharge","probeoffline","probe","probeAlmost","probeReady","probeOverdone","stock","prodoff","timer","ktimer","rotstopped","service","walkin","prepcarry","checklist","preptasks","prepimportant","display","tables","intables","frontdoor","ovenstep","packev","orderdue"}   # MUST match the UI's _ALARM_DEF — a key missing here is SILENTLY dropped on save (the "my probe tones never stick" bug, 3 Aug 2026)
 _SND_OK=("mp3","wav","ogg","webm","m4a","aac")
 _SND_EXT={"audio/mpeg":"mp3","audio/mp3":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/wave":"wav","audio/ogg":"ogg","audio/webm":"webm","audio/mp4":"m4a","audio/x-m4a":"m4a","audio/aac":"aac"}
 
@@ -6694,46 +6605,6 @@ def api_alarm_sound_del(key):
         store=db.get("alarm_cfg",{}) or {}; cur=store.get(key,{}) or {}
         cur.pop("sound_file",None); cur["has_custom"]=False; cur["sound_v"]=int(time.time())
         store[key]=cur; db["alarm_cfg"]=store; save_data(db)
-    return jsonify({"ok":True})
-
-@app.route("/api/nowait_config",methods=["POST"])
-def api_nowait_config():
-    d=request.get_json(silent=True) or {}
-    with data_lock:
-        if "enabled" in d: db["nowait_enabled"]=bool(d["enabled"])
-        if "exclude_delivery" in d: db["nowait_exclude_delivery"]=bool(d["exclude_delivery"])
-        if "exclude_online" in d: db["nowait_exclude_online"]=bool(d["exclude_online"])
-        if "days" in d and isinstance(d["days"],list):
-            db["nowait_days"]=sorted({int(x) for x in d["days"] if isinstance(x,(int,float)) and 0<=int(x)<=6})
-        if "start" in d: db["nowait_start"]=str(d["start"]).strip()
-        if "end" in d: db["nowait_end"]=str(d["end"]).strip()
-        if "items" in d and isinstance(d["items"],list):
-            db["nowait_items"]=[str(x).strip() for x in d["items"] if str(x).strip()]
-        if "wait_items" in d and isinstance(d["wait_items"],list):
-            db["wait_items"]=[str(x).strip() for x in d["wait_items"] if str(x).strip()]
-        if "alarm_min" in d:
-            try: db["nowait_alarm_min"]=max(0,int(d["alarm_min"]))
-            except Exception: pass
-        if "wait_alarm_min" in d:
-            try: db["wait_alarm_min"]=max(0,int(d["wait_alarm_min"]))
-            except Exception: pass
-        save_data(db)
-    return jsonify({"ok":True,"enabled":_nowait_on(),"alarm_min":_nowait_alarm_min(),"wait_alarm_min":_wait_alarm_min(),"items":db.get("nowait_items") or DEFAULT_NOWAIT})
-
-@app.route("/api/wait_done",methods=["POST"])
-def api_wait_done():
-    d=request.get_json(silent=True) or {}; oid=str(d.get("oid",""))
-    _wait_reset()
-    if oid:
-        WAIT_LIVE["done"].add(oid); WAIT_LIVE["orders"].pop(oid,None)
-    return jsonify({"ok":True})
-
-@app.route("/api/wait_ack",methods=["POST"])
-def api_wait_ack():
-    _wait_reset(); now=time.time()
-    for oid,o in list(WAIT_LIVE["orders"].items()):
-        if oid in WAIT_LIVE["done"]: continue
-        if int((now-o["ts"])/60)>=_thr_for(o.get("kind","now")): WAIT_LIVE["acked"].add(oid)   # only silence the ones alarming
     return jsonify({"ok":True})
 
 @app.route("/photos/<name>")
@@ -10392,7 +10263,7 @@ def temps():
                 # KEEP the temp visible (old code blanked it, which hid working probes) and just flag it.
                 item["status"]="standby"
             s[k]=item
-    return Response(json.dumps({"probes":t,"states":s,"eta":{p:_probe_eta(p) for p in probe_state},"names":probe_names,"status":_probe_link()["message"],"connected":_probe_link()["connected"],"settings":settings,"timer_triggers":dict(timer_triggers),"timers":timers_snapshot(),"batch_log":batch_day_log(),"reminder_acks":_reminder_acks_today(),"wait":wait_state(),"drop_times":{"bbq":avg_cook_time("bbq",settings["bbq_drop_minutes"]),"fried":avg_cook_time("fried",settings["fried_drop_minutes"])},"rot":rot_state(),"fry":fry_state(),"alarm_silence_ts":ALARM_SILENCE_TS,"alarm_silences":list(ALARM_SILENCES),"boot":SERVER_BOOT_ID,"ui_ver":_ui_ver(),"rfx_saver":_rfx_saver(),"rfx_sensors":(dict(RFX_SENSORS) if _probe_source()=="rfx" else {}),
+    return Response(json.dumps({"probes":t,"states":s,"eta":{p:_probe_eta(p) for p in probe_state},"names":probe_names,"status":_probe_link()["message"],"connected":_probe_link()["connected"],"settings":settings,"timer_triggers":dict(timer_triggers),"timers":timers_snapshot(),"batch_log":batch_day_log(),"reminder_acks":_reminder_acks_today(),"wait":{"orders":[],"alarm":False,"enabled":False},"drop_times":{"bbq":avg_cook_time("bbq",settings["bbq_drop_minutes"]),"fried":avg_cook_time("fried",settings["fried_drop_minutes"])},"rot":rot_state(),"fry":fry_state(),"alarm_silence_ts":ALARM_SILENCE_TS,"alarm_silences":list(ALARM_SILENCES),"boot":SERVER_BOOT_ID,"ui_ver":_ui_ver(),"rfx_saver":_rfx_saver(),"rfx_sensors":(dict(RFX_SENSORS) if _probe_source()=="rfx" else {}),
 "rfx_battery":(dict(RFX_BATTERY) if _probe_source()=="rfx" else {}),
 "rfx_age":({p:int(_now-ts) for p,ts in RFX_SEEN.items()} if _probe_source()=="rfx" else {}),
 "rfx_charging":({p:True for p,c in RFX_CHARGING.items() if c} if _probe_source()=="rfx" else {}),
