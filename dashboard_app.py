@@ -1691,23 +1691,119 @@ def _kds_fetch(cfg):
             items.append(it)
         ff=[(fu.get("state") or "").upper() for fu in (o.get("fulfillments") or [])]
         fulfilled=bool(ff) and all(s in ("PREPARED","COMPLETED","CANCELED","CANCELLED","FAILED") for s in ff)
-        sched=False; due=None; rname=""
+        sched=False; due=None; rname=""; phone=""; ftype=""
         for fu in o.get("fulfillments") or []:
             pd=fu.get("pickup_details") or {}; dd=fu.get("delivery_details") or {}
+            if not ftype: ftype="DELIVERY" if (fu.get("type")=="DELIVERY" or dd) else "PICKUP"
             if (pd.get("schedule_type") or dd.get("schedule_type"))=="SCHEDULED":
                 dt=_parse_dt(pd.get("pickup_at") or dd.get("deliver_at"))
                 if dt: sched=True; due=dt if (due is None or dt<due) else due
             rec=(pd.get("recipient") or dd.get("recipient") or {})
             if not rname and rec.get("display_name"): rname=rec.get("display_name")
+            if not phone and rec.get("phone_number"): phone=rec.get("phone_number")
         name=(o.get("ticket_name") or "").strip() or rname or (o.get("reference_id") or "").strip() or ("#"+oid[-5:])
         try: total=float((o.get("total_money") or {}).get("amount") or 0)/100.0
         except (TypeError,ValueError): total=0.0
+        paid,due_amt=_ord_paid(o,total)
         out.append({"id":oid,"name":name,"items":items,"icount":icount,"src":(o.get("source") or {}).get("name") or "",
                     "total":round(total,2),"sched":sched,"due":(due.isoformat() if due else None),
                     "created":o.get("created_at"),"fulfilled":fulfilled,
                     "picked":(bool(ff) and all(s=="COMPLETED" for s in ff)),   # courier/customer has collected it
-                    "birds":round(birds,2),"cater":cater})
+                    "birds":round(birds,2),"cater":cater,"paid":paid,"due_amt":due_amt,"ftype":ftype,
+                    "cust":rname,"phone":phone})
     return out
+def _ord_paid(o,total=None):
+    """(paid?, amount still owing $) for a raw Square order. net_amount_due is what Square says is left to pay."""
+    if total is None:
+        try: total=float((o.get("total_money") or {}).get("amount") or 0)/100.0
+        except (TypeError,ValueError): total=0.0
+    nad=(o.get("net_amount_due_money") or {}).get("amount")
+    try:
+        if nad is not None: owe=float(nad)/100.0
+        else: owe=0.0 if (o.get("tenders") or (o.get("state") or "").upper()=="COMPLETED") else float(total)
+    except (TypeError,ValueError): owe=0.0
+    return (owe<=0.004, round(max(owe,0.0),2))
+def _ord_items(o):
+    """Item list in the board's shape ({n,q,mods?,note?}) + item count, for any raw Square order."""
+    items=[]; n=0
+    for li in o.get("line_items") or []:
+        nm=(li.get("name") or "").strip()
+        if not nm: continue
+        var=(li.get("variation_name") or "").strip()
+        try: q=int(float(li.get("quantity") or 1))
+        except (TypeError,ValueError): q=1
+        n+=q
+        it={"n":nm+((" "+var) if (var and var.lower()!="regular") else ""),"q":q}
+        mods=[m.get("name") for m in (li.get("modifiers") or []) if m.get("name")]
+        if mods: it["mods"]=mods
+        if (li.get("note") or "").strip(): it["note"]=li["note"].strip()
+        items.append(it)
+    return items,n
+
+# ── IN-STORE CATERING (Marcel 3 Dec 2026) ────────────────────────────────────────────────────────────
+# A catering order rung up on the POS comes through as a normal order (no date/time). Staff pick it from the
+# recent orders on the Orders page, enter customer / phone / pickup date + time, and from then on it is a
+# catering order: shown under Catering, sorted by pickup, same alarms (8:30pm the night before + the morning
+# of) and auto-print as online catering. db["cater_manual"] = {order_id: {name,phone,due,ftype,addr,note,
+# items,icount,total,created,src,marked}}; paid status + items are refreshed from Square every minute.
+CATER_MANUAL_LIVE={"list":[],"ts":0}
+_SKIP_PICK_SRC={"square online","uber eats","doordash","menulog","deliveroo"}
+def _sq_hdr_loc(cfg):
+    token=(cfg.get("access_token") or "").strip(); loc=(cfg.get("location_id") or "").strip()
+    if not token or not loc: return None,None
+    return {"Authorization":"Bearer "+token,"Square-Version":SQUARE_VERSION,"Content-Type":"application/json"},loc
+def _cater_manual_refresh(cfg,force=False):
+    man=dict(db.get("cater_manual") or {})
+    if not man: CATER_MANUAL_LIVE.update({"list":[],"ts":time.time()}); return
+    if not force and time.time()-CATER_MANUAL_LIVE.get("ts",0)<60: return
+    CATER_MANUAL_LIVE["ts"]=time.time()
+    raw={}
+    hdr,loc=_sq_hdr_loc(cfg)
+    if hdr:
+        ids=list(man.keys())
+        for i in range(0,len(ids),100):
+            try:
+                req=urllib.request.Request(SQUARE_BASE+"/v2/orders/batch-retrieve",data=json.dumps({"location_id":loc,"order_ids":ids[i:i+100]}).encode(),headers=hdr)
+                with urllib.request.urlopen(req,timeout=12,context=SSL_CTX) as r:
+                    for o in (json.loads(r.read().decode()).get("orders") or []): raw[o.get("id")]=o
+            except Exception as e: print("cater_manual:",str(e)[:120])
+    now=datetime.now(timezone.utc); out=[]; drop=[]; upd={}
+    for oid,m in man.items():
+        du=_parse_dt(m.get("due"))
+        if du and (now-du).total_seconds()>2*86400: drop.append(oid); continue      # long gone - forget it
+        e={"id":oid,"manual":True,"cater":True,"sched":True,"name":m.get("name") or "","cust":m.get("name") or "",
+           "phone":m.get("phone") or "","due":m.get("due"),"ftype":m.get("ftype") or "PICKUP","addr":m.get("addr") or "",
+           "note":m.get("note") or "","items":m.get("items") or [],"icount":m.get("icount") or 0,"total":m.get("total") or 0,
+           "created":m.get("created"),"marked":m.get("marked"),"src":m.get("src") or "Point of Sale",
+           "paid":bool(m.get("paid")),"due_amt":m.get("due_amt") or 0,"birds":0,"fulfilled":False}
+        o=raw.get(oid)
+        if o:
+            if (o.get("state") or "").upper() in ("CANCELED","CANCELLED"): drop.append(oid); continue
+            its,n=_ord_items(o)
+            if its: e["items"]=its; e["icount"]=n
+            try: e["total"]=round(float((o.get("total_money") or {}).get("amount") or 0)/100.0,2)
+            except (TypeError,ValueError): pass
+            e["paid"],e["due_amt"]=_ord_paid(o,e["total"])
+            if (m.get("paid"),m.get("due_amt"),m.get("items"))!=(e["paid"],e["due_amt"],e["items"]):
+                upd[oid]={"paid":e["paid"],"due_amt":e["due_amt"],"items":e["items"],"icount":e["icount"],"total":e["total"]}
+        out.append(e)
+    if drop or upd:
+        with data_lock:
+            cur=dict(db.get("cater_manual") or {})
+            for oid in drop: cur.pop(oid,None)
+            for oid,u in upd.items():
+                if oid in cur: cur[oid]=dict(cur[oid],**u)
+            db["cater_manual"]=cur; save_data(db)
+    out.sort(key=lambda x:x.get("due") or "9")
+    CATER_MANUAL_LIVE["list"]=out
+def _cater_eve_at(b):
+    """8:30pm the night before a catering order's day (Marcel 3 Dec 2026), or None if it was booked after that."""
+    du=_parse_dt(b.get("due")) if b.get("due") else None
+    if not du: return None
+    eve=(du.astimezone()-timedelta(days=1)).replace(hour=20,minute=30,second=0,microsecond=0)
+    booked=_parse_dt(b.get("marked") or b.get("created"))
+    if booked and booked>=eve: return None
+    return eve
 # ── CATERING PRE-ORDER ALARM (Marcel 20 Nov 2026: "we don't get any surprise catering") ───────────────────
 # An order with anything from the catering menu (Square categories in _CATERING_CATS, not KIDS MEALS - those
 # are retail kids packs) gets an alarm on the dashes + a phone push + an automatic kitchen printout:
@@ -1849,13 +1945,38 @@ def _orders_refresh(cfg):
             if minI and b["icount"]>=minI: why.append("%d items"%b["icount"])
             if why:
                 a=dict(b); a["reason"]=" · ".join(why); alerts.append(a)
-    fired=dict(db.get("cater_fired") or {}); newf=[a for a in alerts if a.get("cater_alert") and not a.get("adv_alert") and a["id"] not in fired]
+    # ── in-store catering (marked by staff) + the 8:30pm night-before alarm for every catering order ──
+    try: _cater_manual_refresh(cfg)
+    except Exception as e: print("cater_manual refresh:",str(e)[:120])
+    manual=[m for m in (CATER_MANUAL_LIVE.get("list") or [])
+            if not (_parse_dt(m.get("due")) and (now-_parse_dt(m["due"])).total_seconds()>3*3600)]   # gone 3 h after pickup
+    man_ids={m["id"] for m in (CATER_MANUAL_LIVE.get("list") or [])}
+    tickets=[b for b in tickets if b["id"] not in man_ids]
+    cater_list=sorted([dict(b) for b in tickets if _is_cater(b)]+manual,key=lambda x:(x.get("due") or x.get("created") or "9"))
+    if enabled and caterOn:
+        alert_ids={a["id"] for a in alerts}
+        for m in manual:                                   # morning-of alarm for in-store catering
+            if m["id"] in cseen or m["id"] in alert_ids: continue
+            du=_parse_dt(m.get("due")); mk=_parse_dt(m.get("marked"))
+            if not du: continue
+            dl=du.astimezone(); fa=min(dl.replace(hour=10,minute=30,second=0,microsecond=0),dl-timedelta(minutes=60))
+            if mk and fa<mk: fa=(dl-timedelta(minutes=60)) if (dl-timedelta(minutes=60))>mk else None
+            if fa and now>=fa and (now-du).total_seconds()<=1800:
+                a=dict(m); a["reason"]="Catering order"; a["cater_alert"]=True; alerts.append(a); alert_ids.add(m["id"])
+        for b in cater_list:                               # 8:30pm the night before (Marcel 3 Dec 2026)
+            k=b["id"]+"|eve"
+            if k in cseen or b["id"] in alert_ids: continue
+            eve=_cater_eve_at(b); du=_parse_dt(b.get("due"))
+            if not eve or not du or now<eve: continue
+            if now>=du.astimezone().replace(hour=7,minute=0,second=0,microsecond=0): continue   # morning alarm takes over
+            a=dict(b); a["reason"]="Catering tomorrow"; a["cater_alert"]=True; a["eve"]=True; a["ack"]=k; alerts.append(a)
+    fired=dict(db.get("cater_fired") or {}); newf=[a for a in alerts if a.get("cater_alert") and not a.get("adv_alert") and not a.get("eve") and a["id"] not in fired]
     if newf or any(k not in live_ids and time.time()-v>3*86400 for k,v in fired.items()):
         for a in newf: fired[a["id"]]=time.time()
         fired={k:v for k,v in fired.items() if k in live_ids or time.time()-v<=3*86400}
         with data_lock: db["cater_fired"]=fired; save_data(db)
         for a in newf: threading.Thread(target=_cater_fire,args=(a,),daemon=True).start()
-    ORDERS_LIVE={"board":tickets,"alerts":alerts,"ts":int(time.time()*1000),
+    ORDERS_LIVE={"board":tickets,"cater":cater_list,"alerts":alerts,"ts":int(time.time()*1000),
                  "cfg":{"min_total":minT,"min_items":minI,"sched":schedOn,"enabled":enabled,"window":win,
                         "min_birds":minB,"cater":caterOn}}
 
@@ -11060,7 +11181,7 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
               # appData save kept pushing a STALE copy over it — twice on 7 Aug this flipped the
               # printer off relay mode and silently broke label printing mid-service.
               "label_printer",
-              "foodwatch_log","cater_fired","cater_seen")   # written by the food watcher only; a tablet's stale copy must never put old history back
+              "foodwatch_log","cater_fired","cater_seen","cater_manual")   # written by the food watcher only; a tablet's stale copy must never put old history back
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
 def api_pin_verify():
@@ -13029,7 +13150,7 @@ def api_order_ack():
     oid=str((request.get_json(silent=True) or {}).get("id","") or "")
     if oid:
         with data_lock:
-            if any(a.get("id")==oid and a.get("cater_alert") for a in (ORDERS_LIVE.get("alerts") or [])):
+            if any((a.get("ack") or a.get("id"))==oid and a.get("cater_alert") for a in (ORDERS_LIVE.get("alerts") or [])):
                 cs=list(db.get("cater_seen") or [])          # catering has its own Got it list (see _cater_fire_at)
                 if oid not in cs: cs.append(oid); db["cater_seen"]=cs[-300:]; save_data(db)
             else:
@@ -13038,30 +13159,121 @@ def api_order_ack():
     return jsonify({"ok":True})
 def _print_order_ticket(order):
     ESC=b"\x1b"; GS=b"\x1d"; import socket
+    # Big text throughout (Marcel 3 Dec 2026: same size as the prep tickets): items double width + height, bold.
+    def t(s): return str(s).encode("ascii","replace")
+    BIG=GS+b"\x21\x11"; TALL=GS+b"\x21\x01"; NORM=GS+b"\x21\x00"; B1=ESC+b"\x45\x01"; B0=ESC+b"\x45\x00"
     o=bytearray(); o+=ESC+b"@"+ESC+b"\x61\x01"                                   # init + centre
-    o+=GS+b"\x21\x11"+(order.get("name") or "").encode("ascii","replace")+GS+b"\x21\x00"+b"\n"
+    cater=bool(order.get("cater"))
+    if cater: o+=TALL+B1+b"*** CATERING ***"+B0+NORM+b"\n"
+    o+=BIG+B1+t(order.get("cust") or order.get("name") or "")+B0+NORM+b"\n"
+    d=_parse_dt(order["due"]) if order.get("due") else None
+    if d:
+        dl=d.astimezone()
+        o+=BIG+t(("DELIVERY " if order.get("ftype")=="DELIVERY" else "PICKUP ")+dl.strftime("%a %d/%m").upper())+b"\n"+t(dl.strftime("%I:%M%p").lstrip("0").lower())+NORM+b"\n"
+    if "paid" in order:
+        o+=BIG+B1+(b"PAID" if order.get("paid") else t("NOT PAID $%.2f"%(order.get("due_amt") or order.get("total") or 0)))+B0+NORM+b"\n"
+    if order.get("phone"): o+=TALL+t("Ph "+order["phone"])+NORM+b"\n"
+    if order.get("addr"): o+=TALL+t(order["addr"])+NORM+b"\n"
     tag=[]
-    if order.get("sched") and order.get("due"):
-        d=_parse_dt(order["due"])
-        if d: tag.append("DUE "+d.astimezone().strftime("%a %H:%M %d/%m"))
+    if order.get("reason") and not cater: tag.append(str(order["reason"]).upper())
     if order.get("src"): tag.append(str(order["src"]))
-    if order.get("reason"): tag.insert(0,str(order["reason"]).upper())
-    if tag: o+=("  ".join(tag)).encode("ascii","replace")+b"\n"
+    if tag: o+=t("  ".join(tag))+b"\n"
     o+=ESC+b"\x61\x00"+b"-"*32+b"\n"                                             # left + rule
+    if order.get("note"): o+=TALL+B1+t("NOTE: "+order["note"])+B0+NORM+b"\n"+b"-"*32+b"\n"
     for it in order.get("items") or []:
-        o+=GS+b"\x21\x01"+("%sx %s"%(it.get("q",1),it.get("n",""))).encode("ascii","replace")+GS+b"\x21\x00"+b"\n"
-        for m in it.get("mods") or []: o+=("   - "+str(m)).encode("ascii","replace")+b"\n"
-        if it.get("note"): o+=("   ! "+str(it["note"])).encode("ascii","replace")+b"\n"
-    o+=b"-"*32+b"\n"+ESC+b"\x61\x01"+("$%.2f"%(order.get("total") or 0)).encode()+b"\n\n"+GS+b"\x56\x41\x05"   # total, cut
+        o+=ESC+b"J\x10"+BIG+B1+t("%sx %s"%(it.get("q",1),it.get("n","")))+B0+NORM+b"\n"
+        for m in it.get("mods") or []: o+=TALL+t("  - "+str(m))+NORM+b"\n"
+        if it.get("note"): o+=TALL+t("  ! "+str(it["note"]))+NORM+b"\n"
+    o+=b"-"*32+b"\n"+ESC+b"\x61\x01"+TALL+t("$%.2f"%(order.get("total") or 0))+NORM+b"\n\n\n"+GS+b"\x56\x41\x05"   # total, cut
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
         s.settimeout(5); s.connect((settings["printer_ip"],PRINTER_PORT)); s.sendall(bytes(o))
 @app.route("/api/print_order",methods=["POST"])
 def api_print_order():
     oid=str((request.get_json(silent=True) or {}).get("id","") or "")
-    order=next((b for b in ((ORDERS_LIVE.get("board") or [])+(ORDERS_LIVE.get("alerts") or [])) if b.get("id")==oid),None)
+    order=next((b for b in ((ORDERS_LIVE.get("cater") or [])+(ORDERS_LIVE.get("board") or [])+(ORDERS_LIVE.get("alerts") or [])) if b.get("id")==oid),None)
     if not order: return jsonify({"ok":False,"error":"order not found (it may have cleared)"})
     try: _print_order_ticket(order)
     except Exception as e: return jsonify({"ok":False,"error":str(e)})
+    return jsonify({"ok":True})
+
+_POS_RECENT={"ts":0,"rows":[]}
+@app.route("/api/pos_recent")
+def api_pos_recent():
+    """Recent in-store orders (paid AND unpaid) for the 'mark as catering' picker - last 3 days, newest first."""
+    cfg=db.get("square_config",{}) or {}
+    hdr,loc=_sq_hdr_loc(cfg)
+    if not hdr: return jsonify({"ok":False,"error":"Square not connected","rows":[]})
+    begin=(datetime.now(timezone.utc)-timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    raw=[]; cursor=None
+    try:
+        for _pg in range(6):
+            q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":["OPEN","COMPLETED"]}},
+               "sort":{"sort_field":"CREATED_AT","sort_order":"DESC"}},"limit":500}
+            if cursor: q["cursor"]=cursor
+            req=urllib.request.Request(SQUARE_BASE+"/v2/orders/search",data=json.dumps(q).encode(),headers=hdr)
+            with urllib.request.urlopen(req,timeout=15,context=SSL_CTX) as r: data=json.loads(r.read().decode())
+            raw+=data.get("orders") or []; cursor=data.get("cursor")
+            if not cursor: break
+    except Exception as e: return jsonify({"ok":False,"error":str(e)[:160],"rows":[]})
+    man=db.get("cater_manual") or {}
+    online_cater={b["id"] for b in (ORDERS_LIVE.get("cater") or []) if not b.get("manual")}
+    rows=[]
+    for o in raw:
+        src=((o.get("source") or {}).get("name") or "").strip()
+        if src.lower() in _SKIP_PICK_SRC or o.get("id") in online_cater: continue
+        items,n=_ord_items(o)
+        if not items: continue
+        try: total=round(float((o.get("total_money") or {}).get("amount") or 0)/100.0,2)
+        except (TypeError,ValueError): total=0.0
+        paid,owe=_ord_paid(o,total)
+        rname=phone=""
+        for fu in o.get("fulfillments") or []:
+            rec=((fu.get("pickup_details") or {}).get("recipient") or (fu.get("delivery_details") or {}).get("recipient") or {})
+            rname=rname or rec.get("display_name") or ""; phone=phone or rec.get("phone_number") or ""
+        rows.append({"id":o["id"],"label":(o.get("ticket_name") or "").strip() or rname or ("#"+o["id"][-5:]),
+                     "cust":rname,"phone":phone,"created":o.get("created_at"),"total":total,"paid":paid,"due_amt":owe,
+                     "items":items,"icount":n,"src":src or "Point of Sale","marked":o["id"] in man})
+    _POS_RECENT.update({"ts":time.time(),"rows":rows})
+    return jsonify({"ok":True,"rows":rows[:200]})
+@app.route("/api/cater_mark",methods=["POST"])
+def api_cater_mark():
+    d=request.get_json(silent=True) or {}
+    oid=str(d.get("id") or "").strip()
+    name=str(d.get("name") or "").strip()[:60]; phone=str(d.get("phone") or "").strip()[:30]
+    date=str(d.get("date") or "").strip(); tm=str(d.get("time") or "").strip()
+    if not oid or not name or not phone or not date or not tm:
+        return jsonify({"ok":False,"error":"Name, phone, date and time are all needed"})
+    try: due=datetime.strptime(date+" "+tm,"%Y-%m-%d %H:%M").astimezone()
+    except ValueError: return jsonify({"ok":False,"error":"Date or time not valid"})
+    src=next((r for r in (_POS_RECENT.get("rows") or []) if r["id"]==oid),None)
+    with data_lock:
+        man=dict(db.get("cater_manual") or {}); old=man.get(oid) or {}
+        m=dict(old)
+        if src: m.update({k:src[k] for k in ("items","icount","total","created","src","paid","due_amt")})
+        m.update({"name":name,"phone":phone,"due":due.isoformat(),"ftype":"DELIVERY" if str(d.get("ftype")).upper()=="DELIVERY" else "PICKUP",
+                  "addr":str(d.get("addr") or "").strip()[:120],"note":str(d.get("note") or "").strip()[:200]})
+        if not old or old.get("due")!=m["due"]: m["marked"]=datetime.now(timezone.utc).isoformat()   # new time = alarms count again from now
+        man[oid]=m; db["cater_manual"]=man
+        if old and old.get("due")!=m["due"]:                       # time changed: let its alarms ring again
+            db["cater_seen"]=[x for x in (db.get("cater_seen") or []) if x not in (oid,oid+"|eve")]
+            fz=dict(db.get("cater_fired") or {}); fz.pop(oid,None); db["cater_fired"]=fz
+        save_data(db)
+    try: _cater_manual_refresh(db.get("square_config",{}) or {},force=True); _orders_refresh(db.get("square_config",{}) or {})
+    except Exception as e: print("cater_mark refresh:",str(e)[:120])
+    return jsonify({"ok":True})
+@app.route("/api/cam_diag",methods=["POST"])
+def api_cam_diag():
+    # probe-popup camera: each screen reports once whether the live video reached it (frames drawn / error)
+    d=request.get_json(silent=True) or {}
+    print("cam_diag:",request.remote_addr,str(d.get("dev"))[:24],"frames",d.get("frames"),str(d.get("err") or "")[:80])
+    return jsonify({"ok":True})
+@app.route("/api/cater_unmark",methods=["POST"])
+def api_cater_unmark():
+    oid=str((request.get_json(silent=True) or {}).get("id") or "").strip()
+    with data_lock:
+        man=dict(db.get("cater_manual") or {}); man.pop(oid,None); db["cater_manual"]=man; save_data(db)
+    try: _cater_manual_refresh(db.get("square_config",{}) or {},force=True); _orders_refresh(db.get("square_config",{}) or {})
+    except Exception as e: print("cater_unmark refresh:",str(e)[:120])
     return jsonify({"ok":True})
 
 # Who may appear on a prep/food label. Only KITCHEN staff who are clocked in right now (open Square timecard),
