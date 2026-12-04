@@ -5318,7 +5318,7 @@ function _probeRising(pid){
 }
 let probeStates={1:{status:'idle',alerted:false},2:{status:'idle',alerted:false},3:{status:'idle',alerted:false},4:{status:'idle',alerted:false}};
 const prevStatuses={};
-const _probeAlmostT={};let _probePopDismissed={};   // pid -> the status it was dismissed at (re-shows on status change)
+const _probeAlmostT={},_probeAlmostShown={};let _probePopDismissed={};   // dismissed-at-status (re-shows on change); _probeAlmostShown: 'almost' shows once per cook
 // iOS Safari (esp. the tablet in standalone/kiosk) often doesn't repaint a setInterval-driven DOM change
 // until the screen is touched — which is why a freshly-rendered Silence button "only appears after a tap".
 // Nudging the compositor with a momentary transform forces the new frame to paint on its own.
@@ -5534,10 +5534,10 @@ function renderProbes(){
       // and re-sounding here (which also wiped the snooze) is why a Silence/snooze "didn't register" and
       // why the other dash re-rang after syncing the silence. If it's snoozed, leave the snooze alone.
       const _snz=_probeSnoozed(pidN);
-      if(status==='almost'){if(!_snz){stopProbeAlarm(pidN,false);if(_acfg('probeAlmost').enabled)_alarmHit('probeAlmost');}}
+      if(status==='almost'){if(!_snz&&!_probeAlmostShown[pidN]){stopProbeAlarm(pidN,false);if(_acfg('probeAlmost').enabled)_alarmHit('probeAlmost');}}
       if(status==='ready'){if(!_snz){stopProbeAlarm(pidN,false);startProbeAlarm(pidN,'ready');}if(!_devPopMuted('probeReady'))showLockBanner('&#10003; Probe '+pidN+' READY',p.name||('Probe '+pidN));}
       if(status==='overdone'){if(!_snz){stopProbeAlarm(pidN,false);startProbeAlarm(pidN,'overdone');}if(!_devPopMuted('probeOverdone'))showLockBanner('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Probe '+pidN+' OVERDONE',p.name||('Probe '+pidN));}
-      if(status==='idle'||status==='standby')stopProbeAlarm(pidN,false);   // genuinely pulled → clear the snooze too
+      if(status==='idle'||status==='standby'){stopProbeAlarm(pidN,false);delete _probeAlmostShown[pidN];}   // genuinely pulled → clear the snooze too, next cook may say 'almost' again
       delete _probePopDismissed[pidN];   // status changed → allow the popup to show again
       if(status==='ready'||status==='overdone')_paint();   // force the Silence button to appear without needing a tap
       prevStatuses[pidN]=status;
@@ -5692,11 +5692,12 @@ function renderProbeAlerts(){
     if(_devPopMuted(_gk))return false;   // hidden on this screen
     if((sSt==='ready'||sSt==='overdone')&&st.alerted&&!_probeAlarms[pid])return false;   // acked AND the alarm has actually stopped
     if(_probePopDismissed[pid]===sSt)return false;                   // dismissed at this status
+    if(sSt==='almost'&&_probeAlmostShown[pid]&&!_probeAlmostT[pid])return false;   // 'almost' already shown once this cook
     return true;
   });
-  // "Almost ready" closes itself after 5 s (Marcel 4 Dec 2026). Ready / overdone stay until silenced or pulled.
-  active.forEach(pid=>{if(probeStates[pid].status==='almost'&&!_probeAlmostT[pid])_probeAlmostT[pid]=setTimeout(()=>{
-    delete _probeAlmostT[pid];if((probeStates[pid]||{}).status==='almost'){_probePopDismissed[pid]='almost';renderProbeAlerts();}},5000);});
+  // "Almost ready" shows ONCE per cook for 10 s, then closes and does not come back (Marcel 4 Dec 2026). Ready / overdone stay until silenced or pulled.
+  active.forEach(pid=>{if(probeStates[pid].status==='almost'&&!_probeAlmostShown[pid]){_probeAlmostShown[pid]=true;_probeAlmostT[pid]=setTimeout(()=>{
+    delete _probeAlmostT[pid];renderProbeAlerts();},10000);}});
   if(!active.length){ov.classList.remove('show');_paCamStop();return;}
   const LBL={almost:'ALMOST READY',ready:'READY',overdone:'OVERDONE'};
   document.getElementById('probe-alert-cards').innerHTML=active.map(pid=>{
