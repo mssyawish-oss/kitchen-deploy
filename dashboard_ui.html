@@ -5318,7 +5318,7 @@ function _probeRising(pid){
 }
 let probeStates={1:{status:'idle',alerted:false},2:{status:'idle',alerted:false},3:{status:'idle',alerted:false},4:{status:'idle',alerted:false}};
 const prevStatuses={};
-let _probePopDismissed={};   // pid -> the status it was dismissed at (re-shows on status change)
+const _probeAlmostT={};let _probePopDismissed={};   // pid -> the status it was dismissed at (re-shows on status change)
 // iOS Safari (esp. the tablet in standalone/kiosk) often doesn't repaint a setInterval-driven DOM change
 // until the screen is touched — which is why a freshly-rendered Silence button "only appears after a tap".
 // Nudging the compositor with a momentary transform forces the new frame to paint on its own.
@@ -5694,6 +5694,9 @@ function renderProbeAlerts(){
     if(_probePopDismissed[pid]===sSt)return false;                   // dismissed at this status
     return true;
   });
+  // "Almost ready" closes itself after 5 s (Marcel 4 Dec 2026). Ready / overdone stay until silenced or pulled.
+  active.forEach(pid=>{if(probeStates[pid].status==='almost'&&!_probeAlmostT[pid])_probeAlmostT[pid]=setTimeout(()=>{
+    delete _probeAlmostT[pid];if((probeStates[pid]||{}).status==='almost'){_probePopDismissed[pid]='almost';renderProbeAlerts();}},5000);});
   if(!active.length){ov.classList.remove('show');_paCamStop();return;}
   const LBL={almost:'ALMOST READY',ready:'READY',overdone:'OVERDONE'};
   document.getElementById('probe-alert-cards').innerHTML=active.map(pid=>{
@@ -9125,12 +9128,16 @@ function _ordCaterCard(o){
     '<div class="ord-foot"><span class="ord-total">$'+(o.total||0).toFixed(2)+'</span><span>'+(o.manual?'<button class="oc-btn" onclick="openCaterEdit(\''+o.id+'\')">Edit</button>':'')+'<button class="ord-print" style="margin-left:6px;" onclick="printOrder(\''+o.id+'\',this)">Print</button></span></div></div>';}
 function renderOrdersPage(){
   const grid=document.getElementById('orders-grid'),empty=document.getElementById('orders-empty'),cnt=document.getElementById('orders-count');if(!grid)return;
-  const cater=(_ordersData.cater||[]),cids=new Set(cater.map(o=>o.id));
+  const cids=new Set((_ordersData.cater||[]).map(o=>o.id));
+  // Orders booked on an earlier day show under Catering too, whatever is in them (Marcel 4 Dec 2026)
+  const _day=x=>{const d=new Date(x);d.setHours(0,0,0,0);return d.getTime();};
+  const pre=(_ordersData.board||[]).filter(o=>!cids.has(o.id)&&o.sched&&o.due&&o.created&&_day(o.due)>_day(o.created));
+  const pids=new Set(pre.map(o=>o.id)),cater=(_ordersData.cater||[]).concat(pre);
   const store=(_ordersData.board||[]).filter(o=>!cids.has(o.id)),cfg=(_ordersData.cfg||{});
   let list;
   if(_ordView==='cater'){const t=o=>new Date(o.due||o.created||0).getTime()||0;list=cater.map(o=>Object.assign({_c:1},o)).sort((a,b)=>t(a)-t(b));}
   else if(_ordView==='store')list=store;
-  else{const t=o=>new Date((o.sched&&o.due)?o.due:(o.created||0)).getTime()||0;list=cater.map(o=>Object.assign({_c:1},o)).concat(store).sort((a,b)=>t(a)-t(b));}
+  else{const t=o=>new Date((o.sched&&o.due)?o.due:(o.created||0)).getTime()||0;list=cater.map(o=>Object.assign({_c:1},o)).concat(store.filter(o=>!pids.has(o.id))).sort((a,b)=>t(a)-t(b));}
   if(cnt)cnt.textContent=list.length?(list.length+(_ordView==='cater'?' catering':' open')):'';
   const et=empty&&empty.querySelector('div');if(et)et.textContent=_ordView==='cater'?'No catering orders':'No open orders';
   if(!list.length){grid.innerHTML='';if(empty)empty.style.display='';return;}
