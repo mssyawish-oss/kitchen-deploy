@@ -526,9 +526,7 @@ def check_probe_status(pid,temp):
                         temp,ps.get("peak_temp"),ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
                     # PROBE-COUNTED STOCK: confirmed pull of a cooked rod → credit one row (probe mode only).
                     threading.Thread(target=_probe_credit_stock,args=(pid,probe_names.get(pid,f"Probe {pid}"),temp),daemon=True).start()
-                    # USE-BY TICKET prints NOW (on pull), showing the cooked (peak) temp + a use-by clock from now.
-                    _ub=datetime.now()+timedelta(minutes=settings["use_by_minutes"]); _pt=ps.get("peak_temp") or temp
-                    threading.Thread(target=print_ticket,args=(pid,probe_names.get(pid,f"Probe {pid}"),_pt,_ub),daemon=True).start()
+                    # The use-by paper ticket no longer prints on a pull (Marcel, 5 Dec 2026: not needed).
             elif peak and peak>=count_temp and temp<pull:                    # crossed the pull line after cooking…
                 # …but crossing alone is not a pull. A bird left on a turned-DOWN rotisserie drifts down
                 # past the line and used to be credited as cooked+pulled (owner, 5 Aug: peak 79.0, "at
@@ -552,8 +550,7 @@ def check_probe_status(pid,temp):
             threading.Thread(target=_probe_credit_stock,args=(pid,_pn,temp),daemon=True).start()
             if ps["removal_timer"]: ps["removal_timer"].cancel()
             t=threading.Timer(0.5,trigger_timer_start,args=(pid,));t.daemon=True;ps["removal_timer"]=t;t.start()
-            _ub=datetime.now()+timedelta(minutes=settings["use_by_minutes"])
-            threading.Thread(target=print_ticket,args=(pid,_pn,_pk_before,_ub),daemon=True).start()
+            # use-by paper ticket on pull removed 5 Dec 2026 (Marcel: not needed)
             ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":time.time(),
                        "status":"idle","low_since_pull":None,"pull_pending_at":None,"pull_min":None})
 
@@ -1617,11 +1614,7 @@ def _cater_fire(a):
     if topic:
         try: _ntfy_push(topic,"Catering order: "+(a.get("name") or ""),msg)
         except Exception as e: print("cater ntfy:",str(e)[:100])
-    for _t in range(3):                                     # kitchen printout, retry if the printer is busy/asleep
-        try:
-            _print_order_ticket(dict(a,reason="CATERING ORDER")); print("catering order printed:",a.get("name")); return
-        except Exception as e:
-            print("cater print:",str(e)[:100]); time.sleep(20)
+    # Automatic kitchen printout removed 5 Dec 2026 (Marcel): the Orders page shows it; Print is manual.
 def _orders_refresh(cfg):
     global ORDERS_LIVE
     try:
