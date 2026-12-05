@@ -7719,9 +7719,9 @@ function renderRotLive(rot){
 // One tap answers; nothing is added until someone says so.
 function _rotAskHtml(asks){
   if(!asks||!asks.length)return '';
-  return asks.slice(-2).map(a=>'<div class="rl-ask" onclick="event.stopPropagation()"><span class="rl-ask-q">'+_mEsc(a.reason||'')+' · Row off?</span>'
-    +'<button class="rl-abtn rl-add" data-id="'+_mEsc(a.id)+'" onclick="rotAsk(this.dataset.id,true)">Add '+(a.birds||4)+'</button>'
-    +'<button class="rl-abtn rl-askno" data-id="'+_mEsc(a.id)+'" onclick="rotAsk(this.dataset.id,false)">No</button></div>').join('');
+  return asks.slice(-2).map(a=>'<div class="rl-ask" onclick="event.stopPropagation()"><span class="rl-ask-q">'+_mEsc(a.reason||'')+(a.kind==='verify'?'':' · Row off?')+'</span>'
+    +'<button class="rl-abtn rl-add" data-id="'+_mEsc(a.id)+'" onclick="rotAsk(this.dataset.id,true)">'+_mEsc(a.yes||('Add '+(a.birds||4)))+'</button>'
+    +'<button class="rl-abtn rl-askno" data-id="'+_mEsc(a.id)+'" onclick="rotAsk(this.dataset.id,false)">'+_mEsc(a.no||'No')+'</button></div>').join('');
 }
 function rotAsk(id,yes){_rotSig='';fetch('/api/rot_ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,yes:yes})}).then(r=>r.json()).then(renderRotLive).catch(()=>{});}
 // Pull log inside the stock card — a one-line "Last pulled …" summary that expands to the recent history.
@@ -7764,7 +7764,7 @@ function renderPullLog(pulls){
   if(!pulls.length){b.innerHTML=soldLine+'<div style="color:var(--muted);font-size:var(--fs-md);padding:18px 2px;text-align:center;">No pulls yet.</div>';return;}
   const days={},order=[];
   pulls.slice().reverse().forEach(p=>{const k=_pullDayKey(p.ts);if(!days[k]){days[k]=[];order.push(k);}days[k].push(p);});
-  const ADJ={row_add:'+1 row',row_remove:'\u22121 row',step:'quick adjust',set:'set count',ask_no:'not a row'};
+  const ADJ={row_add:'+1 row',row_remove:'\u22121 row',step:'quick adjust',set:'set count',ask_no:'not a row',undo:'taken back',kept:'kept'};
   b.innerHTML=soldLine+order.map(k=>{
     const list=days[k];
     const real=list.filter(p=>!p.kind||p.kind==='pull');            // day summary counts genuine pulls

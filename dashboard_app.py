@@ -525,13 +525,12 @@ def check_probe_status(pid,temp):
                     if ps["removal_timer"]: ps["removal_timer"].cancel()
                     t=threading.Timer(0.5,trigger_timer_start,args=(pid,));t.daemon=True;ps["removal_timer"]=t;t.start()
                     # PULL LOG: everything about this pull is known right here — save it before the cycle resets.
-                    # PROBE-COUNTED STOCK: confirmed pull of a cooked rod → credit one row (probe mode only),
-                    # but only if the probe saw a real cook (rise + time); otherwise ask on the dash (5 Dec 2026).
-                    _ok,_rise,_mins=_probe_credit_ok(ps.get("peak_temp"),ps.get("cycle_min"),ps.get("cycle_start"))
                     threading.Thread(target=_record_pull,args=(pid,probe_names.get(pid,f"Probe {pid}"),
-                        temp,ps.get("peak_temp"),ps.get("cook_start"),ps.get("cycle_start"),_ok),daemon=True).start()
-                    threading.Thread(target=_probe_credit_stock if _ok else _probe_ask_stock,
-                        args=(pid,probe_names.get(pid,f"Probe {pid}"),temp,_rise,_mins),daemon=True).start()
+                        temp,ps.get("peak_temp"),ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
+                    # PROBE-COUNTED STOCK: confirmed pull of a cooked rod → credit one row AT ONCE (probe mode only).
+                    # The credit is then VERIFIED for a few minutes (_pull_verify): if the same probe comes back up to
+                    # the same temperature and the rotisserie camera saw no row leave, the 4 are taken back (6 Dec 2026).
+                    threading.Thread(target=_probe_credit_stock,args=(pid,probe_names.get(pid,f"Probe {pid}"),temp,ps.get("peak_temp")),daemon=True).start()
                     # The use-by paper ticket no longer prints on a pull (Marcel, 5 Dec 2026: not needed).
             elif peak and peak>=count_temp and temp<pull:                    # crossed the pull line after cooking…
                 # …but crossing alone is not a pull. A bird left on a turned-DOWN rotisserie drifts down
@@ -552,9 +551,8 @@ def check_probe_status(pid,temp):
         # going back into the SAME cooked bird returns to about its old peak, so it must sit 5+ below it.
         if _shr=="new" and not ps["removed"] and _pk_before and _pk_before>=count_temp and temp<=_pk_before-5:
             _pn=probe_names.get(pid,f"Probe {pid}")
-            _ok,_rise,_mins=_probe_credit_ok(_pk_before,ps.get("cycle_min"),ps.get("cycle_start"))
-            threading.Thread(target=_record_pull,args=(pid,_pn,temp,_pk_before,ps.get("cook_start"),ps.get("cycle_start"),_ok),daemon=True).start()
-            threading.Thread(target=_probe_credit_stock if _ok else _probe_ask_stock,args=(pid,_pn,temp,_rise,_mins),daemon=True).start()
+            threading.Thread(target=_record_pull,args=(pid,_pn,temp,_pk_before,ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
+            threading.Thread(target=_probe_credit_stock,args=(pid,_pn,temp,_pk_before),daemon=True).start()
             if ps["removal_timer"]: ps["removal_timer"].cancel()
             t=threading.Timer(0.5,trigger_timer_start,args=(pid,));t.daemon=True;ps["removal_timer"]=t;t.start()
             # use-by paper ticket on pull removed 5 Dec 2026 (Marcel: not needed)
@@ -1022,29 +1020,17 @@ def _shadow_credit(pid,name,kind):
                         "shadow_after":round(ROT_LIVE.get("shadow",0.0),2)})
             db["shadow_credit_log"]=log[-120:]; save_data(db)
     except Exception: pass
-def _probe_credit_ok(peak,cycle_min,cycle_start):
-    # A pull only COUNTS when the probe saw a real cook on this cycle: the bird climbed at least `rise` degrees
-    # while in the probe AND the probe was in for at least `mins` minutes. A probe pulled out of a cooked bird
-    # and pushed into another cooked/warm bird reads flat and short → the dash asks instead of crediting.
-    # (5 Dec 2026: four 1-20 min double-credits in one day; owner had to adjust the count down each time.)
-    try: need_rise=float(settings.get("probe_credit_rise",10.0) or 0)
-    except (TypeError,ValueError): need_rise=10.0
-    try: need_mins=float(settings.get("probe_credit_mins",20.0) or 0)
-    except (TypeError,ValueError): need_mins=20.0
-    rise=(peak-cycle_min) if (peak is not None and cycle_min is not None) else None
-    mins=((time.time()-cycle_start)/60.0) if cycle_start else None
-    ok=(rise is None or rise>=need_rise) and (mins is None or mins>=need_mins)
-    return ok,(round(rise,1) if rise is not None else None),(round(mins) if mins is not None else None)
 def _rot_asks(): return [a for a in (db.get("rot_asks") or []) if isinstance(a,dict) and (time.time()*1000-a.get("ts",0))<4*3600*1000]   # unanswered for 4 h → gone
-def _rot_ask_add(kind,reason,pid=None,name=""):
+def _rot_ask_add(kind,reason,pid=None,name="",yes="Add 4",no="No"):
     # One open question at a time per probe (and one for "below zero"); answered on the stock card.
+    # kind "pull"/"negative": yes = add a row.  kind "verify": the row is ALREADY counted; yes = keep, no = take it back.
     bpr=_rot_cfg().get("bpr",4) or 4
     try:
         with data_lock:
-            asks=[a for a in _rot_asks() if (time.time()*1000-a.get("ts",0))<4*3600*1000]
+            asks=_rot_asks()
             if any(a.get("kind")==kind and a.get("probe")==pid for a in asks): db["rot_asks"]=asks; save_data(db); return
             asks.append({"id":"%s_%s_%d"%(kind,pid or 0,int(time.time())),"ts":int(time.time()*1000),"kind":kind,
-                         "probe":pid,"name":name,"birds":bpr,"reason":reason})
+                         "probe":pid,"name":name,"birds":bpr,"reason":reason,"yes":yes,"no":no})
             db["rot_asks"]=asks[-6:]; save_data(db)
     except Exception as e: print("rot_ask_add:",e)
 def _rot_ask_answer(aid,yes):
@@ -1052,35 +1038,151 @@ def _rot_ask_answer(aid,yes):
         asks=_rot_asks(); hit=next((a for a in asks if a.get("id")==aid),None)
         db["rot_asks"]=[a for a in asks if a.get("id")!=aid]; save_data(db)
     if not hit: return
+    kind=hit.get("kind"); bpr=hit.get("birds",4)
+    if kind=="verify":
+        if yes: _pull_note(hit.get("probe"),"kept","%s: kept"%hit.get("name"))
+        else: _pull_undo(hit.get("probe"),hit.get("name"),"taken back on the card")
+        return
     if yes:
-        rot_put_on(1,batch=(hit.get("kind")!="pull"))      # a probe pull already started its use-by timer
+        rot_put_on(1,batch=(kind!="pull"))      # a probe pull already started its use-by timer
         st=rot_state()
-        _log_stock("row_add",hit.get("birds",4),st["available"],note=("%s row confirmed"%hit.get("name")) if hit.get("kind")=="pull" else "below zero: row confirmed")
-    else:
-        try:
-            with data_lock:
-                log=db.setdefault("pull_log",[]); log.append({"ts":int(time.time()*1000),"kind":"ask_no","delta":0,
-                    "avail_after":round(ROT_LIVE.get("available",0),2),"note":("%s: not a row"%hit.get("name")) if hit.get("kind")=="pull" else "below zero: no row"})
-                db["pull_log"]=log[-300:]; save_data(db)
-        except Exception: pass
-def _probe_ask_stock(pid,name,temp,rise=None,mins=None):
-    # Pull detected but the cycle did not look like a full cook → ask on the dash instead of a silent +4.
-    if _rot_mode()!="probe": return
-    bits=[]
-    if mins is not None: bits.append("%d min"%mins)
-    if rise is not None: bits.append("+%s°"%rise)
-    _rot_ask_add("pull","%s off after %s"%(name," · ".join(bits) if bits else "a short cycle"),pid,name)
+        _log_stock("row_add",bpr,st["available"],note=("%s row confirmed"%hit.get("name")) if kind=="pull" else "below zero: row confirmed")
+    else: _pull_note(hit.get("probe"),"ask_no",("%s: not a row"%hit.get("name")) if kind=="pull" else "below zero: no row")
+def _pull_note(pid,kind,note):
     try:
         with data_lock:
-            seq=int(db.get("rotcam_credit_seq",0))+1; db["rotcam_credit_seq"]=seq
-            entry={"id":"probe_%d_%d"%(pid,int(time.time())),"num":seq,"ts":int(time.time()),"credited":False,
-                   "auto":True,"source":"probe","rows":1,"birds":_rot_cfg().get("bpr",4) or 4,"shelves":[],
-                   "reason":"%s pulled after %s min, +%s° — not counted, asked on screen"%(name,mins,rise),
-                   "avail_after":round(ROT_LIVE.get("available",0),2),"shots":[]}
-            log=list(db.get("rotcam_credit_log",[]) or []); log.append(entry); db["rotcam_credit_log"]=log[-60:]
-            save_data(db)
+            log=db.setdefault("pull_log",[]); log.append({"ts":int(time.time()*1000),"kind":kind,"probe":pid,"delta":0,
+                "avail_after":round(ROT_LIVE.get("available",0),2),"note":str(note)[:60]})
+            db["pull_log"]=log[-300:]; save_data(db)
     except Exception: pass
-def _probe_credit_stock(pid,name,temp,rise=None,mins=None):
+def _pull_undo(pid,name,why):
+    # Take a probe credit back: -birds_per_row, the pull-log row shows 0 birds, the credit trail says why.
+    bpr=_rot_cfg().get("bpr",4) or 4
+    rot_adjust(-bpr); st=rot_state()
+    _log_stock("undo",-bpr,st["available"],note="%s: %s"%(name,why))
+    try:
+        with data_lock:
+            log=db.get("pull_log",[]) or []
+            for e in reversed(log):
+                if e.get("kind") in (None,"pull") and e.get("probe")==pid and (time.time()*1000-e.get("ts",0))<15*60*1000:
+                    e["counted"]=False; e["birds"]=0; break
+            cl=db.get("rotcam_credit_log",[]) or []
+            for e in reversed(cl):
+                if e.get("source")=="probe" and e.get("id","").startswith("probe_%d_"%pid) and e.get("credited"):
+                    e["credited"]=False; e["reason"]=(e.get("reason","")+" → taken back: "+why)[:200]; break
+            db["pull_log"]=log; db["rotcam_credit_log"]=cl; save_data(db)
+    except Exception: pass
+
+# ── PULL VERIFY (6 Dec 2026) ─────────────────────────────────────────────────────────────────────────────
+# The stock credit stays as fast as it is (Marcel: "I don't want the stock count to take any longer"). What is
+# new is a check AFTER the credit, for ~4 minutes:
+#   PROBE  — the same probe comes back up to about its old temperature → it was pulled out and re-seated in the
+#            same bird ("reseat"). Goes cold / into a much cooler bird → a real pull ("away"). In between (the
+#            probe from the top row goes into the 3rd row, which can already be hot) → "unsure".
+#   CAMERA — the rotisserie camera (ch 8) is buffered every 10 s on the Lenovo; one Gemini call compares the frame
+#            from 2 min BEFORE the pull with one 1 min AFTER: fewer loaded rows, or a different top row → "fewer".
+#            Same rows → "same". No camera / blocked → None.
+#   DECISION  reseat+same → take the 4 back automatically.   reseat+None, unsure+same → ask Keep / Take back.
+#             anything with "fewer", "away", or unsure+None → keep (what the dash does today).
+# The camera never adds stock on its own; it only confirms or questions what the probes saw.
+_ROTBUF=[]; _ROTBUF_LOCK=threading.Lock()
+def _pv_cfg():
+    return {"on":bool(settings.get("pull_verify",True)),"cam":str(settings.get("rot_cam_id") or "dca23f9f"),
+            "window":float(settings.get("pull_verify_mins",4) or 4)*60,"reseat_below":float(settings.get("pull_reseat_deg",3) or 3),
+            "away_below":float(settings.get("pull_away_deg",25) or 25),"cam_after":float(settings.get("pull_cam_after_secs",60) or 60)}
+def _rotbuf_loop():
+    # keep the last ~10 min of rotisserie-camera frames while any probe is reporting (oven in use)
+    while True:
+        try:
+            c=_pv_cfg(); cam=_cam_by_id(c["cam"]) if c["on"] else None
+            with probe_lock: busy=any(v is not None for v in probe_temps.values())
+            if cam and busy:
+                jpeg,err=_snap_from(cam,timeout=8)
+                if jpeg:
+                    with _ROTBUF_LOCK:
+                        _ROTBUF.append((time.time(),jpeg))
+                        while _ROTBUF and (time.time()-_ROTBUF[0][0])>660: _ROTBUF.pop(0)
+        except Exception as e: print("rotbuf:",e)
+        time.sleep(10)
+def _rotbuf_at(t):
+    with _ROTBUF_LOCK: fr=[f for f in _ROTBUF if f[0]<=t]
+    return fr[-1][1] if fr else None
+_PV_PROMPT=("Two photos of the same 6-row rotisserie oven, BEFORE and AFTER, about three minutes apart. "
+    "Rows are counted from the top. A loaded row holds whole chickens on a spit; an empty row shows only the bare rack. "
+    "Answer with JSON only: {\"before\":<loaded rows in BEFORE>,\"after\":<loaded rows in AFTER>,"
+    "\"top_changed\":<true if the chickens in the top loaded row of AFTER are not the same birds as the top loaded row of BEFORE (paler, less cooked, or a different row moved up), else false>,"
+    "\"blocked\":<true if either view is blocked by a person or door>}")
+def _pv_camera(before,after):
+    # One Gemini call with both frames. Returns "fewer", "same" or None.
+    if not (before and after): return None
+    cfg=_rotcam_cfg(); key=(cfg.get("gemini_key") or "").strip()
+    if not key: return None
+    try:
+        import base64 as _b64
+        _gem_count_call()
+        model=(cfg.get("model") or "gemini-2.5-flash").strip()
+        gencfg={"temperature":0,"maxOutputTokens":80}
+        if "2.5" in model or "thinking" in model.lower(): gencfg["thinkingConfig"]={"thinkingBudget":0}
+        body={"contents":[{"parts":[{"text":_PV_PROMPT},{"text":"BEFORE:"},
+              {"inline_data":{"mime_type":"image/jpeg","data":_b64.b64encode(_downscale_jpeg(before,800)).decode()}},{"text":"AFTER:"},
+              {"inline_data":{"mime_type":"image/jpeg","data":_b64.b64encode(_downscale_jpeg(after,800)).decode()}}]}],
+              "generationConfig":gencfg}
+        url="https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"%(model,urllib.parse.quote(key))
+        req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={"Content-Type":"application/json"})
+        with urllib.request.urlopen(req,timeout=40,context=SSL_CTX) as r: data=json.loads(r.read().decode())
+        txt="".join(p.get("text","") for p in (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []) if isinstance(p,dict))
+        m=re.search(r"\{.*\}",txt,re.S)
+        if not m: return None
+        j=json.loads(m.group())
+        if j.get("blocked"): return None
+        b=int(j.get("before")); a=int(j.get("after"))
+        return "fewer" if (a<b or bool(j.get("top_changed"))) else "same"
+    except Exception as e:
+        print("pull_verify cam:",e); return None
+def _pv_decide(probe,cam):
+    if probe=="reseat" and cam=="same": return "undo"
+    if (probe=="reseat" and cam is None) or (probe=="unsure" and cam=="same"): return "ask"
+    return "keep"
+def _pv_run(pid,name,peak,t0,read,now=time.time,sleep=time.sleep,before=None,grab=None,camera=None):
+    # read() → current probe temp or None; grab() → fresh after-frame; camera(before,after) → fewer/same/None.
+    # "reseat" is sticky: once the probe is back within reseat_below of its old peak, that is what happened.
+    # "away" = it read cold (or went silent/docked) at some point and never came back up. Else "unsure".
+    c=_pv_cfg(); reseat=False; low=False; cam=None; cam_done=False; hi=None
+    first=read()      # the reading that confirmed the pull (probes report ~1/min) — judge only what comes AFTER it
+    while now()-t0<c["window"]:
+        t=read()
+        if t==first and not cam_done and now()-t0<c["cam_after"]: sleep(5); continue   # nothing new yet
+        if t!=first and (t is None or (peak is not None and t<=peak-c["away_below"])): low=True
+        if t is not None and t!=first:
+            hi=t if hi is None else max(hi,t)
+            if peak is not None and t>=peak-c["reseat_below"]: reseat=True
+        if not cam_done and now()-t0>=c["cam_after"]:
+            cam_done=True
+            try: cam=camera(before,grab()) if (camera and grab) else None
+            except Exception: cam=None
+        if reseat and cam_done: break        # the question is settled; nothing is waiting on the rest of the window
+        sleep(5)
+    probe="reseat" if reseat else ("away" if low else ("unsure" if hi is not None else "nodata"))   # nodata → keep
+    return probe,cam,_pv_decide(probe,cam),hi
+def _pull_verify(pid,name,peak,t0):
+    if not _pv_cfg()["on"] or _rot_mode()!="probe": return
+    c=_pv_cfg(); cam=_cam_by_id(c["cam"]); before=_rotbuf_at(t0-120) if cam else None
+    def read():
+        with probe_lock: return probe_temps.get(pid)
+    def grab():
+        jpeg,err=_snap_from(cam,timeout=8); return jpeg or _rotbuf_at(time.time())
+    try: probe,camr,decision,hi=_pv_run(pid,name,peak,t0,read,before=before,grab=grab if cam else None,camera=_pv_camera if cam else None)
+    except Exception as e: print("pull_verify:",e); return
+    why="probe back to %s° (was %s°), camera: %s"%(hi,peak,camr or "no check")
+    if decision=="undo": _pull_undo(pid,name,"re-seated — "+why)
+    elif decision=="ask": _rot_ask_add("verify","%s re-seated?"%name,pid,name,yes="Keep 4",no="Take back 4")
+    try:
+        with data_lock:
+            log=list(db.get("pull_verify_log",[]) or []); log.append({"ts":int(time.time()),"probe":pid,"name":name,"peak":peak,
+                "hi":hi,"probe_says":probe,"camera":camr,"decision":decision})
+            db["pull_verify_log"]=log[-100:]; save_data(db)
+    except Exception: pass
+def _probe_credit_stock(pid,name,temp,peak=None):
     # Experimental probe-counting: called (in a thread) when a probe was detected pulled after cooking.
     # Adds one row (birds_per_row) of cooked chickens to available and logs it in the same credit trail
     # the camera uses, so the on-screen log shows exactly what happened.
@@ -1099,6 +1201,7 @@ def _probe_credit_stock(pid,name,temp,rise=None,mins=None):
             log=list(db.get("rotcam_credit_log",[]) or []); log.append(entry); db["rotcam_credit_log"]=log[-60:]
             save_data(db)
     except Exception: pass
+    threading.Thread(target=_pull_verify,args=(pid,name,peak,time.time()),daemon=True).start()
 
 # ── LIVE FRIED-CHICKEN STOCK (whole pieces; 18/batch, ~15 min) ──
 DEFAULT_FRIED_MAP={"2 PCS FRIED CHICKEN PACK|Regular":2,"3 PCS FRIED CHICKEN PACK|Regular":3,"2 PCS PACK SPECIAL|Regular":2}
@@ -14279,6 +14382,7 @@ if __name__=="__main__":
         threading.Thread(target=prodoff_auto_loop,daemon=True).start()
     threading.Thread(target=self_update_loop,daemon=True).start()                 # pull our own updates (no-op off the server)
     threading.Thread(target=rfx_poll_loop,daemon=True).start()
+    threading.Thread(target=_rotbuf_loop,daemon=True).start()   # rotisserie-camera buffer for the pull verify
     threading.Thread(target=dock_watch_loop,daemon=True).start()                   # camera look at the probe docks while a probe is quiet                     # ThermoWorks RFX cloud probes (only acts when probe_source=='rfx')
     threading.Thread(target=clock_guard_loop,daemon=True).start()                  # ORDERMATE booted 37 min fast → probe readings all "stale"; keeps the clock honest
     threading.Thread(target=photo_restore_once,daemon=True).start()                # one-shot: pull task_photos from the old server after a migration (gated on a db key)
