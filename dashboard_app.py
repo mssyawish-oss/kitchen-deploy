@@ -957,17 +957,11 @@ def rot_adjust(delta):
 def rot_set(v):
     with rot_lock: _rot_reset_if_needed();ROT_LIVE["available"]=max(0.0,float(v));ROT_LIVE["shadow"]=max(0.0,float(v))
     _rot_save()
-_ROT_NEG_ASKED=[False]   # one "below zero" question per dip under zero
 def rot_deduct(birds,oids):
     with rot_lock:
         _rot_reset_if_needed();ROT_LIVE["available"]=ROT_LIVE["available"]-birds;ROT_LIVE["shadow"]=ROT_LIVE.get("shadow",0.0)-birds   # sales hit BOTH counts identically
         ROT_LIVE["sold_today"]+=birds;ROT_LIVE["seen"].extend(oids);ROT_LIVE["seen"]=ROT_LIVE["seen"][-3000:]
-        neg=ROT_LIVE["available"]<0
     _rot_save()
-    # Sold more than the dash knows about → a row must have come off uncounted (unprobed bottom rows). Ask once.
-    if neg and not _ROT_NEG_ASKED[0] and _rot_mode()=="probe":
-        _ROT_NEG_ASKED[0]=True; _rot_ask_add("negative","Count below zero",None,"")
-    elif not neg: _ROT_NEG_ASKED[0]=False
 def _shadow_cfg():
     return {"band":float(settings.get("shadow_band",74.0) or 74.0),
             "drop":float(settings.get("shadow_drop",8.0) or 8.0),
