@@ -1745,7 +1745,41 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   /* (slide-in drawer rules live in the 820px block above — they already cover this width) */
 }
 /* ── Live orders board (KDS mirror) ── */
-.orders-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-content:start;}
+/* ── Orders page, Square KDS look (Marcel 5 Dec 2026): 5 x 2 fixed cards, 10 at a time, items scroll inside the card ── */
+#page-orders.active{display:flex;flex-direction:column;background:#e4e5e9;}
+#page-orders .page-header{flex:none;border-bottom-color:#cfd1d7;}
+#page-orders .page-title{color:#16181d;}
+#page-orders #orders-count{color:#5b6068!important;}
+#page-orders .ord-seg{background:#fff;border-color:#cfd1d7;}
+#page-orders .ord-seg button{color:#3a3f48;}
+#page-orders .ord-seg button.on{color:#0b0c10;}
+#page-orders .empty-state div{color:#3a3f48!important;}
+.orders-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:calc(50% - 5px);gap:10px;align-content:start;overflow-y:auto;}
+@media(max-width:1180px){.orders-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:340px;}}
+.kd{background:#fff;border-radius:8px;display:flex;flex-direction:column;min-height:0;overflow:hidden;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1a1c20;box-shadow:0 1px 2px rgba(0,0,0,.14);}
+.kd-h{background:#f2f2f4;padding:9px 12px 7px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex:none;}
+.kd-h .l{min-width:0;flex:1;}
+.kd-n{font-size:21px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kd-t{font-size:13px;color:#646973;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kd-s{font-size:13px;color:#646973;flex:none;text-align:right;margin-top:4px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kd-ft{display:flex;align-items:center;gap:8px;padding:7px 12px 2px;font-size:15px;font-weight:600;color:#2a2d33;flex:none;}
+.kd-ft:before,.kd-ft:after{content:"";flex:1;border-top:1px solid #cfd1d7;}
+.kd-when{flex:none;padding:7px 12px 0;font-size:14px;font-weight:700;color:#8a5a00;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;}
+.kd-pill{font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;color:#fff;background:#16a34a;}
+.kd-pill.no{background:#ef4444;}
+.kd-sub{flex:none;padding:3px 12px 0;font-size:13px;color:#646973;}
+.kd-i{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 12px 6px;-webkit-overflow-scrolling:touch;}
+.kd-i .it{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:8px;padding:7px 0;border-bottom:1px solid #ececef;font-size:16px;font-weight:600;text-transform:uppercase;line-height:1.25;}
+.kd-i .it:last-child{border-bottom:0;}
+.kd-i .it .m{grid-column:2;font-size:14px;font-weight:500;color:#5b6068;margin-top:3px;}
+.kd-i .it .nt{grid-column:2;font-size:14px;font-weight:500;color:#5b6068;font-style:italic;text-transform:none;margin-top:3px;}
+.kd-note{font-size:13.5px;color:#5b6068;font-style:italic;padding:6px 0 2px;}
+.kd-f{flex:none;padding:8px 10px 10px;display:flex;gap:8px;align-items:center;}
+.kd-f .tot{font-size:14px;color:#5b6068;flex:none;min-width:52px;}
+.kd-f button{flex:1;background:#ececef;border:0;border-radius:8px;padding:10px;font-size:15px;font-weight:600;color:#1a1c20;cursor:pointer;font-family:inherit;}
+.kd-f button.sec{flex:0 0 auto;padding:10px 14px;}
+.kd.cater .kd-h{background:#fdebc8;}
+.kd.unpaid .kd-h{background:#fbdcdc;}
 .ord-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 13px;display:flex;flex-direction:column;box-shadow:var(--shadow);}
 .ord-card.sched{border-color:var(--amber-dim);}
 .ord-seg{display:inline-flex;border:1px solid var(--border2);border-radius:10px;overflow:hidden;margin-left:14px;}
@@ -9127,6 +9161,23 @@ function _ordCaterCard(o){
   return '<div class="oc-card'+(paid?'':' unpaid')+'"><div class="oc-top"><div class="oc-name">'+_mEsc(o.cust||o.name||'')+'</div><span class="oc-paid '+(paid?'ok">PAID':'no">NOT PAID'+((o.due_amt||0)>0?' $'+(+o.due_amt).toFixed(2):''))+'</span></div>'+when+
     '<div class="oc-sub">'+sub.join('  ·  ')+'</div>'+(o.note?'<div class="oc-note">'+_mEsc(o.note)+'</div>':'')+_ordItemsHtml(o.items,'ord-items')+
     '<div class="ord-foot"><span class="ord-total">$'+(o.total||0).toFixed(2)+'</span><span>'+(o.manual?'<button class="oc-btn" onclick="openCaterEdit(\''+o.id+'\')">Edit</button>':'')+'<button class="ord-print" style="margin-left:6px;" onclick="printOrder(\''+o.id+'\',this)">Print</button></span></div></div>';}
+// Square KDS style cards (Marcel 5 Dec 2026): name + time + source on a grey band, fulfilment divider, items scroll inside.
+function _kdFt(o){if(o.ftype==='DELIVERY')return 'Delivery';const s=(o.src||'').toLowerCase();if(o.sched||o._c||s.includes('online')||s.includes('uber')||s.includes('doordash')||s.includes('menulog'))return 'Pickup';return 'Takeaway';}
+function _kdAgo(iso){if(!iso)return'';const t=new Date(iso).getTime();if(isNaN(t))return'';const m=Math.max(0,Math.floor((Date.now()-t)/60000));if(m<1)return 'just now';if(m<60)return m+' min ago';const h=Math.floor(m/60);if(h<48)return h+' hr ago';return Math.floor(h/24)+' days ago';}
+function _kdItems(items){return (items||[]).map(it=>'<div class="it"><span>'+(it.q||1)+'</span><span>'+_mEsc(it.n||'')+'</span>'+(it.mods||[]).map(m=>'<span class="m">'+_mEsc(m)+'</span>').join('')+(it.note?'<span class="nt">'+_mEsc(it.note)+'</span>':'')+'</div>').join('');}
+function _kdCard(o,cfg){
+  cfg=cfg||{};const cat=!!o._c,d=o.due?new Date(o.due):null,hasDue=d&&!isNaN(d),unpaid=o.paid===false;
+  const cr=o.created?new Date(o.created):null,made=(cr&&!isNaN(cr))?(_t12(cr)+', '+_kdAgo(o.created)):'';
+  const src=o.manual?'In-store':_mEsc(o.src||'');
+  let top='<div class="kd-h"><div class="l"><div class="kd-n">'+_mEsc(o.cust||o.name||'')+'</div>'+(made?'<div class="kd-t">'+made+'</div>':'')+
+    ((!cat&&o.sched&&hasDue)?'<div class="kd-t">Prepare by '+_mEsc(_ordDue(o.due))+'</div>':'')+'</div><div class="kd-s">'+src+'</div></div>';
+  let when='';
+  if(cat)when='<div class="kd-when"><span>'+(o.ftype==='DELIVERY'?'DELIVERY':'PICKUP')+' · '+(hasDue?(_ocDay(d)+' · '+_ocTime(d)):'No pickup time')+'</span><span class="kd-pill'+(unpaid?' no">NOT PAID'+((o.due_amt||0)>0?' $'+(+o.due_amt).toFixed(2):''):'">PAID')+'</span></div>';
+  else{const b=[];if(o.cater)b.push('CATERING');if((o.birds||0)>=(cfg.min_birds||4))b.push(o.birds+' CHICKENS');if(unpaid)b.push('<span class="kd-pill no">NOT PAID</span>');if(b.length)when='<div class="kd-when">'+b.join(' · ')+'</div>';}
+  const sub=[];if(cat){if(o.phone)sub.push(_mEsc(o.phone));if(o.addr)sub.push(_mEsc(o.addr));if(!o.manual&&o.cust&&o.cust!==o.name)sub.push(_mEsc(o.name));}
+  const items='<div class="kd-i">'+(o.note?'<div class="kd-note">'+_mEsc(o.note)+'</div>':'')+_kdItems(o.items)+'</div>';
+  const foot='<div class="kd-f"><span class="tot">$'+(o.total||0).toFixed(2)+'</span>'+(o.manual?'<button class="sec" onclick="openCaterEdit(\''+o.id+'\')">Edit</button>':'')+'<button onclick="printOrder(\''+o.id+'\',this)">Print</button></div>';
+  return '<div class="kd'+(cat||o.cater?' cater':'')+(unpaid?' unpaid':'')+'">'+top+'<div class="kd-ft">'+_kdFt(o)+'</div>'+when+(sub.length?'<div class="kd-sub">'+sub.join('  ·  ')+'</div>':'')+items+foot+'</div>';}
 function renderOrdersPage(){
   const grid=document.getElementById('orders-grid'),empty=document.getElementById('orders-empty'),cnt=document.getElementById('orders-count');if(!grid)return;
   const cids=new Set((_ordersData.cater||[]).map(o=>o.id));
@@ -9143,18 +9194,7 @@ function renderOrdersPage(){
   const et=empty&&empty.querySelector('div');if(et)et.textContent=_ordView==='cater'?'No catering orders':'No open orders';
   if(!list.length){grid.innerHTML='';if(empty)empty.style.display='';return;}
   if(empty)empty.style.display='none';
-  grid.innerHTML=list.map(o=>{
-    if(o._c)return _ordCaterCard(o);
-    const big=(!!o.cater)||((o.birds||0)>=(cfg.min_birds||4))||(cfg.min_total>0&&o.total>=cfg.min_total)||(cfg.min_items>0&&o.icount>=cfg.min_items);
-    const tags=[];
-    if(o.cater)tags.push('<span class="ord-tag sched">CATERING</span>');
-    if((o.birds||0)>=(cfg.min_birds||4))tags.push('<span class="ord-tag sched">'+o.birds+' CHICKENS</span>');
-    if(o.sched)tags.push('<span class="ord-tag sched">PRE-ORDER</span>');
-    if(o.sched&&o.due)tags.push('<span class="ord-tag due">DUE '+_ordDue(o.due)+'</span>');
-    if(o.src)tags.push('<span class="ord-tag src">'+_mEsc(o.src)+'</span>');
-    if(o.paid===false)tags.push('<span class="ord-tag" style="background:#ef4444;color:#fff;">NOT PAID</span>');
-    return '<div class="ord-card'+(o.sched?' sched':'')+(big?' big':'')+'"><div class="ord-head"><span class="ord-name">'+_mEsc(o.name||'')+'</span><span class="ord-time">'+_ordAgo(o.created)+'</span></div>'+(tags.length?'<div class="ord-tags">'+tags.join('')+'</div>':'')+_ordItemsHtml(o.items,'ord-items')+'<div class="ord-foot"><span class="ord-total">$'+(o.total||0).toFixed(2)+'</span><button class="ord-print" onclick="printOrder(\''+o.id+'\',this)">Print</button></div></div>';
-  }).join('');
+  grid.innerHTML=list.map(o=>_kdCard(o,cfg)).join('');
 }
 // ── In-store catering picker + details form ──
 let _cpRows=[],_cpSel=null;
