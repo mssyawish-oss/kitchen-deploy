@@ -110,7 +110,7 @@ probe_temps={1:None,2:None,3:None,4:None}
 probe_names={1:"Probe 1",2:"Probe 2",3:"Probe 3",4:"Probe 4"}
 probe_lock=threading.Lock()
 settings={"cooked_temp":80.0,"almost_temp":70.0,"overdone_temp":90.0,"use_by_minutes":90,"quality_minutes":90,"printer_ip":"192.168.0.151","bbq_drop_minutes":70,"fried_drop_minutes":15,"bbq_pieces":4,"fried_pieces":18,"probe_pull_temp":60.0,"probe_count_temp":75.0,"probe_confirm_secs":15,"probe_pull_drop":12.0,"probe_pull_rate":3.0,"probe_offline_mins":10,"standby_steady":True,"standby_after_secs":60,"shadow_band":74.0,"shadow_drop":8.0,"shadow_climb":6.0,"shadow_floor":45.0,"probe_silent_secs":90,"probe_out_on":True,"probe_out_spread":1.0,"probe_out_mins":10,"probe_out_steady":0.5,"probe_out_min":12.0,"probe_out_max":38.0,"probe_hot_c":45.0,"probe_flat_pct":10}
-probe_state={i:{"status":"idle","alerted":False,"printed":False,"peak_temp":None,"removed":False,"removal_timer":None,"cook_start":None,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"last_val":None,"last_change_at":0.0} for i in range(1,5)}
+probe_state={i:{"status":"idle","alerted":False,"printed":False,"peak_temp":None,"removed":False,"removal_timer":None,"cook_start":None,"cycle_min":None,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"last_val":None,"last_change_at":0.0} for i in range(1,5)}
 SERVER_BOOT_ID=int(time.time())   # changes on every (re)start → clients watching this auto-reload when the server comes back, so a restart on ONE device clears the "update ready" bar + loads new code on ALL devices
 state_lock=threading.Lock()
 data_lock=threading.Lock()
@@ -336,7 +336,7 @@ def _read_day(kind,day):
             except Exception: pass
     return out
 
-def _record_pull(pid,name,pull_temp,peak_temp,cook_start,cycle_start):
+def _record_pull(pid,name,pull_temp,peak_temp,cook_start,cycle_start,counted=True):
     # One row per confirmed probe pull, so the owner can see when the last row came off, how hot it got,
     # what it read when pulled, and how long it was on. Kept newest-last, capped.
     now=time.time()
@@ -346,7 +346,7 @@ def _record_pull(pid,name,pull_temp,peak_temp,cook_start,cycle_start):
     entry={"ts":int(now*1000),"probe":pid,"name":name,
            "pull_temp":round(pull_temp,1) if pull_temp is not None else None,
            "peak_temp":round(peak_temp,1) if peak_temp is not None else None,
-           "total_mins":total_mins,"hot_mins":hot_mins,"birds":bpr,"oven_avg":_oven_avg(cycle_start)}
+           "total_mins":total_mins,"hot_mins":hot_mins,"birds":bpr if counted else 0,"counted":bool(counted),"oven_avg":_oven_avg(cycle_start)}
     try:
         with data_lock:
             log=db.setdefault("pull_log",[]); log.append(entry); db["pull_log"]=log[-300:]; save_data(db)
@@ -442,7 +442,7 @@ def check_probe_status(pid,temp):
             # ALSO cold (below the pull temp); otherwise a plateau mid-cook wiped peak/printed/removed,
             # double-logging the cook and re-arming the stock credit.
             if _lca and (_now-_lca)>(900 if _rfx_saver() else 60) and temp<float(settings.get("probe_pull_temp",60)):
-                ps.update({"peak_temp":None,"printed":False,"cook_start":None,"cycle_start":None,"removed":False,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"alerted":False,"status":"idle"})
+                ps.update({"peak_temp":None,"printed":False,"cook_start":None,"cycle_start":None,"cycle_min":None,"removed":False,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"alerted":False,"status":"idle"})
                 ps["hist"]=[]                       # drop the old trail too, or the ETA projects off a dead cook
                 if ps.get("removal_timer"):
                     try: ps["removal_timer"].cancel()
@@ -505,9 +505,12 @@ def check_probe_status(pid,temp):
             # changing when a new row starts being tracked
             rebound=(lo is not None and lo<count_temp and temp>=lo+10 and temp<count_temp)
             if temp<rearm_below or rebound:
-                ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":None,"status":"idle","low_since_pull":None});ns="idle"
+                ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":None,"cycle_min":None,"status":"idle","low_since_pull":None});ns="idle"
         confirm_secs=settings.get("probe_confirm_secs",15) or 15
         peak=ps["peak_temp"]
+        # CYCLE LOW: the lowest reading this cycle BEFORE the bird reached the count temp. Frozen once cooked, so
+        # the fall after a pull never drags it down. peak-cycle_min = how far the probe actually saw THIS bird climb.
+        if ps.get("cycle_min") is None or ((peak is None or peak<count_temp) and temp<ps["cycle_min"]): ps["cycle_min"]=temp
         # CONFIRMATION WINDOW: when the reading first drops below pull temp after cooking, DON'T count yet —
         # start a ~15s window. If the temp climbs back up within it, the probe was just pulled out and
         # repositioned in the SAME bird (staff re-seat it for a better reading), so it's cancelled. Only when
@@ -522,10 +525,13 @@ def check_probe_status(pid,temp):
                     if ps["removal_timer"]: ps["removal_timer"].cancel()
                     t=threading.Timer(0.5,trigger_timer_start,args=(pid,));t.daemon=True;ps["removal_timer"]=t;t.start()
                     # PULL LOG: everything about this pull is known right here — save it before the cycle resets.
+                    # PROBE-COUNTED STOCK: confirmed pull of a cooked rod → credit one row (probe mode only),
+                    # but only if the probe saw a real cook (rise + time); otherwise ask on the dash (5 Dec 2026).
+                    _ok,_rise,_mins=_probe_credit_ok(ps.get("peak_temp"),ps.get("cycle_min"),ps.get("cycle_start"))
                     threading.Thread(target=_record_pull,args=(pid,probe_names.get(pid,f"Probe {pid}"),
-                        temp,ps.get("peak_temp"),ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
-                    # PROBE-COUNTED STOCK: confirmed pull of a cooked rod → credit one row (probe mode only).
-                    threading.Thread(target=_probe_credit_stock,args=(pid,probe_names.get(pid,f"Probe {pid}"),temp),daemon=True).start()
+                        temp,ps.get("peak_temp"),ps.get("cook_start"),ps.get("cycle_start"),_ok),daemon=True).start()
+                    threading.Thread(target=_probe_credit_stock if _ok else _probe_ask_stock,
+                        args=(pid,probe_names.get(pid,f"Probe {pid}"),temp,_rise,_mins),daemon=True).start()
                     # The use-by paper ticket no longer prints on a pull (Marcel, 5 Dec 2026: not needed).
             elif peak and peak>=count_temp and temp<pull:                    # crossed the pull line after cooking…
                 # …but crossing alone is not a pull. A bird left on a turned-DOWN rotisserie drifts down
@@ -546,12 +552,13 @@ def check_probe_status(pid,temp):
         # going back into the SAME cooked bird returns to about its old peak, so it must sit 5+ below it.
         if _shr=="new" and not ps["removed"] and _pk_before and _pk_before>=count_temp and temp<=_pk_before-5:
             _pn=probe_names.get(pid,f"Probe {pid}")
-            threading.Thread(target=_record_pull,args=(pid,_pn,temp,_pk_before,ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
-            threading.Thread(target=_probe_credit_stock,args=(pid,_pn,temp),daemon=True).start()
+            _ok,_rise,_mins=_probe_credit_ok(_pk_before,ps.get("cycle_min"),ps.get("cycle_start"))
+            threading.Thread(target=_record_pull,args=(pid,_pn,temp,_pk_before,ps.get("cook_start"),ps.get("cycle_start"),_ok),daemon=True).start()
+            threading.Thread(target=_probe_credit_stock if _ok else _probe_ask_stock,args=(pid,_pn,temp,_rise,_mins),daemon=True).start()
             if ps["removal_timer"]: ps["removal_timer"].cancel()
             t=threading.Timer(0.5,trigger_timer_start,args=(pid,));t.daemon=True;ps["removal_timer"]=t;t.start()
             # use-by paper ticket on pull removed 5 Dec 2026 (Marcel: not needed)
-            ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":time.time(),
+            ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":time.time(),"cycle_min":temp,
                        "status":"idle","low_since_pull":None,"pull_pending_at":None,"pull_min":None})
 
 def _rfx_saver():
@@ -935,6 +942,7 @@ def rot_state():
                 "rows_cooking":ROTCAM.get("cooking",0),"cam":bool((db.get("rotcam_config") or {}).get("enabled")),"cam_err":ROTCAM.get("error",""),"levels":ROTCAM.get("levels",""),"done":ROTCAM.get("done",""),"cpat":ROTCAM.get("cooking_pat",""),
                 "mode":_rot_mode(),   # "camera" or "probe" — which method is currently crediting stock
                 "credit_log":(db.get("rotcam_credit_log",[]) or [])[-12:],   # credit audit trail (newest last) for the on-screen log + debug shots
+                "asks":_rot_asks(),   # open "add 4?" questions (pull that did not look like a full cook / count below zero)
                 "pulls":[e for e in (db.get("pull_log",[]) or []) if e.get("kind") in (None,"pull","row_add")][-15:]}   # card line + stale-warning: real stock arrivals only, adjustments excluded
 def rot_put_on(rows,batch=True):   # a finished row went into the warmer → add straight to available
     # batch=False when the caller's event ALREADY started a use-by timer (a probe pull calls both
@@ -951,11 +959,17 @@ def rot_adjust(delta):
 def rot_set(v):
     with rot_lock: _rot_reset_if_needed();ROT_LIVE["available"]=max(0.0,float(v));ROT_LIVE["shadow"]=max(0.0,float(v))
     _rot_save()
+_ROT_NEG_ASKED=[False]   # one "below zero" question per dip under zero
 def rot_deduct(birds,oids):
     with rot_lock:
         _rot_reset_if_needed();ROT_LIVE["available"]=ROT_LIVE["available"]-birds;ROT_LIVE["shadow"]=ROT_LIVE.get("shadow",0.0)-birds   # sales hit BOTH counts identically
         ROT_LIVE["sold_today"]+=birds;ROT_LIVE["seen"].extend(oids);ROT_LIVE["seen"]=ROT_LIVE["seen"][-3000:]
+        neg=ROT_LIVE["available"]<0
     _rot_save()
+    # Sold more than the dash knows about → a row must have come off uncounted (unprobed bottom rows). Ask once.
+    if neg and not _ROT_NEG_ASKED[0] and _rot_mode()=="probe":
+        _ROT_NEG_ASKED[0]=True; _rot_ask_add("negative","Count below zero",None,"")
+    elif not neg: _ROT_NEG_ASKED[0]=False
 def _shadow_cfg():
     return {"band":float(settings.get("shadow_band",74.0) or 74.0),
             "drop":float(settings.get("shadow_drop",8.0) or 8.0),
@@ -1008,7 +1022,65 @@ def _shadow_credit(pid,name,kind):
                         "shadow_after":round(ROT_LIVE.get("shadow",0.0),2)})
             db["shadow_credit_log"]=log[-120:]; save_data(db)
     except Exception: pass
-def _probe_credit_stock(pid,name,temp):
+def _probe_credit_ok(peak,cycle_min,cycle_start):
+    # A pull only COUNTS when the probe saw a real cook on this cycle: the bird climbed at least `rise` degrees
+    # while in the probe AND the probe was in for at least `mins` minutes. A probe pulled out of a cooked bird
+    # and pushed into another cooked/warm bird reads flat and short → the dash asks instead of crediting.
+    # (5 Dec 2026: four 1-20 min double-credits in one day; owner had to adjust the count down each time.)
+    try: need_rise=float(settings.get("probe_credit_rise",10.0) or 0)
+    except (TypeError,ValueError): need_rise=10.0
+    try: need_mins=float(settings.get("probe_credit_mins",20.0) or 0)
+    except (TypeError,ValueError): need_mins=20.0
+    rise=(peak-cycle_min) if (peak is not None and cycle_min is not None) else None
+    mins=((time.time()-cycle_start)/60.0) if cycle_start else None
+    ok=(rise is None or rise>=need_rise) and (mins is None or mins>=need_mins)
+    return ok,(round(rise,1) if rise is not None else None),(round(mins) if mins is not None else None)
+def _rot_asks(): return [a for a in (db.get("rot_asks") or []) if isinstance(a,dict) and (time.time()*1000-a.get("ts",0))<4*3600*1000]   # unanswered for 4 h → gone
+def _rot_ask_add(kind,reason,pid=None,name=""):
+    # One open question at a time per probe (and one for "below zero"); answered on the stock card.
+    bpr=_rot_cfg().get("bpr",4) or 4
+    try:
+        with data_lock:
+            asks=[a for a in _rot_asks() if (time.time()*1000-a.get("ts",0))<4*3600*1000]
+            if any(a.get("kind")==kind and a.get("probe")==pid for a in asks): db["rot_asks"]=asks; save_data(db); return
+            asks.append({"id":"%s_%s_%d"%(kind,pid or 0,int(time.time())),"ts":int(time.time()*1000),"kind":kind,
+                         "probe":pid,"name":name,"birds":bpr,"reason":reason})
+            db["rot_asks"]=asks[-6:]; save_data(db)
+    except Exception as e: print("rot_ask_add:",e)
+def _rot_ask_answer(aid,yes):
+    with data_lock:
+        asks=_rot_asks(); hit=next((a for a in asks if a.get("id")==aid),None)
+        db["rot_asks"]=[a for a in asks if a.get("id")!=aid]; save_data(db)
+    if not hit: return
+    if yes:
+        rot_put_on(1,batch=(hit.get("kind")!="pull"))      # a probe pull already started its use-by timer
+        st=rot_state()
+        _log_stock("row_add",hit.get("birds",4),st["available"],note=("%s row confirmed"%hit.get("name")) if hit.get("kind")=="pull" else "below zero: row confirmed")
+    else:
+        try:
+            with data_lock:
+                log=db.setdefault("pull_log",[]); log.append({"ts":int(time.time()*1000),"kind":"ask_no","delta":0,
+                    "avail_after":round(ROT_LIVE.get("available",0),2),"note":("%s: not a row"%hit.get("name")) if hit.get("kind")=="pull" else "below zero: no row"})
+                db["pull_log"]=log[-300:]; save_data(db)
+        except Exception: pass
+def _probe_ask_stock(pid,name,temp,rise=None,mins=None):
+    # Pull detected but the cycle did not look like a full cook → ask on the dash instead of a silent +4.
+    if _rot_mode()!="probe": return
+    bits=[]
+    if mins is not None: bits.append("%d min"%mins)
+    if rise is not None: bits.append("+%s°"%rise)
+    _rot_ask_add("pull","%s off after %s"%(name," · ".join(bits) if bits else "a short cycle"),pid,name)
+    try:
+        with data_lock:
+            seq=int(db.get("rotcam_credit_seq",0))+1; db["rotcam_credit_seq"]=seq
+            entry={"id":"probe_%d_%d"%(pid,int(time.time())),"num":seq,"ts":int(time.time()),"credited":False,
+                   "auto":True,"source":"probe","rows":1,"birds":_rot_cfg().get("bpr",4) or 4,"shelves":[],
+                   "reason":"%s pulled after %s min, +%s° — not counted, asked on screen"%(name,mins,rise),
+                   "avail_after":round(ROT_LIVE.get("available",0),2),"shots":[]}
+            log=list(db.get("rotcam_credit_log",[]) or []); log.append(entry); db["rotcam_credit_log"]=log[-60:]
+            save_data(db)
+    except Exception: pass
+def _probe_credit_stock(pid,name,temp,rise=None,mins=None):
     # Experimental probe-counting: called (in a thread) when a probe was detected pulled after cooking.
     # Adds one row (birds_per_row) of cooked chickens to available and logs it in the same credit trail
     # the camera uses, so the on-screen log shows exactly what happened.
@@ -10311,7 +10383,7 @@ def reset_probe():
     if 1<=pid<=4:
         with state_lock:
             if probe_state[pid]["removal_timer"]: probe_state[pid]["removal_timer"].cancel()
-            probe_state[pid]={"status":"idle","alerted":False,"printed":False,"peak_temp":None,"removed":False,"removal_timer":None,"cook_start":None,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"last_val":None,"last_change_at":0.0}
+            probe_state[pid]={"status":"idle","alerted":False,"printed":False,"peak_temp":None,"removed":False,"removal_timer":None,"cook_start":None,"cycle_min":None,"low_since_pull":None,"pull_pending_at":None,"pull_min":None,"last_val":None,"last_change_at":0.0}
         timer_triggers[pid]=False
     return Response('{"ok":true}',mimetype="application/json")
 
@@ -12894,6 +12966,12 @@ def api_rot_adjust():
     st=rot_state()
     if delta: _log_stock("step",delta,st["available"])
     return jsonify(st)
+
+@app.route("/api/rot_ask",methods=["POST"])
+def api_rot_ask():
+    d=request.get_json(silent=True) or {}
+    _rot_ask_answer(str(d.get("id","")),bool(d.get("yes")))
+    return jsonify(rot_state())
 
 @app.route("/api/rot_reset",methods=["POST"])
 def api_rot_reset(): rot_reset_counts();return jsonify(rot_state())
