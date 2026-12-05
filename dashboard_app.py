@@ -1867,7 +1867,7 @@ def _orders_refresh(cfg):
                 if cr and du and du.astimezone().date()>cr.astimezone().date():
                     fa=_cater_fire_at(b)
                     if fa and now>=fa and (now-du).total_seconds()<=1800:
-                        a=dict(b); a["reason"]="Pre-order for today"; a["cater_alert"]=True; a["adv_alert"]=True; alerts.append(a); continue
+                        a=dict(b); a["reason"]="Pre-order for today"; a["adv_alert"]=True; alerts.append(a); continue   # NOT a catering alert (Marcel 6 Dec): own card, one chime, no catering alarm
             if b["id"] in seen: continue
             why=[]
             if minB and b.get("birds",0)>=minB: why.append("%g chickens"%b["birds"])
@@ -12289,7 +12289,7 @@ def api_order_ack():
     oid=str((request.get_json(silent=True) or {}).get("id","") or "")
     if oid:
         with data_lock:
-            if any((a.get("ack") or a.get("id"))==oid and a.get("cater_alert") for a in (ORDERS_LIVE.get("alerts") or [])):
+            if any((a.get("ack") or a.get("id"))==oid and (a.get("cater_alert") or a.get("adv_alert")) for a in (ORDERS_LIVE.get("alerts") or [])):
                 cs=list(db.get("cater_seen") or [])          # catering has its own Got it list (see _cater_fire_at)
                 if oid not in cs: cs.append(oid); db["cater_seen"]=cs[-300:]; save_data(db)
             else:
