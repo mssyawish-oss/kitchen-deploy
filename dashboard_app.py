@@ -1859,15 +1859,6 @@ def _orders_refresh(cfg):
                 du=_parse_dt(b.get("due")) if b.get("due") else None
                 if du and (now-du).total_seconds()>1800: continue   # long past its pickup - not a heads-up any more
                 a=dict(b); a["reason"]="Catering order"; a["cater_alert"]=True; alerts.append(a); continue
-            # Any order booked on an EARLIER day for a later day (Marcel 2 Dec 2026): same morning popup + alarm as
-            # catering (10:20am on its day, or 1 h before it's due), until someone taps Got it. Print is a button -
-            # no automatic printout / phone push (that stays catering-only).
-            if b.get("sched") and b.get("due") and b["id"] not in cseen:
-                cr=_parse_dt(b.get("created")); du=_parse_dt(b.get("due"))
-                if cr and du and du.astimezone().date()>cr.astimezone().date():
-                    fa=_cater_fire_at(b)
-                    if fa and now>=fa and (now-du).total_seconds()<=1800:
-                        a=dict(b); a["reason"]="Pre-order for today"; a["adv_alert"]=True; alerts.append(a); continue   # NOT a catering alert (Marcel 6 Dec): own card, one chime, no catering alarm
             if b["id"] in seen: continue
             why=[]
             if minB and b.get("birds",0)>=minB: why.append("%g chickens"%b["birds"])
@@ -1901,7 +1892,7 @@ def _orders_refresh(cfg):
             if not eve or not du or now<eve: continue
             if now>=du.astimezone().replace(hour=7,minute=0,second=0,microsecond=0): continue   # morning alarm takes over
             a=dict(b); a["reason"]="Catering tomorrow"; a["cater_alert"]=True; a["eve"]=True; a["ack"]=k; alerts.append(a)
-    fired=dict(db.get("cater_fired") or {}); newf=[a for a in alerts if a.get("cater_alert") and not a.get("adv_alert") and not a.get("eve") and a["id"] not in fired]
+    fired=dict(db.get("cater_fired") or {}); newf=[a for a in alerts if a.get("cater_alert") and not a.get("eve") and a["id"] not in fired]
     if newf or any(k not in live_ids and time.time()-v>3*86400 for k,v in fired.items()):
         for a in newf: fired[a["id"]]=time.time()
         fired={k:v for k,v in fired.items() if k in live_ids or time.time()-v<=3*86400}
@@ -12289,7 +12280,7 @@ def api_order_ack():
     oid=str((request.get_json(silent=True) or {}).get("id","") or "")
     if oid:
         with data_lock:
-            if any((a.get("ack") or a.get("id"))==oid and (a.get("cater_alert") or a.get("adv_alert")) for a in (ORDERS_LIVE.get("alerts") or [])):
+            if any((a.get("ack") or a.get("id"))==oid and a.get("cater_alert") for a in (ORDERS_LIVE.get("alerts") or [])):
                 cs=list(db.get("cater_seen") or [])          # catering has its own Got it list (see _cater_fire_at)
                 if oid not in cs: cs.append(oid); db["cater_seen"]=cs[-300:]; save_data(db)
             else:

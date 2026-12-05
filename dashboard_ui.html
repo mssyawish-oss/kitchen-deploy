@@ -1836,7 +1836,6 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
 .oa-inner{width:100%;max-width:96vw;}#order-alert-cards{display:flex;flex-direction:row;align-items:stretch;gap:14px;overflow-x:auto;padding:6px 2px 10px;-webkit-overflow-scrolling:touch;}#order-alert-cards .oa-card{flex:0 0 340px;max-width:86vw;display:flex;flex-direction:column;max-height:82vh;box-sizing:border-box;}#order-alert-cards .oa-card:first-child{margin-left:auto;}#order-alert-cards .oa-card:last-child{margin-right:auto;}#order-alert-cards .oa-items{flex:1 1 auto;min-height:0;max-height:32vh;}#order-alert-cards .oa-btns{flex:0 0 auto;}
 .oa-card{background:linear-gradient(180deg,#241a12,#15100a);border:2px solid var(--amber);border-radius:var(--radius-lg);padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.65);animation:prodoff-pulse 1.5s ease-in-out infinite;}
 .oa-badge{font-size:var(--fs-md);font-weight:800;letter-spacing:.06em;color:var(--amber);text-transform:uppercase;text-align:center;margin-bottom:4px;}
-.oa-card.oa-pre{border-color:#60a5fa;background:linear-gradient(180deg,#121a26,#0b1118);animation:none;}.oa-card.oa-pre .oa-badge{color:#60a5fa;}
 .oa-name{font-size:22px;font-weight:800;color:#fff;text-align:center;}
 .oa-sub{font-size:var(--fs-sm);color:#e7c9a7;text-align:center;margin-top:3px;}
 .oa-items{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid rgba(255,255,255,.14);max-height:38vh;overflow-y:auto;}
@@ -9269,7 +9268,7 @@ function _cpUnmark(){if(!_cpSel)return;const id=_cpSel.id;_askConfirm('Remove th
   fetch('/api/cater_unmark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(()=>{closeModal('cpick-modal');pollOrders();});},'Remove');}
 // Catering order alarm (Marcel 20 Nov 2026): keeps sounding until someone taps Got it (or Silence on the chip).
 // The server decides WHEN (today's orders at once, earlier bookings 10:20am on the day) and prints + pings the phone.
-let _caterAlarm=false;const _caterSilenced={};const _preChimed={};
+let _caterAlarm=false;const _caterSilenced={};
 function _caterSilence(){(_ordersData.alerts||[]).forEach(a=>{if(a.cater_alert)_caterSilenced[a.ack||a.id]=true;});_caterAlarm=false;_updateFlash();}
 function _caterAlarmTick(alerts){
   const on=alerts.some(a=>a.cater_alert&&!_caterSilenced[a.ack||a.id]);
@@ -9282,7 +9281,6 @@ function renderOrderAlerts(){
   const ov=document.getElementById('order-alert');if(!ov)return;
   const alerts=(_ordersData.alerts||[]).filter(a=>!_orderAlertDismissed[a.ack||a.id]);
   _caterAlarmTick(alerts);
-  alerts.forEach(a=>{if(a.adv_alert&&!_preChimed[a.id]){_preChimed[a.id]=true;if(typeof _alarmHit==='function')_alarmHit('service');}});   // pre-order: one chime, not the catering alarm
   if(typeof lockVisible==='function'&&lockVisible()){ov.classList.remove('show');return;}
   if(!alerts.length){ov.classList.remove('show');return;}
   document.getElementById('order-alert-cards').innerHTML=alerts.map(a=>{
@@ -9291,8 +9289,8 @@ function renderOrderAlerts(){
     if(a.phone)sub.push(_mEsc(a.phone));
     if(a.paid===false)sub.push('<b style="color:#ef4444;">NOT PAID</b>');else if(a.cater)sub.push('<b style="color:#16a34a;">PAID</b>');
     if(a.src&&!a.manual)sub.push(_mEsc(a.src));sub.push('$'+(a.total||0).toFixed(2)+' · '+(a.icount||0)+' items');
-    const k=a.ack||a.id;const badge=a.eve?'Catering order tomorrow':a.adv_alert?'Pre-order for today (regular items)':((a.reason||'Large order')+(a.manual?'':' received'));
-    return '<div class="oa-card'+(a.adv_alert?' oa-pre':'')+'"><div class="oa-badge">'+_mEsc(badge)+'</div><div class="oa-name">'+_mEsc(a.cust||a.name||'')+'</div><div class="oa-sub">'+sub.join('  ·  ')+'</div>'+_ordItemsHtml(a.items,'oa-items')+'<div class="oa-btns"><button class="oa-print" onclick="printOrder(\''+a.id+'\',this)">Print</button><button class="oa-dismiss" onclick="dismissOrderAlert(\''+k+'\')">Dismiss</button></div></div>';
+    const k=a.ack||a.id;const badge=a.eve?'Catering order tomorrow':((a.reason||'Large order')+(a.manual?'':' received'));
+    return '<div class="oa-card"><div class="oa-badge">'+_mEsc(badge)+'</div><div class="oa-name">'+_mEsc(a.cust||a.name||'')+'</div><div class="oa-sub">'+sub.join('  ·  ')+'</div>'+_ordItemsHtml(a.items,'oa-items')+'<div class="oa-btns"><button class="oa-print" onclick="printOrder(\''+a.id+'\',this)">Print</button><button class="oa-dismiss" onclick="dismissOrderAlert(\''+k+'\')">Dismiss</button></div></div>';
   }).join('');
   ov.classList.add('show');if(typeof _paint==='function')_paint();
 }
