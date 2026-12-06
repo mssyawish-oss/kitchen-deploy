@@ -1250,16 +1250,6 @@ def _rl_today():
     d0=datetime.now().replace(hour=0,minute=0,second=0,microsecond=0).timestamp()*1000
     ev=[e for e in (db.get("rotcam_local_log",[]) or []) if e.get("kind")=="pull" and e.get("ts",0)>=d0]
     return {"rows":sum(int(e.get("n",1)) for e in ev),"last":(ev[-1]["ts"] if ev else 0),"on":ROTLOCAL["on"],"err":ROTLOCAL["err"],"pat":ROTLOCAL["pat"]}
-@app.route("/api/rotcam_local")
-def api_rotcam_local():
-    return jsonify({"ok":True,"status":ROTLOCAL,"today":_rl_today(),"log":(db.get("rotcam_local_log",[]) or [])[-120:]})
-@app.route("/api/rotcam_local_shot/<name>")
-def api_rotcam_local_shot(name):
-    if not re.fullmatch(r"\d+\.jpg",name or ""): return jsonify({"ok":False}),404
-    p=os.path.join(_RL_SHOTS,name)
-    if not os.path.exists(p): return jsonify({"ok":False}),404
-    return send_file(p,mimetype="image/jpeg")
-
 _PV_PROMPT=("Two photos of the same 6-row rotisserie oven, BEFORE and AFTER, about three minutes apart. "
     "Rows are counted from the top. A loaded row holds whole chickens on a spit; an empty row shows only the bare rack. "
     "Answer with JSON only, every value a bare integer or true/false (no lists): {\"before\":<number of loaded rows in BEFORE>,\"after\":<number of loaded rows in AFTER>,"
@@ -3923,6 +3913,16 @@ def api_comp_send():
     return jsonify({"ok":True,"gan":gan,"expiry":expiry,"sms":bool(sent),
                     "note":("" if sent else ("Voucher created, but the text didn't send: "+(serr or "unknown")+" — read the code to them.")),
                     "entry":entry})
+
+@app.route("/api/rotcam_local")
+def api_rotcam_local():
+    return jsonify({"ok":True,"status":ROTLOCAL,"today":_rl_today(),"log":(db.get("rotcam_local_log",[]) or [])[-120:]})
+@app.route("/api/rotcam_local_shot/<name>")
+def api_rotcam_local_shot(name):
+    if not re.fullmatch(r"\d+\.jpg",name or ""): return jsonify({"ok":False}),404
+    p=os.path.join(_RL_SHOTS,name)
+    if not os.path.exists(p): return jsonify({"ok":False}),404
+    return send_file(p,mimetype="image/jpeg")
 
 @app.route("/api/pull_log")
 def api_pull_log():
