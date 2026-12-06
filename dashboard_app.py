@@ -13157,8 +13157,10 @@ def send_orders():
         acct=(sup.get("account") or "").strip()
         nm=(sup.get("name") or "").strip(); nm=nm.title() if nm.isupper() else nm
         late=(f"This order is after your usual cut-off - please deliver {delivery} if you can, and call {phone} if you can't.\n\n" if (data.get("late") and delivery) else "")
+        snote=(sup.get("note") or "").strip()                 # standing note on every order for this supplier (Marcel 6 Dec: "pack in 5 kg bags")
+        snote=(snote+"\n\n") if snote else ""
         body=(f"Hi {nm} team,\n\nPlease process the following order from {shop} {when}"+(f" (account {acct})" if acct else "")+":\n\n"
-              f"{lines}\n\n{late}{deliver}\n\nOrder placed: {now}\n\n"
+              f"{lines}\n\n{snote}{late}{deliver}\n\nOrder placed: {now}\n\n"
               f"Please reply to confirm this order and the delivery date. If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
         # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
         cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
