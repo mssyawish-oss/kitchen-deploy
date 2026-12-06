@@ -1849,11 +1849,12 @@ def _orders_refresh(cfg):
         seen=live_ids & seen
     alerts=[]
     cseen=set(db.get("cater_seen") or [])
+    cdone=dict(db.get("cater_done") or {})            # catering orders staff tapped Done on: {id: iso when}; no alarms, greyed, gone next day
     def _is_cater(b): return caterOn and b.get("cater") and (b.get("sched") or (b.get("src") or "")!="Point of Sale")
     if enabled:
         for b in open_tk:
             if _is_cater(b):                         # catering: only at its alarm time, with its own Got it
-                if b["id"] in cseen: continue
+                if b["id"] in cseen or b["id"] in cdone: continue
                 fa=_cater_fire_at(b)
                 if not fa or now<fa: continue
                 du=_parse_dt(b.get("due")) if b.get("due") else None
@@ -1875,10 +1876,17 @@ def _orders_refresh(cfg):
     man_ids={m["id"] for m in (CATER_MANUAL_LIVE.get("list") or [])}
     tickets=[b for b in tickets if b["id"] not in man_ids]
     cater_list=sorted([dict(b) for b in tickets if _is_cater(b)]+manual,key=lambda x:(_parse_dt(x.get("due") or x.get("created")) or now+timedelta(days=999)).timestamp())
+    today=datetime.now().date(); keep=[]
+    for b in cater_list:                                   # Done (Marcel 6 Dec 2026): greyed COMPLETED card for the rest of that day, then gone
+        dt=_parse_dt(cdone.get(b["id"])) if b["id"] in cdone else None
+        b["done"]=cdone.get(b["id"]) if dt else None
+        if dt and dt.astimezone().date()<today: continue
+        keep.append(b)
+    cater_list=keep
     if enabled and caterOn:
         alert_ids={a["id"] for a in alerts}
         for m in manual:                                   # morning-of alarm for in-store catering
-            if m["id"] in cseen or m["id"] in alert_ids: continue
+            if m["id"] in cseen or m["id"] in alert_ids or m["id"] in cdone: continue
             du=_parse_dt(m.get("due")); mk=_parse_dt(m.get("marked"))
             if not du: continue
             dl=du.astimezone(); fa=min(dl.replace(hour=10,minute=20,second=0,microsecond=0),dl-timedelta(minutes=60))
@@ -1887,7 +1895,7 @@ def _orders_refresh(cfg):
                 a=dict(m); a["reason"]="Catering order"; a["cater_alert"]=True; alerts.append(a); alert_ids.add(m["id"])
         for b in cater_list:                               # 8:30pm the night before (Marcel 3 Dec 2026)
             k=b["id"]+"|eve"
-            if k in cseen or b["id"] in alert_ids: continue
+            if k in cseen or b["id"] in alert_ids or b["id"] in cdone: continue
             eve=_cater_eve_at(b); du=_parse_dt(b.get("due"))
             if not eve or not du or now<eve: continue
             if now>=du.astimezone().replace(hour=7,minute=0,second=0,microsecond=0): continue   # morning alarm takes over
@@ -12502,6 +12510,24 @@ def api_cam_diag():
     d=request.get_json(silent=True) or {}
     print("cam_diag:",request.remote_addr,str(d.get("dev"))[:24],"frames",d.get("frames"),str(d.get("err") or "")[:80])
     return jsonify({"ok":True})
+@app.route("/api/cater_done",methods=["POST"])
+def api_cater_done():
+    """Done / Undo on a catering card (Marcel 6 Dec 2026). Done = greyed-out COMPLETED stamp, no more alarms, drops off the next day."""
+    d=request.get_json(silent=True) or {}
+    oid=str(d.get("id") or "").strip()
+    if not oid: return jsonify({"ok":False,"error":"No order"})
+    with data_lock:
+        cd=dict(db.get("cater_done") or {})
+        if d.get("done",True): cd[oid]=datetime.now(timezone.utc).isoformat()
+        else: cd.pop(oid,None)
+        cut=time.time()-14*86400                                 # forget entries after a fortnight
+        for k,v in list(cd.items()):
+            t=_parse_dt(v)
+            if t and t.timestamp()<cut: cd.pop(k,None)
+        db["cater_done"]=cd; save_data(db)
+    try: _orders_refresh(db.get("square_config",{}) or {})
+    except Exception as e: print("cater_done refresh:",str(e)[:120])
+    return jsonify({"ok":True,"done":oid in (db.get("cater_done") or {})})
 @app.route("/api/cater_unmark",methods=["POST"])
 def api_cater_unmark():
     oid=str((request.get_json(silent=True) or {}).get("id") or "").strip()

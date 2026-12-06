@@ -1784,6 +1784,13 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
 .kd-f button.sec{flex:0 0 auto;padding:10px 14px;}
 .kd.cater .kd-h{background:#fdebc8;}
 .kd.unpaid .kd-h{background:#fbdcdc;}
+.kd{position:relative;}
+.kd.done>*:not(.kd-done-x){opacity:.45;filter:grayscale(1);}
+.kd.done .kd-f{opacity:1;filter:none;}
+.kd-done-x{position:absolute;left:0;right:0;top:0;bottom:56px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;}
+.kd-done-x span{font-size:38px;font-weight:900;letter-spacing:3px;color:#dc2626;border:5px solid #dc2626;border-radius:12px;padding:6px 20px;transform:rotate(-14deg);background:rgba(255,255,255,.88);}
+.kd-f button.done-b{background:#16a34a;color:#fff;}
+.kd-f button.undo-b{background:#fff;border:2px solid #dc2626;color:#dc2626;}
 .ord-card{background:var(--card);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 13px;display:flex;flex-direction:column;box-shadow:var(--shadow);}
 .ord-card.sched{border-color:var(--amber-dim);}
 .ord-seg{display:inline-flex;border:1px solid var(--border2);border-radius:10px;overflow:hidden;margin-left:14px;}
@@ -9191,8 +9198,12 @@ function _kdCard(o,cfg){
   else{const b=[];if(o.cater)b.push('CATERING');if((o.birds||0)>=(cfg.min_birds||4))b.push(o.birds+' CHICKENS');if(unpaid)b.push('<span class="kd-pill no">NOT PAID</span>');if(b.length)when='<div class="kd-when">'+b.join(' · ')+'</div>';}
   const sub=[];if(cat){if(o.phone)sub.push(_mEsc(o.phone));if(o.addr)sub.push(_mEsc(o.addr));if(!o.manual&&o.cust&&o.cust!==o.name)sub.push(_mEsc(o.name));}
   const items='<div class="kd-i">'+(o.note?'<div class="kd-note">'+_mEsc(o.note)+'</div>':'')+_kdItems(o.items)+'</div>';
-  const foot='<div class="kd-f"><span class="tot">$'+(o.total||0).toFixed(2)+'</span>'+(o.manual?'<button class="sec" onclick="openCaterEdit(\''+o.id+'\')">Edit</button>':'')+'<button onclick="printOrder(\''+o.id+'\',this)">Print</button></div>';
-  return '<div class="kd'+(cat||o.cater?' cater':'')+(unpaid?' unpaid':'')+'">'+top+'<div class="kd-ft">'+_kdFt(o)+'</div>'+when+(sub.length?'<div class="kd-sub">'+sub.join('  ·  ')+'</div>':'')+items+foot+'</div>';}
+  const done=cat&&!!o.done;
+  const foot='<div class="kd-f"><span class="tot">$'+(o.total||0).toFixed(2)+'</span>'+(o.manual&&!done?'<button class="sec" onclick="openCaterEdit(\''+o.id+'\')">Edit</button>':'')+'<button onclick="printOrder(\''+o.id+'\',this)">Print</button>'+
+    (cat?(done?'<button class="sec undo-b" onclick="caterDone(\''+o.id+'\',false,this)">Undo</button>':'<button class="sec done-b" onclick="caterDone(\''+o.id+'\',true,this)">Done</button>'):'')+'</div>';
+  return '<div class="kd'+(cat||o.cater?' cater':'')+(unpaid?' unpaid':'')+(done?' done':'')+'">'+top+'<div class="kd-ft">'+_kdFt(o)+'</div>'+when+(sub.length?'<div class="kd-sub">'+sub.join('  ·  ')+'</div>':'')+items+foot+(done?'<div class="kd-done-x"><span>COMPLETED</span></div>':'')+'</div>';}
+function caterDone(id,done,btn){if(btn){btn.disabled=true;btn.textContent='…';}
+  fetch('/api/cater_done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,done:done})}).then(r=>r.json()).then(d=>{pollOrders();if(typeof _toast==='function')_toast(d.ok?(done?'Marked completed':'Back to open'):(d.error||'Could not save'));}).catch(()=>{if(btn){btn.disabled=false;btn.textContent=done?'Done':'Undo';}});}
 function renderOrdersPage(){
   const grid=document.getElementById('orders-grid'),empty=document.getElementById('orders-empty'),cnt=document.getElementById('orders-count');if(!grid)return;
   const cids=new Set((_ordersData.cater||[]).map(o=>o.id));
