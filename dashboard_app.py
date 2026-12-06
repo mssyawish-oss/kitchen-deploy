@@ -13141,8 +13141,11 @@ def send_orders():
         if not sup: continue
         _sn=(sup.get("name") or "This supplier")
         items=[i for i in (items if isinstance(items,list) else []) if isinstance(i,dict)]
-        if not (sup.get("email") or "").strip():   # email is optional now — no address = nothing to send to
-            errors.append(f"{_sn} has no order email — add one in Setup, or just read/print the order.");failed_names.append(_sn)
+        _dbsup=next((x for x in (db.get("suppliers") or []) if isinstance(x,dict) and x.get("id")==sup.get("id")),{})
+        # Text the order too (Marcel 6 Dec: G & W order texted to his mobile). Field order_sms = one or more mobiles.
+        sms_to=[n.strip() for n in re.split(r"[,;/ ]+",str(sup.get("order_sms") or _dbsup.get("order_sms") or "")) if n.strip()]
+        if not (sup.get("email") or "").strip() and not sms_to:   # email is optional now — no address = nothing to send to
+            errors.append(f"{_sn} has no order email or mobile — add one in Setup, or just read/print the order.");failed_names.append(_sn)
             continue
         lines="\n".join(f"  - {i.get('qty','')} {i.get('unit') or ''}  {i.get('name') or ''}"+(f"  (code {i['code']})" if i.get('code') else "") for i in items)
         # The supplier does not care which of OUR runs this covers — they need what, where and when
@@ -13159,7 +13162,6 @@ def send_orders():
         late=(f"This order is after your usual cut-off - please deliver {delivery} if you can, and call {phone} if you can't.\n\n" if (data.get("late") and delivery) else "")
         # standing note on every order for this supplier (Marcel 6 Dec: "pack in 5 kg bags"). Field is order_note, NOT note:
         # "note" on the ordering screen's catalog is a staff tip (cut-offs, "they don't do half kilos") and once leaked into an email.
-        _dbsup=next((x for x in (db.get("suppliers") or []) if isinstance(x,dict) and x.get("id")==sup.get("id")),{})
         snote=(sup.get("order_note") or _dbsup.get("order_note") or "").strip()
         snote=(snote+"\n\n") if snote else ""
         body=(f"Hi {nm} team,\n\nPlease process the following order from {shop} {when}"+(f" (account {acct})" if acct else "")+":\n\n"
@@ -13167,8 +13169,19 @@ def send_orders():
               f"Please reply to confirm this order and the delivery date. If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
         # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
         cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
-        try: send_email(sup["email"],f"Order — {shop}"+(f" — delivery {delivery}" if delivery else ""),body,cc=cc);sent+=1;sent_names.append(_sn)
-        except Exception as e: errors.append(f"{_sn}: {e}"); failed_names.append(_sn); continue
+        okm=False
+        if (sup.get("email") or "").strip():
+            try: send_email(sup["email"],f"Order — {shop}"+(f" — delivery {delivery}" if delivery else ""),body,cc=cc); okm=True
+            except Exception as e: errors.append(f"{_sn}: {e}")
+        if sms_to:                                           # short form for a text: who, when, the lines, the note
+            txt=f"{shop} order - {nm} - {when}:\n"+"\n".join(f"{i.get('qty','')} {i.get('unit') or ''} {i.get('name') or ''}".strip() for i in items)+("\n"+snote.strip() if snote else "")
+            for num in sms_to:
+                try: oks,errs_=_clicksend_sms(num,txt)
+                except Exception as e: oks,errs_=False,str(e)[:140]
+                if oks: okm=True
+                else: errors.append(f"{_sn}: text to {num} failed ({errs_ or 'send failed'})")
+        if not okm: failed_names.append(_sn); continue
+        sent+=1; sent_names.append(_sn)
         try: _order_log_add(sup,items,days_str)   # keep it: the dash had no memory of what was ordered
         except Exception as e: print("order log:",str(e)[:120])
       except Exception as e:
