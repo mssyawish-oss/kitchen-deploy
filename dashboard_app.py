@@ -941,7 +941,8 @@ def rot_state():
                 "mode":_rot_mode(),   # "camera" or "probe" — which method is currently crediting stock
                 "credit_log":(db.get("rotcam_credit_log",[]) or [])[-12:],   # credit audit trail (newest last) for the on-screen log + debug shots
                 "asks":_rot_asks(),   # open "add 4?" questions (pull that did not look like a full cook / count below zero)
-                "pulls":[e for e in (db.get("pull_log",[]) or []) if e.get("kind") in (None,"pull","row_add")][-15:]}   # card line + stale-warning: real stock arrivals only, adjustments excluded
+                "pulls":[e for e in (db.get("pull_log",[]) or []) if e.get("kind") in (None,"pull","row_add")][-15:],   # card line + stale-warning: real stock arrivals only, adjustments excluded
+                "local":_rl_today()}   # local camera watcher (shadow): rows it saw come out today — shown, never credited
 def rot_put_on(rows,batch=True):   # a finished row went into the warmer → add straight to available
     # batch=False when the caller's event ALREADY started a use-by timer (a probe pull calls both
     # _record_pull and _probe_credit_stock, and both used to auto-start → 2 timers per real row).
@@ -1101,6 +1102,164 @@ def _rotbuf_loop():
 def _rotbuf_at(t):
     with _ROTBUF_LOCK: fr=[f for f in _ROTBUF if f[0]<=t]
     return fr[-1][1] if fr else None
+# ── LOCAL ROTISSERIE WATCHER (camera only, no Gemini; SHADOW — logs and shows, never credits stock) ──────────────
+# Sees the oven through the recorder's channel-8 still every ~4 s. Door open = the two door knobs vanish from their
+# spot (template match). Each spit slot is classed empty / raw / cooked and the steel tray below "has cooked birds",
+# by three tiny logistic models trained 6 Dec 2026 with Gemini as the one-off teacher (static/rotcam_local_model.json).
+# A pull = after a door visit, the loaded-row count drops, or a cooked row is swapped for a raw one, or cooked birds
+# land on the tray. Events go to db['rotcam_local_log'] + a 768-px shot; the rotisserie card shows one short line.
+try:
+    import numpy as np; from PIL import Image as _PILImage
+except Exception: np=None   # the watcher just stays off without numpy
+RL_SLOTS=[(18,72),(75,125),(128,180),(183,228),(231,272),(275,312)]    # y range of each spit (768x512 frame), top first
+RL_RX=(150,475); RL_TRAY=(90,310,400,420)                                # rack x range; steel tray under the oven
+RL_KNOB1=(268,218,294,244); RL_KNOB2=(306,218,332,244)                   # door knobs: vanish when a door swings open
+RL_OVEN=(130,0,490,312)
+def _rl_crop_feats(c):
+    th=np.asarray(c.resize((32,6),_PILImage.BILINEAR),dtype=np.float32)/255.0
+    a=np.asarray(c.resize((64,12),_PILImage.BILINEAR),dtype=np.float32)/255.0
+    r,g,b=a[...,0],a[...,1],a[...,2]; v=a.max(-1); mn=a.min(-1); s=(v-mn)/np.maximum(v,1e-3); warm=(r>=g)&(g>=b)
+    f=[v.mean(),v.std(),s.mean(),s.std(),(r-b).mean(),(r-g).mean(),(g-b).mean(),float(((v>0.6)&warm).mean()),float(((v>0.6)&warm&(s<0.35)).mean()),float(((s>0.4)&warm&(v<0.8)).mean()),float((b>g).mean())]
+    for k in range(8):
+        cell=slice(k*8,(k+1)*8); f+=[v[:,cell].mean(),float(((v[:,cell]>0.6)&warm[:,cell]).mean()),s[:,cell].mean()]
+    return np.concatenate([th.ravel(),np.array(f,dtype=np.float32)])
+def _rl_feats(im):
+    """im: PIL RGB 768x512 -> (7,F): six spit slots then the tray."""
+    rows=[_rl_crop_feats(im.crop((RL_RX[0],y0,RL_RX[1],y1))) for y0,y1 in RL_SLOTS]
+    rows.append(_rl_crop_feats(im.crop(RL_TRAY)))
+    return np.stack(rows)
+def _rl_gray(im,b,size=None):
+    c=im.crop(b).convert("L")
+    if size: c=c.resize(size,_PILImage.BILINEAR)
+    return np.asarray(c,dtype=np.float32)
+def _rl_ncc(a,t):
+    a=a-a.mean(); t=t-t.mean(); d=np.sqrt((a*a).sum()*(t*t).sum())+1e-6; return float((a*t).sum()/d)
+class _RotLocal:
+    """Feed 768x512 RGB frames with their wall-clock time; collects pull/load events. Never touches stock."""
+    T_DOOR=0.35; DOOR_WINDOW=150; TRAY_WINDOW=180; QUIET_N=3; T_DARK=0.24; T_MOTION=22.0; EP_GAP=150; TRAY_ON=0.8; TRAY_OFF=0.3; MASS_DROP=1.0; MASS_DROP2=2.5
+    def __init__(self,model):
+        m=model; self.mu=np.array(m["mu"],dtype=np.float32); self.sd=np.array(m["sd"],dtype=np.float32)
+        self.wL=np.array(m["wL"]); self.bL=float(m["bL"]); self.wC=np.array(m["wC"]); self.bC=float(m["bC"]); self.wT=np.array(m["wT"]); self.bT=float(m["bT"]); self.wP=np.array(m["wP"]); self.bP=float(m["bP"])
+        self.t1=np.array(m["t1"],dtype=np.float32); self.t2=np.array(m["t2"],dtype=np.float32)
+        self.prev=None; self.last_door=0.0; self.ep_start=0.0; self.ep_pulls=0; self.win=[]; self.twin=[]; self.mwin=[]; self.state=None; self.tray=None; self.mass=None; self.ep_tray=0
+        self.events=[]; self.last={}; self.frames=0; self.door_frames=0
+    def classify(self,im):
+        X=(_rl_feats(im)-self.mu)/self.sd; Xr=X[:6]
+        pL=1/(1+np.exp(-(Xr@self.wL+self.bL))); pC=1/(1+np.exp(-(Xr@self.wC+self.bC))); pT=1/(1+np.exp(-(X[6]@self.wT+self.bT))); pP=1/(1+np.exp(-(Xr@self.wP+self.bP)))
+        return pL,pC,pP,float(pT)
+    @staticmethod
+    def pattern(pL,pC): return "".join(("C" if c>0.5 else "R") if l>0.5 else "E" for l,c in zip(pL,pC))
+    def _emit(self,t,kind,n,why,before="",after=""):
+        e={"ts":int(t*1000),"kind":kind,"n":n,"why":why,"before":before,"after":after,"door_ago":int(t-self.last_door) if self.last_door else None}
+        self.events.append(e); self.events=self.events[-200:]; return e
+    def step(self,im,t=None):
+        t=t or time.time(); self.frames+=1; ev=[]
+        n1=_rl_ncc(_rl_gray(im,RL_KNOB1),self.t1); n2=_rl_ncc(_rl_gray(im,RL_KNOB2),self.t2); door=max(n1,n2)<self.T_DOOR
+        ov=_rl_gray(im,RL_OVEN,(45,39))
+        if self.prev is None: self.prev=ov
+        mo=float(np.abs(ov-self.prev).mean()); self.prev=ov                     # birds turning give ~6-15; a body crossing the glass 25+
+        dark=float((np.asarray(im.crop(RL_OVEN),dtype=np.float32).max(-1)<40).mean())   # a black uniform over the glass
+        blocked=mo>self.T_MOTION or dark>self.T_DARK
+        if door:
+            if t-self.last_door>self.EP_GAP: self.ep_start=t; self.ep_pulls=0; self.ep_tray=0      # a new visit to the oven
+            self.last_door=t; self.door_frames+=1
+        info={"t":t,"door":door,"blocked":blocked,"ncc":round(max(n1,n2),2),"dark":round(dark,3),"motion":round(mo,1)}
+        if door or blocked:
+            self.win=[]; self.twin=[]; self.mwin=[]; self.last=info; return ev
+        pL,pC,pP,pT=self.classify(im); pat=self.pattern(pL,pC); mass=float((pL*(pP+pC)).sum()); info["pat"]=pat; info["tray"]=round(pT,2); info["mass"]=round(mass,2); info["pl"]=[round(float(x),2) for x in pL]; info["pc"]=[round(float(x),2) for x in pC]
+        door_recent=(t-self.last_door)<=self.DOOR_WINDOW
+        # tray: cooked birds set down under the oven right after a visit = a row came out (catches the pull-one/load-one swap)
+        tl=True if pT>self.TRAY_ON else (False if pT<self.TRAY_OFF else None)      # hysteresis: clearly birds / clearly bare / unsure
+        if tl is not None:
+            self.twin.append(tl); self.twin=self.twin[-2:]
+            if len(self.twin)==2 and len(set(self.twin))==1:
+                tr=self.twin[0]
+                if self.tray is None: self.tray=tr
+                elif tr!=self.tray:
+                    self.tray=tr
+                    if tr and (t-self.last_door)<=self.TRAY_WINDOW and self.ep_pulls==0:
+                        self.ep_pulls+=1; self.ep_tray+=1; ev.append(self._emit(t,"pull",1,"tray",self.state or "",pat))
+        self.win.append(pat); self.win=self.win[-self.QUIET_N:]; self.mwin.append(mass); self.mwin=self.mwin[-self.QUIET_N:]
+        if len(self.win)==self.QUIET_N and len(set(self.win))==1:
+            cur=sum(self.mwin)/len(self.mwin)       # "cooked mass": loaded rows weighted by how far along they are
+            if self.state is None: self.state=pat; self.mass=cur
+            else:
+                if pat!=self.state:
+                    nb=sum(ch!="E" for ch in self.state); na=sum(ch!="E" for ch in pat)
+                    if na<nb:
+                        if door_recent:
+                            n=max(0,min(2,nb-na)-self.ep_tray)      # a tray event in this visit already counted one
+                            if n: self.ep_pulls+=n; ev.append(self._emit(t,"pull",n,"rows",self.state,pat))
+                        else: ev.append(self._emit(t,"drop_nodoor",nb-na,"rows",self.state,pat))
+                    elif na>nb: ev.append(self._emit(t,"load",na-nb,"rows",self.state,pat))
+                # a brown row out and a raw one in leaves the count alone but the cooked mass falls by about a row
+                drop=self.mass-cur
+                if door_recent and self.ep_pulls==0 and drop>=self.MASS_DROP:
+                    self.ep_pulls+=1; ev.append(self._emit(t,"pull",1,"mass %.1f"%drop,self.state,pat))
+                self.state=pat; self.mass=cur
+        self.last=info; return ev
+ROTLOCAL={"on":False,"err":"","last_ts":0,"pat":"","door":False,"blocked":False,"tray":0.0,"frames":0,"ms":0}
+_RL_ENGINE=None; _RL_LOCK=threading.Lock()
+_RL_SHOTS=os.path.join(os.path.dirname(os.path.abspath(__file__)),"rotcam_local_shots")
+def _rl_model():
+    p=os.path.join(os.path.dirname(os.path.abspath(__file__)),"static","rotcam_local_model.json")
+    with open(p,encoding="utf-8") as fh: return json.load(fh)
+def _rl_active():
+    cfg=_rotcam_cfg(); now=datetime.now().strftime("%H:%M")
+    return (cfg.get("active_start") or "09:30")<=now<=(cfg.get("active_end") or "20:30")
+def _rl_frame(cam):
+    # one 768x512 RGB frame from the recorder still (draft-mode JPEG decode keeps the 6 MP still cheap)
+    from PIL import Image; import io
+    jpeg,err=_snap_from(cam,timeout=8)
+    if not jpeg: return None,err or "no frame"
+    im=Image.open(io.BytesIO(jpeg)); im.draft("RGB",(768,512)); im=im.convert("RGB")
+    if im.size!=(768,512): im=im.resize((768,512),_PILImage.BILINEAR)
+    return im,""
+def _rl_log(ev,im):
+    try:
+        os.makedirs(_RL_SHOTS,exist_ok=True); name="%d.jpg"%ev["ts"]; im.save(os.path.join(_RL_SHOTS,name),"JPEG",quality=60)
+        ev=dict(ev); ev["shot"]=name
+        old=sorted(f for f in os.listdir(_RL_SHOTS) if f.endswith(".jpg"))
+        for f in old[:-300]:
+            try: os.remove(os.path.join(_RL_SHOTS,f))
+            except OSError: pass
+    except Exception as e: ev=dict(ev); ev["shot"]=""; ev["shot_err"]=str(e)[:60]
+    with data_lock:
+        log=list(db.get("rotcam_local_log",[]) or []); log.append(ev); db["rotcam_local_log"]=log[-400:]; save_data(db)
+    print("rotcam-local:",ev["kind"],"x%d"%ev["n"],ev["why"],ev["before"],"->",ev["after"])
+def rotcam_local_loop():
+    global _RL_ENGINE
+    time.sleep(25)
+    while True:
+        try:
+            if not _rl_active(): ROTLOCAL["on"]=False; time.sleep(60); continue
+            cam=_cam_by_id(str(settings.get("rot_cam_id") or "dca23f9f"))
+            if not cam: ROTLOCAL.update(on=False,err="no rotisserie camera"); time.sleep(60); continue
+            if _RL_ENGINE is None: _RL_ENGINE=_RotLocal(_rl_model())
+            t0=time.time(); im,err=_rl_frame(cam)
+            if im is None: ROTLOCAL.update(on=True,err=err[:80]); time.sleep(6); continue
+            with _RL_LOCK: evs=_RL_ENGINE.step(im,time.time()); last=dict(_RL_ENGINE.last)
+            ROTLOCAL.update(on=True,err="",last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
+                            tray=last.get("tray",0.0),frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
+            for ev in evs: _rl_log(ev,im)
+            time.sleep(max(1.0,4.0-(time.time()-t0)))
+        except Exception as e:
+            ROTLOCAL.update(err=str(e)[:80]); print("rotcam_local_loop:",e); time.sleep(15)
+def _rl_today():
+    # today's camera-seen pulls (rows) and the last one's time — the card's one line
+    d0=datetime.now().replace(hour=0,minute=0,second=0,microsecond=0).timestamp()*1000
+    ev=[e for e in (db.get("rotcam_local_log",[]) or []) if e.get("kind")=="pull" and e.get("ts",0)>=d0]
+    return {"rows":sum(int(e.get("n",1)) for e in ev),"last":(ev[-1]["ts"] if ev else 0),"on":ROTLOCAL["on"],"err":ROTLOCAL["err"],"pat":ROTLOCAL["pat"]}
+@app.route("/api/rotcam_local")
+def api_rotcam_local():
+    return jsonify({"ok":True,"status":ROTLOCAL,"today":_rl_today(),"log":(db.get("rotcam_local_log",[]) or [])[-120:]})
+@app.route("/api/rotcam_local_shot/<name>")
+def api_rotcam_local_shot(name):
+    if not re.fullmatch(r"\d+\.jpg",name or ""): return jsonify({"ok":False}),404
+    p=os.path.join(_RL_SHOTS,name)
+    if not os.path.exists(p): return jsonify({"ok":False}),404
+    return send_file(p,mimetype="image/jpeg")
+
 _PV_PROMPT=("Two photos of the same 6-row rotisserie oven, BEFORE and AFTER, about three minutes apart. "
     "Rows are counted from the top. A loaded row holds whole chickens on a spit; an empty row shows only the bare rack. "
     "Answer with JSON only, every value a bare integer or true/false (no lists): {\"before\":<number of loaded rows in BEFORE>,\"after\":<number of loaded rows in AFTER>,"
@@ -10647,7 +10806,7 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
 # Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
 # ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
 # screen that still holds an old copy can't post it back over the server's newer one.
-_DATA_SKIP=frozenset(("books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log",
+_DATA_SKIP=frozenset(("books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
             "cook_guide","cater_manual","order_cart"))
@@ -14466,6 +14625,7 @@ if __name__=="__main__":
     threading.Thread(target=self_update_loop,daemon=True).start()                 # pull our own updates (no-op off the server)
     threading.Thread(target=rfx_poll_loop,daemon=True).start()
     threading.Thread(target=_rotbuf_loop,daemon=True).start()   # rotisserie-camera buffer for the pull verify
+    threading.Thread(target=rotcam_local_loop,daemon=True).start()   # local (no-Gemini) oven watcher: shadow pull count on the rotisserie card
     threading.Thread(target=dock_watch_loop,daemon=True).start()                   # camera look at the probe docks while a probe is quiet                     # ThermoWorks RFX cloud probes (only acts when probe_source=='rfx')
     threading.Thread(target=clock_guard_loop,daemon=True).start()                  # ORDERMATE booted 37 min fast → probe readings all "stale"; keeps the clock honest
     threading.Thread(target=photo_restore_once,daemon=True).start()                # one-shot: pull task_photos from the old server after a migration (gated on a db key)

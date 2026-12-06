@@ -7709,7 +7709,9 @@ function renderRotLive(rot){
   const stale=false;                 // owner: removed the "oldest stock … old" freshness note (mis-fired on old pull timestamps)
   const staleHtml='';
   const asks=rot.asks||[];
-  const sig=[avail,rot.sold_today,rot.square,alvl,nCook,rot.levels,rot.cam,rot.mode,_lastPull,stale,Math.round(_rate*10),asks.map(a=>a.id).join(',')].join('|');
+  // camera second opinion (local watcher, shadow only): rows it saw come out today + the last one's time
+  const _cl=rot.local||{};const camLine=_cl.on?`<div class="rl-foot-src" title="${_mEsc(_cl.pat||'')}">Camera ${_cl.rows||0} ${(_cl.rows||0)===1?'row':'rows'}${_cl.last?(' · '+_pullFmtClock(_cl.last)):''}</div>`:'';
+  const sig=[avail,rot.sold_today,rot.square,alvl,nCook,rot.levels,rot.cam,rot.mode,_lastPull,stale,Math.round(_rate*10),asks.map(a=>a.id).join(','),_cl.on,_cl.rows,_cl.last].join('|');
   if(sig===_rotSig)return;_rotSig=sig;
   const modePill='';   // owner: dropped the "probe count" pill — counting mode lives in Settings
   const cookHtml='';   // owner: dropped the "N rows cooking" pill
@@ -7718,7 +7720,7 @@ function renderRotLive(rot){
   el.innerHTML=`<div class="rl-card ${alvl==='crit'?'crit':alvl==='warn'?'warn':''}" onclick="ackStock('bbq')"><div class="rl-top"><div class="rl-chip"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 23a7 7 0 0 0 7-7c0-2.2-1.1-4.1-2.7-5.8-.5 1.1-1.3 1.9-2.1 2.2.6-2.4-.4-4.9-2.8-7-.3 2.7-2.1 4.1-3.5 5.6A7 7 0 0 0 5 16a7 7 0 0 0 7 7Z"/></svg></div>${cookHtml}${modePill}</div>
     <div class="rl-hero">${lowPill}<div class="rl-heroRow"><button class="rl-step" onclick="event.stopPropagation();rotStep(-0.25)" title="Quarter bird down">&minus;</button><div class="rl-hero-num" style="color:${numCol};font-size:${_rlNumSize(fmtBird(avail))};">${fmtBird(avail)}</div><button class="rl-step" onclick="event.stopPropagation();rotStep(0.25)" title="Quarter bird up">+</button></div><div class="rl-hero-lab">available</div></div>
     ${_rotAskHtml(asks)}
-    <div class="rl-foot"><div class="rl-foot-stat"><span class="rl-foot-num">${fmtBird(rot.sold_today||0)}</span><span class="rl-foot-lab">sold today</span></div>${rateHtml}<div class="rl-foot-src">${rot.square?'<span class="rl-dot"></span> Square live':'○ manual'}</div></div>
+    <div class="rl-foot"><div class="rl-foot-stat"><span class="rl-foot-num">${fmtBird(rot.sold_today||0)}</span><span class="rl-foot-lab">sold today</span></div>${rateHtml}<div class="rl-foot-src">${rot.square?'<span class="rl-dot"></span> Square live':'○ manual'}</div>${camLine}</div>
     ${staleHtml}
     <div class="rl-actions"><button class="rl-abtn rl-add" onclick="putOnRow()">+ Cooked row</button><button class="rl-abtn rl-remove" onclick="removeRow()">&minus; Row</button><button class="rl-abtn rl-adjust" onclick="openAdjust('bbq')">Adjust</button>${window.DASH_V2?`<button class="rl-abtn rl-adjust" onclick="openPullLog(event)">Pull log</button>`:''}</div>
     ${_pullLogHtml(rot.pulls)}
