@@ -13157,7 +13157,10 @@ def send_orders():
         acct=(sup.get("account") or "").strip()
         nm=(sup.get("name") or "").strip(); nm=nm.title() if nm.isupper() else nm
         late=(f"This order is after your usual cut-off - please deliver {delivery} if you can, and call {phone} if you can't.\n\n" if (data.get("late") and delivery) else "")
-        snote=(sup.get("note") or "").strip()                 # standing note on every order for this supplier (Marcel 6 Dec: "pack in 5 kg bags")
+        # standing note on every order for this supplier (Marcel 6 Dec: "pack in 5 kg bags"). Field is order_note, NOT note:
+        # "note" on the ordering screen's catalog is a staff tip (cut-offs, "they don't do half kilos") and once leaked into an email.
+        _dbsup=next((x for x in (db.get("suppliers") or []) if isinstance(x,dict) and x.get("id")==sup.get("id")),{})
+        snote=(sup.get("order_note") or _dbsup.get("order_note") or "").strip()
         snote=(snote+"\n\n") if snote else ""
         body=(f"Hi {nm} team,\n\nPlease process the following order from {shop} {when}"+(f" (account {acct})" if acct else "")+":\n\n"
               f"{lines}\n\n{snote}{late}{deliver}\n\nOrder placed: {now}\n\n"
