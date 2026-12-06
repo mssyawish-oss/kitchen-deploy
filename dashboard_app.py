@@ -12478,6 +12478,15 @@ def api_cater_mark():
         if src: m.update({k:src[k] for k in ("items","icount","total","created","src","paid","due_amt")})
         m.update({"name":name,"phone":phone,"due":due.isoformat(),"ftype":"DELIVERY" if str(d.get("ftype")).upper()=="DELIVERY" else "PICKUP",
                   "addr":str(d.get("addr") or "").strip()[:120],"note":str(d.get("note") or "").strip()[:200]})
+        if isinstance(d.get("items"),list):                        # typed-in build (orders with no POS ticket): show as item lines like any order
+            its=[]
+            for x in d["items"][:60]:
+                n=str((x or {}).get("n") or "").strip()[:120]
+                if not n: continue
+                try: q=max(1,min(999,int(float((x or {}).get("q") or 1))))
+                except (TypeError,ValueError): q=1
+                its.append({"n":n,"q":q})
+            m["items"]=its; m["icount"]=sum(i["q"] for i in its)
         if not old or old.get("due")!=m["due"]: m["marked"]=datetime.now(timezone.utc).isoformat()   # new time = alarms count again from now
         man[oid]=m; db["cater_manual"]=man
         if old and old.get("due")!=m["due"]:                       # time changed: let its alarms ring again

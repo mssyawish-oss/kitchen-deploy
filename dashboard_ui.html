@@ -9250,6 +9250,7 @@ function _cpForm(r,ex){
    '<label id="cpf-time-l">Time<input class="input" id="cpf-time" type="time" value="'+tv+'"></label>'+
    '<div class="full ord-seg" style="margin:0;" id="cpf-ft"><button data-v="PICKUP" class="'+(ft==='PICKUP'?'on':'')+'" onclick="_cpFt(\'PICKUP\')">Pickup</button><button data-v="DELIVERY" class="'+(ft==='DELIVERY'?'on':'')+'" onclick="_cpFt(\'DELIVERY\')">Delivery</button></div>'+
    '<label class="full" id="cpf-addr-l" style="'+(ft==='DELIVERY'?'':'display:none;')+'">Delivery address<input class="input" id="cpf-addr" value="'+_mEsc((ex&&ex.addr)||'')+'"></label>'+
+   '<label class="full">Items (one per line, e.g. 22 Whole butterfly chicken cut in 4)<textarea class="input" id="cpf-items" rows="5" style="resize:vertical;">'+_mEsc(((ex&&ex.items)||[]).map(x=>(x.q||1)+' '+(x.n||'')).join('\n'))+'</textarea></label>'+
    '<label class="full">Note<input class="input" id="cpf-note" value="'+_mEsc((ex&&ex.note)||'')+'"></label>'+
    '</div><div style="display:flex;gap:8px;margin-top:16px;">'+
    (ex?'<button class="btn" style="color:#ef4444;" onclick="_cpUnmark()">Not catering</button>':'<button class="btn" onclick="_cpList()">Back</button>')+
@@ -9259,6 +9260,7 @@ function _cpForm(r,ex){
 function _cpFt(v){if(!_cpSel)return;_cpSel.ft=v;document.querySelectorAll('#cpf-ft button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const a=document.getElementById('cpf-addr-l');if(a)a.style.display=v==='DELIVERY'?'':'none';}
 function _cpSave(btn){if(!_cpSel)return;const g=id=>(document.getElementById(id)||{}).value||'';
   const body={id:_cpSel.id,name:g('cpf-name').trim(),phone:g('cpf-phone').trim(),date:g('cpf-date'),time:g('cpf-time'),ftype:_cpSel.ft,addr:g('cpf-addr').trim(),note:g('cpf-note').trim()};
+  if(document.getElementById('cpf-items'))body.items=g('cpf-items').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)\s*[x×]?\s+(.+)$/i);return m?{q:+m[1],n:m[2].trim()}:{q:1,n:l};});
   let bad=false;[['name','cpf-name-l'],['phone','cpf-phone-l'],['date','cpf-date-l'],['time','cpf-time-l']].forEach(([k,l])=>{const e=document.getElementById(l);const m=!body[k];if(e)e.classList.toggle('miss',m);if(m)bad=true;});
   if(bad)return;btn.disabled=true;btn.textContent='Saving…';
   fetch('/api/cater_mark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{
