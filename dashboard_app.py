@@ -1103,14 +1103,46 @@ def _rotbuf_at(t):
     return fr[-1][1] if fr else None
 _PV_PROMPT=("Two photos of the same 6-row rotisserie oven, BEFORE and AFTER, about three minutes apart. "
     "Rows are counted from the top. A loaded row holds whole chickens on a spit; an empty row shows only the bare rack. "
-    "Answer with JSON only: {\"before\":<loaded rows in BEFORE>,\"after\":<loaded rows in AFTER>,"
+    "Answer with JSON only, every value a bare integer or true/false (no lists): {\"before\":<number of loaded rows in BEFORE>,\"after\":<number of loaded rows in AFTER>,"
     "\"top_changed\":<true if the chickens in the top loaded row of AFTER are not the same birds as the top loaded row of BEFORE (paler, less cooked, or a different row moved up), else false>,"
     "\"blocked\":<true if either view is blocked by a person or door>}")
+_PV_WHY={}
+def _nvr_playback_frame(cam,t,span=8,maxw=800):
+    # One JPEG from the recorder's PLAYBACK at wall-clock time t (Dahua loadfile.cgi + ffmpeg, keyframe only).
+    # Used by pull-verify when the live snapshot buffer has nothing: the 6MP rotisserie still is slow and
+    # often missing, the recording never is. Returns (jpeg_bytes_or_None, reason).
+    try:
+        import tempfile
+        cam=cam or {}; base=db.get("camera_config",{}) or {}
+        ip=str(cam.get("ip","")).strip() or str(base.get("ip","")).strip()
+        user=(cam.get("user","") or "") or (base.get("user","") or ""); pw=(cam.get("pass","") or "") or (base.get("pass","") or "")
+        ch=int(cam.get("channel") or 1)
+        if not (ip and user): return None,"no recorder login"
+        ff=_ffmpeg_bin()
+        if not ff: return None,"no ffmpeg"
+        t1=datetime.fromtimestamp(t); t2=t1+timedelta(seconds=span)
+        url="https://%s/cgi-bin/loadfile.cgi?action=startLoad&channel=%d&startTime=%s&endTime=%s"%(ip,ch,
+            urllib.parse.quote(t1.strftime("%Y-%m-%d %H:%M:%S")),urllib.parse.quote(t2.strftime("%Y-%m-%d %H:%M:%S")))
+        fd,clip=tempfile.mkstemp(suffix=".dav"); os.close(fd)
+        try:
+            r=subprocess.run(["curl","-sk","--digest","-u","%s:%s"%(user,pw),"-m","40","-o",clip,"-w","%{http_code}",url],
+                             capture_output=True,text=True,timeout=50)
+            if not r.stdout.startswith("200") or os.path.getsize(clip)<50000: return None,"playback http %s (%d bytes)"%(r.stdout[:3],os.path.getsize(clip))
+            r=subprocess.run([ff,"-hide_banner","-loglevel","error","-skip_frame","nokey","-i",clip,"-frames:v","1",
+                              "-vf","scale=%d:-1"%maxw,"-q:v","4","-f","image2pipe","-vcodec","mjpeg","-"],capture_output=True,timeout=60)
+            if r.stdout[:2]==bytes([255,216]): return r.stdout,""
+            return None,"ffmpeg: "+(r.stderr.decode(errors="replace")[-80:].strip() or "no frame")
+        finally:
+            try: os.remove(clip)
+            except OSError: pass
+    except Exception as e:
+        return None,"playback: %s"%str(e)[:80]
 def _pv_camera(before,after):
     # One Gemini call with both frames. Returns "fewer", "same" or None.
-    if not (before and after): return None
+    _PV_WHY["last"]=""
+    if not (before and after): _PV_WHY["last"]="no %s frame"%("before" if not before else "after"); return None
     cfg=_rotcam_cfg(); key=(cfg.get("gemini_key") or "").strip()
-    if not key: return None
+    if not key: _PV_WHY["last"]="no gemini key"; return None
     try:
         import base64 as _b64
         _gem_count_call()
@@ -1126,13 +1158,20 @@ def _pv_camera(before,after):
         with urllib.request.urlopen(req,timeout=40,context=SSL_CTX) as r: data=json.loads(r.read().decode())
         txt="".join(p.get("text","") for p in (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []) if isinstance(p,dict))
         m=re.search(r"\{.*\}",txt,re.S)
-        if not m: return None
+        if not m: _PV_WHY["last"]="gemini: "+txt[:60]; return None
         j=json.loads(m.group())
-        if j.get("blocked"): return None
-        b=int(j.get("before")); a=int(j.get("after"))
+        if j.get("blocked"): _PV_WHY["last"]="view blocked"; return None
+        def _n(x):   # Gemini sometimes answers with a per-row list ([1,1,0,...]) or "5 rows" instead of a bare integer
+            if isinstance(x,bool): return int(x)
+            if isinstance(x,(int,float)): return int(x)
+            if isinstance(x,(list,tuple)): return sum(1 for v in x if v not in (0,False,None,"",'0',"empty","none"))
+            if isinstance(x,dict): return _n(list(x.values()))
+            m=re.search(r"\d+",str(x)); return int(m.group()) if m else 0
+        b=_n(j.get("before")); a=_n(j.get("after"))
+        _PV_WHY["last"]="rows %s->%s%s"%(b,a," top changed" if j.get("top_changed") else "")
         return "fewer" if (a<b or bool(j.get("top_changed"))) else "same"
     except Exception as e:
-        print("pull_verify cam:",e); return None
+        _PV_WHY["last"]="gemini: %s"%str(e)[:60]; print("pull_verify cam:",e); return None
 def _pv_decide(probe,cam):
     if probe=="reseat" and cam=="same": return "undo"
     if (probe=="reseat" and cam is None) or (probe=="unsure" and cam=="same"): return "ask"
@@ -1142,6 +1181,7 @@ def _pv_run(pid,name,peak,t0,read,now=time.time,sleep=time.sleep,before=None,gra
     # "reseat" is sticky: once the probe is back within reseat_below of its old peak, that is what happened.
     # "away" = it read cold (or went silent/docked) at some point and never came back up. Else "unsure".
     c=_pv_cfg(); reseat=False; low=False; cam=None; cam_done=False; hi=None
+    cam_at=t0+c["cam_after"]; cam_tries=0   # a blocked view (someone still at the oven) gets a fresh after-frame 45 s later, up to 3 looks
     first=read()      # the reading that confirmed the pull (probes report ~1/min) — judge only what comes AFTER it
     while now()-t0<c["window"]:
         t=read()
@@ -1150,10 +1190,12 @@ def _pv_run(pid,name,peak,t0,read,now=time.time,sleep=time.sleep,before=None,gra
         if t is not None and t!=first:
             hi=t if hi is None else max(hi,t)
             if peak is not None and t>=peak-c["reseat_below"]: reseat=True
-        if not cam_done and now()-t0>=c["cam_after"]:
-            cam_done=True
+        if not cam_done and now()>=cam_at:
+            cam_tries+=1
             try: cam=camera(before,grab()) if (camera and grab) else None
             except Exception: cam=None
+            if cam is None and cam_tries<3 and _PV_WHY.get("last") in ("view blocked","no after frame") and (t0+c["window"])-now()>50: cam_at=now()+45
+            else: cam_done=True
         if reseat and cam_done: break        # the question is settled; nothing is waiting on the rest of the window
         sleep(5)
     probe="reseat" if reseat else ("away" if low else ("unsure" if hi is not None else "nodata"))   # nodata → keep
@@ -1161,10 +1203,13 @@ def _pv_run(pid,name,peak,t0,read,now=time.time,sleep=time.sleep,before=None,gra
 def _pull_verify(pid,name,peak,t0):
     if not _pv_cfg()["on"] or _rot_mode()!="probe": return
     c=_pv_cfg(); cam=_cam_by_id(c["cam"]); before=_rotbuf_at(t0-120) if cam else None
+    if cam and not before: before,_w=_nvr_playback_frame(cam,t0-120)     # live buffer empty -> recorder playback
     def read():
         with probe_lock: return probe_temps.get(pid)
     def grab():
-        jpeg,err=_snap_from(cam,timeout=8); return jpeg or _rotbuf_at(time.time())
+        jpeg,err=_snap_from(cam,timeout=8)
+        if not jpeg: jpeg,_w=_nvr_playback_frame(cam,time.time()-12)      # playback runs a few seconds behind live
+        return jpeg or _rotbuf_at(time.time())
     try: probe,camr,decision,hi=_pv_run(pid,name,peak,t0,read,before=before,grab=grab if cam else None,camera=_pv_camera if cam else None)
     except Exception as e: print("pull_verify:",e); return
     why="probe back to %s° (was %s°), camera: %s"%(hi,peak,camr or "no check")
@@ -1173,7 +1218,7 @@ def _pull_verify(pid,name,peak,t0):
     try:
         with data_lock:
             log=list(db.get("pull_verify_log",[]) or []); log.append({"ts":int(time.time()),"probe":pid,"name":name,"peak":peak,
-                "hi":hi,"probe_says":probe,"camera":camr,"decision":decision})
+                "hi":hi,"probe_says":probe,"camera":camr,"cam_why":_PV_WHY.get("last",""),"decision":decision})
             db["pull_verify_log"]=log[-100:]; save_data(db)
     except Exception: pass
 def _probe_credit_stock(pid,name,temp,peak=None):
