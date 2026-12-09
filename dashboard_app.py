@@ -963,6 +963,24 @@ def rot_deduct(birds,oids):
         _rot_reset_if_needed();ROT_LIVE["available"]=ROT_LIVE["available"]-birds;ROT_LIVE["shadow"]=ROT_LIVE.get("shadow",0.0)-birds   # sales hit BOTH counts identically
         ROT_LIVE["sold_today"]+=birds;ROT_LIVE["seen"].extend(oids);ROT_LIVE["seen"]=ROT_LIVE["seen"][-3000:]
     _rot_save()
+def rot_return(birds,oids,unsee_only=False):
+    # A sale that should not have come off today's count after all (cancelled, or marked as catering for later):
+    # the birds go back on and the order is forgotten, so a catering order can come off again on its own day.
+    with rot_lock:
+        _rot_reset_if_needed()
+        if not unsee_only:
+            ROT_LIVE["available"]=ROT_LIVE["available"]+birds;ROT_LIVE["shadow"]=ROT_LIVE.get("shadow",0.0)+birds
+            ROT_LIVE["sold_today"]=max(0.0,ROT_LIVE["sold_today"]-birds)
+        _o=set(oids);ROT_LIVE["seen"]=[x for x in ROT_LIVE["seen"] if x not in _o]
+    _rot_save()
+def _order_bbq_birds(o):
+    # whole-bird equivalent of one raw Square order, by the same product map the sales poll uses
+    bm=_rot_map();b=0.0
+    for li in (o or {}).get("line_items") or []:
+        try: q=float(li.get("quantity") or 0)
+        except Exception: q=0
+        b+=q*bm.get((li.get("name") or "").strip()+"|"+(li.get("variation_name") or "").strip(),0)
+    return b
 def _shadow_cfg():
     return {"band":float(settings.get("shadow_band",74.0) or 74.0),
             "drop":float(settings.get("shadow_drop",8.0) or 8.0),
@@ -1422,7 +1440,10 @@ DEFAULT_FRIED_MAP={"2 PCS FRIED CHICKEN PACK|Regular":2,"3 PCS FRIED CHICKEN PAC
 # Chicken packs are combos from Nov 2026: Square records only the pieces, so the pack's chicken line is what gets counted.
 ONE_LINE_ROT_MAP={"1/4 BBQ CHICKEN|Regular":0.25,"1/2 BBQ CHICKEN|Regular":0.5}
 ONE_LINE_FRIED_MAP={"2 PCS FRIED CHICKEN|Regular":2,"3 PCS FRIED CHICKEN|Regular":3,"4 PCS FRIED CHICKEN|Regular":4}
-def _rot_map(): return {**((db.get("rotisserie") or {}).get("map") or DEFAULT_ROT_MAP),**ONE_LINE_ROT_MAP}
+def _rot_map():
+    # Butterflied chicken is cooked in the oven, not on the spits: it never comes off this count (Marcel 6 + 10 Dec 2026),
+    # even if an old saved map still lists it.
+    return {k:v for k,v in {**((db.get("rotisserie") or {}).get("map") or DEFAULT_ROT_MAP),**ONE_LINE_ROT_MAP}.items() if "BUTTERFL" not in k.upper()}
 def _fried_map(): return {**((db.get("fried") or {}).get("map") or DEFAULT_FRIED_MAP),**ONE_LINE_FRIED_MAP}
 FRY_LIVE={"day":None,"available":0.0,"sold_today":0.0,"seen":[]}
 fry_lock=threading.Lock()
@@ -1901,7 +1922,7 @@ def _ord_items(o):
 # catering order: shown under Catering, sorted by pickup, same alarms (8:30pm the night before + the morning
 # of) and auto-print as online catering. db["cater_manual"] = {order_id: {name,phone,due,ftype,addr,note,
 # items,icount,total,created,src,marked}}; paid status + items are refreshed from Square every minute.
-CATER_MANUAL_LIVE={"list":[],"ts":0}
+CATER_MANUAL_LIVE={"list":[],"ts":0,"birds":{}}
 _SKIP_PICK_SRC={"square online","uber eats","doordash","menulog","deliveroo"}
 def _sq_hdr_loc(cfg):
     token=(cfg.get("access_token") or "").strip(); loc=(cfg.get("location_id") or "").strip()
@@ -1936,6 +1957,8 @@ def _cater_manual_refresh(cfg,force=False):
             if (o.get("state") or "").upper() in ("CANCELED","CANCELLED"): drop.append(oid); continue
             its,n=_ord_items(o)
             if its: e["items"]=its; e["icount"]=n
+            try: e["birds"]=_order_bbq_birds(o); CATER_MANUAL_LIVE.setdefault("birds",{})[oid]=e["birds"]
+            except Exception: pass
             try: e["total"]=round(float((o.get("total_money") or {}).get("amount") or 0)/100.0,2)
             except (TypeError,ValueError): pass
             e["paid"],e["due_amt"]=_ord_paid(o,e["total"])
@@ -2218,6 +2241,7 @@ def _autoc_tick(sqcfg,force=False,dry=False,orders=None):
         print(f"autocomplete: {res['completed']} orders marked picked up, {res['failed']} failed, {len(cands)} eligible")
     return res
 
+_CANCEL_CHK={"t":0}
 def square_poll_loop():
     while True:
         cfg=db.get("square_config",{}) or {}
@@ -2247,15 +2271,16 @@ def square_poll_loop():
                     orders=open_orders+query_square_sales(cfg,minutes=comp_min,states=("COMPLETED",))
                     _first_sweep=True
                     # count TODAY's sales when due (scheduled → at due-15min; else at order time). skip future + pre-today (stale).
-                    # Marcel 13 Nov: a pre-order comes off today's chicken stock 1 HOUR before pickup (was 15 min).
-                    # db['sched_stock_lead_min'] changes the stock lead.
-                    try: _slead=int(db.get("sched_stock_lead_min",60) or 60)
-                    except Exception: _slead=60
+                    # Marcel 10 Dec: a pre-order comes off today's chicken stock when it shows on the KDS, 15 MIN before
+                    # pickup (13 Nov had made it 1 hour; that looked wrong on the count). db['sched_stock_lead_min'] changes it.
+                    try: _slead=int(db.get("sched_stock_lead_min",15) or 15)
+                    except Exception: _slead=15
                     def _due(s,d,c,lead=15):
                         eff=d if (s and d) else c
                         if eff is None: return False   # no determinable time → don't count/alarm (was True: let undated stale orders slip through)
                         return now>=eff-timedelta(minutes=(lead if (s and d) else 15)) and eff.astimezone().date()==today
                     rb=fb=0.0;rids=[];fids=[];_pass=set();_stat_dirty=False
+                    _man=dict(db.get("cater_manual") or {})   # POS orders staff marked as catering (pickup date + time)
                     with rot_lock: _rseen=set(ROT_LIVE["seen"])      # snapshot under the lock → no double-count race vs rot_deduct mutating 'seen'
                     with fry_lock: _fseen=set(FRY_LIVE["seen"])
                     for (oid,b,p,s,d,c,items,src,name,fulfilled,total,allitems) in orders:
@@ -2264,13 +2289,43 @@ def square_poll_loop():
                         _pass.add(oid)
                         if _sales_stat_add(oid,(d if (s and d) else c),total,allitems,b,p): _stat_dirty=True   # sales $ / items / hourly (self-dedups per day)
                         _sos_track(oid,c,fulfilled,src)              # speed-of-service: order→ready timing
-                        db_=b if (b>0 and oid not in _rseen) else 0
+                        db_=b if (b>0 and oid not in _rseen and oid not in _man) else 0   # in-store catering: see below
                         dp_=p if (p>0 and oid not in _fseen) else 0
                         if db_: rb+=db_;rids.append(oid)
                         if dp_: fb+=dp_;fids.append(oid)
                         if db_ or dp_: sales_feed_add(oid,db_,dp_,s,items,src,(d if (s and d) else c))
                     if rids: rot_deduct(rb,rids)
                     if fids: fry_deduct(fb,fids)
+                    # IN-STORE CATERING (Marcel 10 Dec): rung up today for a later pickup, its chickens came off at the till.
+                    # Once it is marked as catering they go straight back on, and come off again on the pickup day at
+                    # the same lead as any pre-order. (9 Dec: two such orders took 10 birds off the day's count.)
+                    try:
+                        _byid={t[0]:t for t in orders}
+                        for _oid,_m in _man.items():
+                            _du=_parse_dt(_m.get("due"))
+                            if not _du: continue
+                            _t=_byid.get(_oid)
+                            if not _t and _oid not in (CATER_MANUAL_LIVE.get("birds") or {}): continue   # birds not known yet (next minute)
+                            _b=float(_t[1] if _t else CATER_MANUAL_LIVE["birds"][_oid] or 0)
+                            _cr=(_t[5] if _t else None) or _parse_dt(_m.get("created"))
+                            if now>=_du-timedelta(minutes=_slead):
+                                if _du.astimezone().date()==today and _b>0 and _oid not in _rseen:
+                                    rot_deduct(_b,[_oid]); sales_feed_add(_oid,_b,0,True,["catering: %s"%(_m.get("name") or "")],_m.get("src") or "Point of Sale",_du)
+                            elif _oid in _rseen:
+                                _same=bool(_cr and _cr.astimezone().date()==today)   # only today's count can be put right
+                                rot_return(_b,[_oid],unsee_only=not (_same and _b>0))
+                                if _same and _b>0:
+                                    _log_stock("cater_back",_b,rot_state()["available"],note="catering %s: back on"%_du.astimezone().strftime("%a %d %b"))
+                    except Exception as e: print("cater stock:",str(e)[:160])
+                    # CANCELLED today after it was counted → its chickens go back on (checked once a minute).
+                    try:
+                        if time.time()-_CANCEL_CHK["t"]>=60:
+                            _CANCEL_CHK["t"]=time.time()
+                            with rot_lock: _rs2=set(ROT_LIVE["seen"])
+                            for _t in query_square_sales(cfg,minutes=int((now.astimezone()-mid).total_seconds()/60)+5,states=("CANCELED",)):
+                                if _t[0] in _rs2 and _t[1]>0 and _t[5] and _t[5].astimezone().date()==today:
+                                    rot_return(_t[1],[_t[0]]); _log_stock("cancel_back",_t[1],rot_state()["available"],note="order cancelled: back on")
+                    except Exception as e: print("cancel stock:",str(e)[:160])
                     if _stat_dirty: save_data(db)   # persist the sales board (once per poll, after counting)
                     _orders_refresh(cfg)             # rebuild the on-dash orders board + catering/large popup alerts
                     try: _autoc_tick(cfg)            # mark long-PREPARED online/kiosk orders as picked up (closes them)
