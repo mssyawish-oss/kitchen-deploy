@@ -2799,12 +2799,45 @@ def kds_loop():
     while True:
         cfg=_kds_cfg(); iv=max(1,int(cfg.get("interval",2) or 2))   # 1s floor: motion-gate keeps Gemini cheap, so a fast loop just spots changes sooner
         try:
+            if cfg.get("mode")=="print":            # 9 Dec 2026: READY comes from the Pass KDS bump slip (print catcher), no screen grab
+                _kds_print_tick(); time.sleep(iv); continue
             if not (cfg.get("enabled") and (_rotcam_cfg().get("gemini_key") or "").strip()):
                 time.sleep(iv); continue
             _kds_check_once()
         except Exception as e:
             print("kds_loop:",str(e)[:120])
         time.sleep(iv)
+KDS_PRINT_OPEN_MIN=45          # a till order nobody bumped drops off the open list after this long
+
+def _kds_print_tick():
+    """print mode: open = recent till orders not bumped yet (from Square's order list the dash already holds)."""
+    now=time.time(); bumped=KDS_SCREEN.setdefault("bumped",{}); prev=KDS_SCREEN.get("open") or {}; newopen={}
+    for o in (_KDS_RAW.get("orders") or []):
+        if ((o.get("source") or {}).get("name") or "").strip().lower()!="point of sale": continue
+        tn=(o.get("ticket_name") or "").strip()
+        if not re.fullmatch(r'#?\d+',tn): continue
+        cr=_parse_dt(o.get("created_at"))
+        if not cr or now-cr.timestamp()>KDS_PRINT_OPEN_MIN*60: continue
+        k=_kds_key(tn); b=bumped.get(k)
+        if b and b.get("ts",0)>=cr.timestamp(): continue          # bumped after this order was rung = READY
+        if b: bumped.pop(k,None)                                   # an older order with the same number
+        e=prev.get(k) or {"first":cr.timestamp()}
+        e.update({"name":tn.lstrip('#'),"source":"Point of Sale","last":now}); newopen[k]=e
+    KDS_SCREEN["open"]=newopen; KDS_SCREEN["at"]=now; KDS_SCREEN["err"]=""
+    for k in list(bumped.keys()):
+        if now-bumped[k]["ts"]>1800: bumped.pop(k,None)
+
+@app.route("/api/kds_bump",methods=["POST"])
+def api_kds_bump():
+    """Called by the print catcher when the Pass KDS prints a bumped ticket to the Lenovo fake printer."""
+    if request.remote_addr not in ("127.0.0.1","::1"): return jsonify({"ok":False,"err":"local only"}),403
+    d=request.get_json(silent=True) or {}; name=str(d.get("name") or "").strip(); k=_kds_key(name)
+    if not k: return jsonify({"ok":False,"err":"no name"}),400
+    now=time.time(); e=(KDS_SCREEN.get("open") or {}).pop(k,None) or {}
+    KDS_SCREEN.setdefault("bumped",{})[k]={"ts":now,"name":name.lstrip('#'),"source":str(d.get("source") or e.get("source") or ""),
+                                           "first":e.get("first",now)}
+    KDS_SCREEN["at"]=now; KDS_SCREEN["err"]=""
+    return jsonify({"ok":True,"key":k,"mode":_kds_cfg().get("mode","screen")})
 @app.route("/api/kds_read")
 def api_kds_read():
     # live read now (for testing/verifying accuracy) — force bypasses the motion gate
@@ -2815,6 +2848,7 @@ def api_kds_config():
     d=request.get_json(silent=True) or {}; cur=dict(_kds_cfg())
     if "enabled" in d: cur["enabled"]=bool(d["enabled"])
     if "url" in d: cur["url"]=str(d["url"] or "").strip() or cur.get("url")
+    if d.get("mode") in ("screen","print"): cur["mode"]=d["mode"]
     for k2 in ("interval","confirm"):
         if k2 in d:
             try: cur[k2]=int(d[k2])
