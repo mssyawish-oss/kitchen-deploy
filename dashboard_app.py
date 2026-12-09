@@ -13378,6 +13378,7 @@ def send_orders():
             errors.append(f"{_sn} has no order email or mobile — add one in Setup, or just read/print the order.");failed_names.append(_sn)
             continue
         lines="\n".join(f"  - {i.get('qty','')} {i.get('unit') or ''}  {i.get('name') or ''}"+(f"  (code {i['code']})" if i.get('code') else "") for i in items)
+        # No 'Order placed' time or 'please reply' line (Marcel 9 Dec: the date is in the subject, keep it short).
         # The supplier does not care which of OUR runs this covers — they need what, where and when
         # (owner, 13 Aug). Delivery details come from the shop settings so they stay correct.
         shop=(db.get("shop_name") or "Bruno's Chicken Shop").strip()
@@ -13395,8 +13396,8 @@ def send_orders():
         snote=(sup.get("order_note") or _dbsup.get("order_note") or "").strip()
         snote=(snote+"\n\n") if snote else ""
         body=(f"Hi {nm} team,\n\nPlease process the following order from {shop} {when}"+(f" (account {acct})" if acct else "")+":\n\n"
-              f"{lines}\n\n{snote}{late}{deliver}\n\nOrder placed: {now}\n\n"
-              f"Please reply to confirm this order and the delivery date. If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
+              f"{lines}\n\n{snote}{late}{deliver}\n\n"
+              f"If anything is out of stock or unclear, call {phone}.\n\nThank you,\n{shop}")
         # CCs: the supplier's own extra address (e.g. Chefs Pantry accounts@) + a copy to the owner (Marcel 1 Dec)
         cc=[c for c in (sup.get("cc") or []) if isinstance(c,str)]+[c for c in (data.get("copy_to") or []) if isinstance(c,str)]
         okm=False
