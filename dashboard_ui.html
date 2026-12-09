@@ -6382,7 +6382,7 @@ function _o2Foot(){
     +(t.n?'<button class="btn" onclick="_o2Clear()">Clear</button>':'')+'<button class="btn btn-primary" '+(t.n?'':'disabled ')+'onclick="_o2Review()">Review order &rsaquo;</button></div>';
 }
 function _o2Clear(){_dlg({title:'Clear this order?',body:'All amounts for '+_o2Sup.name+' go back to 0.',yesLabel:'Clear',noLabel:'Keep',danger:true,onYes:()=>{_o2ClearSup(_o2Sup.id);_o2RenderRows();}});}
-function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).qty).map(i=>{const c=_o2Cart[_o2Key(i)];return {code:i.code||'',name:i.name+(i.spec?' — '+i.spec:''),qty:c.qty,unit:c.uom};});}
+function _o2Lines(sid){return _o2Items(sid).filter(i=>(_o2Cart[_o2Key(i)]||{}).qty).map(i=>{const c=_o2Cart[_o2Key(i)];return {code:i.code||'',name:i.name+(i.spec?' ('+i.spec+')':''),qty:c.qty,unit:c.uom};});}
 // Next delivery day for this supplier: tomorrow or later, on one of its delivery days (Mon=0).
 // Earliest delivery: a delivery day at least `lead` days away; if today's cut-off time has passed, one day later.
 function _o2DeliveryDate(s){const dd=s.deliver_days;if(!dd||!dd.length)return null;const d=new Date();let lead=s.lead||1;
