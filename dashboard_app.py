@@ -1103,11 +1103,13 @@ def _rotbuf_at(t):
     with _ROTBUF_LOCK: fr=[f for f in _ROTBUF if f[0]<=t]
     return fr[-1][1] if fr else None
 # ── LOCAL ROTISSERIE WATCHER (camera only, no Gemini; SHADOW — logs and shows, never credits stock) ──────────────
-# Sees the oven through the recorder's channel-8 still every ~4 s. Door open = the two door knobs vanish from their
-# spot (template match). Each spit slot is classed empty / raw / cooked and the steel tray below "has cooked birds",
-# by three tiny logistic models trained 6 Dec 2026 with Gemini as the one-off teacher (static/rotcam_local_model.json).
-# A pull = after a door visit, the loaded-row count drops, or a cooked row is swapped for a raw one, or cooked birds
-# land on the tray. Events go to db['rotcam_local_log'] + a 768-px shot; the rotisserie card shows one short line.
+# Sees the oven through the recorder's channel-8 still every ~2 s. Door open = the two door knobs vanish from their
+# spot (template match); a body in front of the glass counts as "busy" too. Each spit slot is classed empty / raw /
+# cooked (loaded head: Gemini-taught 6 Dec 2026; cooked head: re-taught 9 Dec 2026 from the rows' own clock, a row is
+# raw for its first 15 min and cooked after 70) and the steel tray below "has cooked birds" — small logistic models in
+# static/rotcam_local_model.json. Every visit to the oven takes a snapshot of the rows going in; once the picture is
+# steady again, pulls = rows gone (and, once rotcam_config.local_swaps is on, rows that turned from surely-cooked to
+# surely-raw; until then those are logged as swap_hint only), with the tray as the fallback when nothing else moved. Events go to db['rotcam_local_log'] + a 768-px shot; the rotisserie card shows one line.
 try:
     import numpy as np; from PIL import Image as _PILImage
 except Exception: np=None   # the watcher just stays off without numpy
@@ -1135,69 +1137,93 @@ def _rl_gray(im,b,size=None):
 def _rl_ncc(a,t):
     a=a-a.mean(); t=t-t.mean(); d=np.sqrt((a*a).sum()*(t*t).sum())+1e-6; return float((a*t).sum()/d)
 class _RotLocal:
-    """Feed 768x512 RGB frames with their wall-clock time; collects pull/load events. Never touches stock."""
-    T_DOOR=0.35; DOOR_WINDOW=150; TRAY_WINDOW=180; QUIET_N=3; T_DARK=0.24; T_MOTION=22.0; EP_GAP=150; TRAY_ON=0.8; TRAY_OFF=0.3; MASS_DROP=1.0; MASS_DROP2=2.5
-    def __init__(self,model):
-        m=model; self.mu=np.array(m["mu"],dtype=np.float32); self.sd=np.array(m["sd"],dtype=np.float32)
-        self.wL=np.array(m["wL"]); self.bL=float(m["bL"]); self.wC=np.array(m["wC"]); self.bC=float(m["bC"]); self.wT=np.array(m["wT"]); self.bT=float(m["bT"]); self.wP=np.array(m["wP"]); self.bP=float(m["bP"])
-        self.t1=np.array(m["t1"],dtype=np.float32); self.t2=np.array(m["t2"],dtype=np.float32)
-        self.prev=None; self.last_door=0.0; self.ep_start=0.0; self.ep_pulls=0; self.win=[]; self.twin=[]; self.mwin=[]; self.state=None; self.tray=None; self.mass=None; self.ep_tray=0
-        self.events=[]; self.last={}; self.frames=0; self.door_frames=0
-    def classify(self,im):
-        X=(_rl_feats(im)-self.mu)/self.sd; Xr=X[:6]
-        pL=1/(1+np.exp(-(Xr@self.wL+self.bL))); pC=1/(1+np.exp(-(Xr@self.wC+self.bC))); pT=1/(1+np.exp(-(X[6]@self.wT+self.bT))); pP=1/(1+np.exp(-(Xr@self.wP+self.bP)))
-        return pL,pC,pP,float(pT)
-    @staticmethod
-    def pattern(pL,pC): return "".join(("C" if c>0.5 else "R") if l>0.5 else "E" for l,c in zip(pL,pC))
-    def _emit(self,t,kind,n,why,before="",after=""):
-        e={"ts":int(t*1000),"kind":kind,"n":n,"why":why,"before":before,"after":after,"door_ago":int(t-self.last_door) if self.last_door else None}
-        self.events.append(e); self.events=self.events[-200:]; return e
-    def step(self,im,t=None):
-        t=t or time.time(); self.frames+=1; ev=[]
-        n1=_rl_ncc(_rl_gray(im,RL_KNOB1),self.t1); n2=_rl_ncc(_rl_gray(im,RL_KNOB2),self.t2); door=max(n1,n2)<self.T_DOOR
-        ov=_rl_gray(im,RL_OVEN,(45,39))
-        if self.prev is None: self.prev=ov
-        mo=float(np.abs(ov-self.prev).mean()); self.prev=ov                     # birds turning give ~6-15; a body crossing the glass 25+
-        dark=float((np.asarray(im.crop(RL_OVEN),dtype=np.float32).max(-1)<40).mean())   # a black uniform over the glass
-        blocked=mo>self.T_MOTION or dark>self.T_DARK
-        if door:
-            if t-self.last_door>self.EP_GAP: self.ep_start=t; self.ep_pulls=0; self.ep_tray=0      # a new visit to the oven
-            self.last_door=t; self.door_frames+=1
-        info={"t":t,"door":door,"blocked":blocked,"ncc":round(max(n1,n2),2),"dark":round(dark,3),"motion":round(mo,1)}
+    """Feed 768x512 RGB frames with wall-clock time; collects pull/load events. Never touches stock.
+    Door = knobs vanish. Each visit (door frames < EP_GAP apart) gets a snapshot of the rows going in; after the door
+    closes and the picture is steady, pulls = max(rows gone, rows that turned from cooked to raw) - already counted,
+    with the steel tray (cooked birds set down under the oven) as the fallback when nothing else moved."""
+    T_DOOR = 0.35; EP_GAP = 150; DOOR_WINDOW = 240; TRAY_WINDOW = 180; T_DARK = 0.24; T_MOTION = 22.0
+    L_ON = 0.7; L_OFF = 0.3; C_ON = 0.65; C_OFF = 0.3; C_PRE = 0.75; QUIET_N = 3; TRAY_ON = 0.8; TRAY_OFF = 0.3; EMA = 0.2
+    def __init__(self, model, swaps=False):
+        self.swaps = bool(swaps)                                        # count cooked->raw swaps as pulls? (off until the cooked head is taught on a week of days)
+        m = model; self.mu = np.array(m["mu"], np.float32); self.sd = np.array(m["sd"], np.float32)
+        self.wL = np.array(m["wL"]); self.bL = float(m["bL"]); self.wT = np.array(m["wT"]); self.bT = float(m["bT"])
+        self.wC2 = np.array(m["wC2"]); self.bC2 = float(m["bC2"])          # cooked head: features + slot one-hot
+        self.t1 = np.array(m["t1"], np.float32); self.t2 = np.array(m["t2"], np.float32)
+        self.prev = None; self.last_door = 0.0; self.last_busy = -1e9; self.run_door = False; self.ep_start = 0.0; self.ep_pulls = 0; self.ep_tray = 0; self.pre = None
+        self.ld = np.zeros(6, bool); self.ck = np.zeros(6, bool); self.ema = np.zeros(6); self.hist = [[] for _ in range(6)]; self.ck_off = np.zeros(6)
+        self.win = []; self.twin = []; self.cwin = []; self.tray = None; self.state = None; self.ep_min = 0; self.ep_hint = False
+        self.events = []; self.last = {}; self.frames = 0; self.door_frames = 0
+    def classify(self, im):
+        F = _rl_feats(im); X = (F - self.mu) / self.sd; Xr = X[:6]
+        pL = 1 / (1 + np.exp(-(Xr @ self.wL + self.bL)))
+        pC = 1 / (1 + np.exp(-(Xr @ self.wC2 + self.bC2)))
+        pT = 1 / (1 + np.exp(-(X[6] @ self.wT + self.bT)))
+        return pL, pC, float(pT)
+    def pattern(self): return "".join(("C" if self.ck[k] else "R") if self.ld[k] else "E" for k in range(6))
+    def _emit(self, t, kind, n, why, before="", after=""):
+        e = {"ts": int(t * 1000), "kind": kind, "n": n, "why": why, "before": before, "after": after, "door_ago": int(t - self.last_door) if self.last_door else None}
+        self.events.append(e); self.events = self.events[-200:]; return e
+    def step(self, im, t=None):
+        t = t or time.time(); self.frames += 1; ev = []
+        n1 = _rl_ncc(_rl_gray(im, RL_KNOB1), self.t1); n2 = _rl_ncc(_rl_gray(im, RL_KNOB2), self.t2); door = max(n1, n2) < self.T_DOOR
+        ov = _rl_gray(im, RL_OVEN, (45, 39))
+        if self.prev is None: self.prev = ov
+        mo = float(np.abs(ov - self.prev).mean()); self.prev = ov
+        dark = float((np.asarray(im.crop(RL_OVEN), dtype=np.float32).max(-1) < 40).mean())
+        blocked = mo > self.T_MOTION or dark > self.T_DARK
+        busy = door or blocked
+        if busy and t - self.last_busy > self.EP_GAP:                  # a new visit: remember what went in (a body can hide the knobs before the door shows)
+            self.ep_start = t; self.ep_pulls = 0; self.ep_hint = False; self.run_door = False
+            self.pre = (self.ld.copy(), self.ck.copy(), self.pattern(), self.ema.copy()); self.ep_min = int(self.ld.sum())
+        if busy: self.last_busy = t
+        if door: self.last_door = t; self.door_frames += 1; self.run_door = True
+        info = {"t": t, "door": door, "blocked": blocked, "ncc": round(max(n1, n2), 2), "dark": round(dark, 3), "motion": round(mo, 1)}
         if door or blocked:
-            self.win=[]; self.twin=[]; self.mwin=[]; self.last=info; return ev
-        pL,pC,pP,pT=self.classify(im); pat=self.pattern(pL,pC); mass=float((pL*(pP+pC)).sum()); info["pat"]=pat; info["tray"]=round(pT,2); info["mass"]=round(mass,2); info["pl"]=[round(float(x),2) for x in pL]; info["pc"]=[round(float(x),2) for x in pC]
-        door_recent=(t-self.last_door)<=self.DOOR_WINDOW
-        # tray: cooked birds set down under the oven right after a visit = a row came out (catches the pull-one/load-one swap)
-        tl=True if pT>self.TRAY_ON else (False if pT<self.TRAY_OFF else None)      # hysteresis: clearly birds / clearly bare / unsure
+            self.win = []; self.twin = []; self.cwin = []; self.last = info; return ev
+        pL, pC, pT = self.classify(im)
+        for k in range(6):                                              # loaded / empty with hysteresis
+            if not self.ld[k] and pL[k] > self.L_ON: self.ld[k] = True; self.hist[k] = []
+            elif self.ld[k] and pL[k] < self.L_OFF: self.ld[k] = False; self.ck[k] = False; self.hist[k] = []
+            if self.ld[k]:
+                self.hist[k] = (self.hist[k] + [float(pC[k])])[-5:]; self.ema[k] = float(np.median(self.hist[k]))
+                if not self.ck[k] and self.ema[k] > self.C_ON and len(self.hist[k]) >= 3: self.ck[k] = True
+                elif self.ck[k] and self.ema[k] < self.C_OFF: self.ck[k] = False; self.ck_off[k] = t
+        pat = self.pattern(); info["pat"] = pat; info["tray"] = round(pT, 2); info["pl"] = [round(float(x), 2) for x in pL]; info["pc"] = [round(float(x), 2) for x in pC]
+        door_recent = self.run_door and (t - self.last_busy) <= self.DOOR_WINDOW
+        tl = True if pT > self.TRAY_ON else (False if pT < self.TRAY_OFF else None)
         if tl is not None:
-            self.twin.append(tl); self.twin=self.twin[-2:]
-            if len(self.twin)==2 and len(set(self.twin))==1:
-                tr=self.twin[0]
-                if self.tray is None: self.tray=tr
-                elif tr!=self.tray:
-                    self.tray=tr
-                    if tr and (t-self.last_door)<=self.TRAY_WINDOW and self.ep_pulls==0:
-                        self.ep_pulls+=1; self.ep_tray+=1; ev.append(self._emit(t,"pull",1,"tray",self.state or "",pat))
-        self.win.append(pat); self.win=self.win[-self.QUIET_N:]; self.mwin.append(mass); self.mwin=self.mwin[-self.QUIET_N:]
-        if len(self.win)==self.QUIET_N and len(set(self.win))==1:
-            cur=sum(self.mwin)/len(self.mwin)       # "cooked mass": loaded rows weighted by how far along they are
-            if self.state is None: self.state=pat; self.mass=cur
-            else:
-                if pat!=self.state:
-                    nb=sum(ch!="E" for ch in self.state); na=sum(ch!="E" for ch in pat)
-                    if na<nb:
-                        if door_recent:
-                            n=max(0,min(2,nb-na)-self.ep_tray)      # a tray event in this visit already counted one
-                            if n: self.ep_pulls+=n; ev.append(self._emit(t,"pull",n,"rows",self.state,pat))
-                        else: ev.append(self._emit(t,"drop_nodoor",nb-na,"rows",self.state,pat))
-                    elif na>nb: ev.append(self._emit(t,"load",na-nb,"rows",self.state,pat))
-                # a brown row out and a raw one in leaves the count alone but the cooked mass falls by about a row
-                drop=self.mass-cur
-                if door_recent and self.ep_pulls==0 and drop>=self.MASS_DROP:
-                    self.ep_pulls+=1; ev.append(self._emit(t,"pull",1,"mass %.1f"%drop,self.state,pat))
-                self.state=pat; self.mass=cur
-        self.last=info; return ev
+            self.twin.append(tl); self.twin = self.twin[-2:]
+            if len(self.twin) == 2 and len(set(self.twin)) == 1:
+                tr = self.twin[0]
+                if self.tray is None: self.tray = tr
+                elif tr != self.tray:
+                    self.tray = tr
+                    if tr and (t - self.last_door) <= self.TRAY_WINDOW and self.ep_pulls == 0:
+                        self.ep_pulls += 1; ev.append(self._emit(t, "pull", 1, "tray", self.state or "", pat))
+        cnt = int(self.ld.sum()); self.cwin.append(cnt); self.cwin = self.cwin[-2:]
+        if door_recent and len(self.cwin) == 2 and self.cwin[0] == self.cwin[1]: self.ep_min = min(self.ep_min, cnt)
+        self.win.append(pat); self.win = self.win[-self.QUIET_N:]
+        if len(self.win) == self.QUIET_N and len(set(self.win)) == 1:
+            if self.state is None: self.state = pat
+            nb = sum(c != "E" for c in self.state); na = sum(c != "E" for c in pat)
+            if door_recent and self.pre is not None:
+                pl, pk, ppat, pe = self.pre
+                gone = max(0, int(pl.sum()) - self.ep_min)
+                # a slot that stayed loaded but went from surely cooked to surely raw, and has read raw for 40 s+ = that row was swapped
+                # (the top slot sits in the heater glare and is left out; the check waits 30 s after the last busy frame)
+                c2r = sum(1 for k in range(1, 6) if pl[k] and self.ld[k] and pe[k] >= self.C_PRE and not self.ck[k]
+                          and self.ck_off[k] >= self.ep_start and t - self.ck_off[k] >= 40 and t - self.last_busy >= 30)
+                total = min(3, max(gone, c2r if self.swaps else 0)); n = total - self.ep_pulls
+                if n > 0:
+                    self.ep_pulls += n; ev.append(self._emit(t, "pull", n, "rows" if gone >= c2r else "swap", ppat, pat))
+                if c2r > gone and not self.swaps and not self.ep_hint:            # shadow of the shadow: log what the swap rule would have said
+                    self.ep_hint = True; ev.append(self._emit(t, "swap_hint", c2r - gone, "cooked->raw", ppat, pat))
+                if na > nb: ev.append(self._emit(t, "load", na - nb, "rows", self.state, pat))
+            elif pat != self.state:
+                if na < nb: ev.append(self._emit(t, "drop_nodoor", nb - na, "rows", self.state, pat))
+                elif na > nb: ev.append(self._emit(t, "load", na - nb, "rows", self.state, pat))
+            self.state = pat
+        self.last = info; return ev
 ROTLOCAL={"on":False,"err":"","last_ts":0,"pat":"","door":False,"blocked":False,"tray":0.0,"frames":0,"ms":0}
 _RL_ENGINE=None; _RL_LOCK=threading.Lock()
 _RL_SHOTS=os.path.join(os.path.dirname(os.path.abspath(__file__)),"rotcam_local_shots")
@@ -1235,14 +1261,14 @@ def rotcam_local_loop():
             if not _rl_active(): ROTLOCAL["on"]=False; time.sleep(60); continue
             cam=_cam_by_id(str(settings.get("rot_cam_id") or "dca23f9f"))
             if not cam: ROTLOCAL.update(on=False,err="no rotisserie camera"); time.sleep(60); continue
-            if _RL_ENGINE is None: _RL_ENGINE=_RotLocal(_rl_model())
+            if _RL_ENGINE is None: _RL_ENGINE=_RotLocal(_rl_model(),swaps=bool(_rotcam_cfg().get("local_swaps")))
             t0=time.time(); im,err=_rl_frame(cam)
             if im is None: ROTLOCAL.update(on=True,err=err[:80]); time.sleep(6); continue
             with _RL_LOCK: evs=_RL_ENGINE.step(im,time.time()); last=dict(_RL_ENGINE.last)
             ROTLOCAL.update(on=True,err="",last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
                             tray=last.get("tray",0.0),frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
             for ev in evs: _rl_log(ev,im)
-            time.sleep(max(1.0,4.0-(time.time()-t0)))
+            time.sleep(max(0.5,2.0-(time.time()-t0)))
         except Exception as e:
             ROTLOCAL.update(err=str(e)[:80]); print("rotcam_local_loop:",e); time.sleep(15)
 def _rl_today():
