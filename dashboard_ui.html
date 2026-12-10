@@ -9105,7 +9105,9 @@ function completePrep(id){
   const today=_prepToday();appData.prep_today=appData.prep_today||{};
   if(appData.prep_today.date!==today){appData.prep_today={date:today,items:appData.prep_today.items||[],done:{}};}
   appData.prep_today.done=appData.prep_today.done||{};
-  if(appData.prep_today.done[id]){delete appData.prep_today.done[id];saveKeys(['prep_today']);renderPrepPage();return;}  // undo
+  if(appData.prep_today.done[id]){delete appData.prep_today.done[id];_localSavedAt.prep_today=Date.now();
+    fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prep_today:appData.prep_today,prep_undo:[id]})}).catch(()=>{});   // prep_undo tells the server this un-tick is real, not a stale copy
+    renderPrepPage();return;}  // undo
   const p=(appData.prep_presets||[]).find(x=>x.id===id);
   completeWithProof('Prepped: '+(p?p.name:''),'Snap a photo of the prepped item',function(rec){
     appData.prep_today.done[id]=rec;saveKeys(['prep_today']);renderPrepPage();

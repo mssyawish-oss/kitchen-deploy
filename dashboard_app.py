@@ -11022,6 +11022,18 @@ def update_db():
             if len(lost)>=3:
                 payload.pop(k); dropped.append("%s(stale: would drop %d)"%(k,len(lost)))
         if "packdown_log" in payload: _archive_checklist(db.get("packdown_log"),payload.get("packdown_log"))
+        # PREP TICKS GUARD (10 Dec): prep_today arrives as the WHOLE list from whichever screen saved last, so a
+        # screen holding an older copy (mid-restart, or it added a recurring item) wiped ticks made on another
+        # screen - Marcel's oil change came un-done. Same day: a tick is only removed when the screen says so
+        # (prep_undo) or the item left the list; otherwise the saved tick is kept.
+        _undo=payload.pop("prep_undo",None); _ptn=payload.get("prep_today"); _ptc=db.get("prep_today")
+        if isinstance(_ptn,dict) and isinstance(_ptc,dict) and _ptn.get("date") and _ptn.get("date")==_ptc.get("date"):
+            _undo=set(_undo) if isinstance(_undo,list) else set()
+            _nd=_ptn.get("done") if isinstance(_ptn.get("done"),dict) else {}
+            _items=_ptn.get("items") or []
+            for _i,_rec in (_ptc.get("done") or {}).items():
+                if _i not in _nd and _i not in _undo and _i in _items: _nd[_i]=_rec
+            _ptn["done"]=_nd
         db.update(payload); save_data(db)
     if dropped:
         try: app.logger.warning("api/data: ignored empty overwrite of %s (kept existing)",dropped)
