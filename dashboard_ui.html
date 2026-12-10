@@ -1748,7 +1748,7 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   .cam-grid{grid-template-columns:1fr;}
   /* (slide-in drawer rules live in the 820px block above — they already cover this width) */
 }
-#ph-home,.ph-home-btn,#ph-back,#ph-title{display:none;}   /* phone home screen: never shown on tablets or wall screens */
+#ph-home,.ph-home-btn,#ph-back,#ph-title,#ph-homebtn,#ph-logo{display:none;}   /* phone home screen: never shown on tablets or wall screens */
 /* ── PHONE PASS (Marcel 10 Dec 2026): the dash on a phone. Only below 520px wide, so tablets and wall screens are untouched. ── */
 @media(max-width:520px){
   /* top bar: the whole shop name on two small lines, slimmer clock */
@@ -1847,6 +1847,53 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   #page-jobs .page-header .row>*{flex-shrink:0;white-space:nowrap;}
   #page-catering th,#page-catering td{white-space:nowrap;padding-left:8px;padding-right:8px;font-size:13px;font-variant-numeric:tabular-nums;}
   #page-catering td:first-child,#page-catering th:first-child{white-space:normal;}
+  /* PHONE STYLE SYSTEM (Marcel 10 Dec: "apply the look all the way through"). Every page shares the home screen's
+     surfaces, corner radius, button sizes and type sizes, by re-pointing the shared variables on phones only. */
+  :root{--bg:#0a0c11;--surface:#151922;--surface2:#1f242f;--card:#161a22;--border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.12);
+    --radius:14px;--radius-lg:22px;--r-sm:11px;--fs-xs:11.5px;--fs-sm:13px;--fs-md:15px;--fs-lg:17px;}
+  html,body{background:#090b0f;}
+  body .top-bar{background:#0e1117;border-bottom:1px solid rgba(255,255,255,.06);}
+  body .page{background:radial-gradient(520px 240px at 50% -70px,rgba(251,155,36,.10),transparent 70%),linear-gradient(180deg,#0e1117 0%,#090b0f 100%);padding-left:14px;padding-right:14px;padding-top:14px;}
+  /* buttons: three kinds, one size */
+  body .btn{min-height:44px;padding:10px 16px;border-radius:14px;font-size:15px;font-weight:700;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.07);}
+  body .btn-primary,body.style-v2 .btn-primary{background:linear-gradient(135deg,#ffc93c 0%,#fb9b24 55%,#f4701c 100%);border:none;color:#1b1204;font-weight:800;box-shadow:0 6px 16px rgba(244,112,28,.28),inset 0 1px 0 rgba(255,255,255,.42);}
+  body .btn-danger{background:linear-gradient(135deg,#ff6b5e,#e02d2d);border:none;color:#fff;box-shadow:0 6px 16px rgba(224,45,45,.26),inset 0 1px 0 rgba(255,255,255,.3);}
+  body .btn:active{transform:scale(.97);}
+  /* cards: the same soft glass surface as the home tiles */
+  body .o2-card,body .o2-row,body .cg-card,body .rl-card,body .probe-card,body .prep-col,body .kt-card,body .pd-item,body .rcp-card{background:linear-gradient(180deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.025) 100%);border:1px solid rgba(255,255,255,.08);box-shadow:0 8px 20px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.06);}
+  body .o2-card,body .o2-row,body .cg-card{border-radius:20px;}
+  body .o2-card.due,body .o2-row.has{border-color:var(--amber);}
+  body .o2-logo{border-radius:14px;}
+  body .o2-ph{border-radius:14px;}
+  /* fields, pills and steppers */
+  body .input{min-height:46px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);}
+  body .o2-tab,body .prep-tab{min-height:40px;min-width:0;border-radius:20px;padding:8px 16px;font-size:14px;}
+  body .o2-tab.on{background:linear-gradient(135deg,#ffc93c,#fb9b24 60%,#f4701c);color:#1b1204;}
+  body .o2-qty button{border-radius:14px;background:rgba(255,255,255,.09);}
+  body .o2-uom{border-radius:12px;background:rgba(255,255,255,.06);}
+  body .o2-foot{background:#0e1117;border-top:1px solid rgba(255,255,255,.08);}
+  body .o2-top>.btn:first-child{display:none;}   /* the top-bar back arrow does this on a phone */
+  body .o2-title{font-size:18px;font-weight:800;}
+  /* pop-ups */
+  body .modal{border-radius:24px;padding:18px;max-height:88vh;max-height:88dvh;}
+  body .modal-header{margin:-18px -18px 12px;padding:16px 18px 10px;top:-18px;}
+  body .modal-close{min-height:40px;padding:8px 14px;border-radius:12px;font-size:14px;font-weight:700;}
+  body:not(.ph-home-on) #ph-homebtn{display:flex;}
+  /* home header: the logo instead of plain text */
+  body.ph-home-on #ph-logo{display:block;width:132px;height:40px;background-position:left center;flex-shrink:0;}
+  body.ph-home-on .top-bar .topbar-title{display:none;}
+  /* small page buttons match the main buttons */
+  body .po-btn{min-height:44px;padding:10px 14px;border-radius:14px;font-size:14px;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.10);}
+  body .ord-seg{border-radius:14px;margin-left:0;}
+  body .ord-seg button{min-height:42px;font-size:14px;padding:8px 14px;}
+  /* Items: categories become one swipe row across the top, pictures two-up below */
+  body .pdp-top{padding:12px 12px 10px;border-bottom:none;gap:8px;}
+  body .pdp-title{display:none;}
+  body .pdp-wrap{flex-direction:column;}
+  body .pdp-side{width:auto;flex:0 0 auto;flex-direction:row;align-items:center;gap:8px;padding:0 12px 10px;border-right:none;overflow-x:auto;overflow-y:hidden;}
+  body .pdp-side>*{flex:0 0 auto;width:auto;white-space:nowrap;margin:0;}
+  body .pdp-nav{border-radius:20px;}
+  body .pdp-grid{padding:0 12px 10px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:10px;}
 }
 /* ── Live orders board (KDS mirror) ── */
 /* ── Orders page, Square KDS look (Marcel 5 Dec 2026): 5 x 2 fixed cards, 10 at a time, items scroll inside the card ── */
@@ -2150,12 +2197,14 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   <div class="top-bar">
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="tb-ic" id="menu-btn" onclick="toggleSidebar()" title="Show / hide menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-      <button class="tb-ic" id="ph-back" onclick="phHome(true)" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="tb-ic" id="ph-back" onclick="phBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="brand-logo" id="ph-logo"></div>
       <div class="topbar-title" onclick="_kioskTitleTap()">Bruno's Chicken Shop</div>
       <div id="ph-title"></div>
     </div>
     <div class="top-bar-right">
       <span id="walkin-dot" style="display:none;"></span>
+      <button class="tb-ic" id="ph-homebtn" onclick="phHome(true)" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
       <button class="tb-ic" id="music-btn" onclick="openMusic()" title="Music"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
       <button class="tb-ic" id="silence-all-btn" onclick="silenceAll()" title="Silence all alarms" style="color:var(--amber);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button>
       <div id="clock" class="tb-clock"></div>
@@ -5326,6 +5375,14 @@ function _phHomeRender(){
   box.innerHTML=stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+'</div>';
 }
 function _phGo(i){const b=(window._phBtns||[])[i];if(!b)return;if(/navTo\(/.test(b.getAttribute('onclick')||''))phHome(false);b.click();_phTitleSync();}
+// Back arrow (phone): inside a section's sub-screen (e.g. a supplier's order list) it goes back one step; otherwise to Home.
+function phBack(){
+  const open=[...document.querySelectorAll('.modal-overlay.open')].pop();
+  if(open){const c=open.querySelector('.modal-close');if(c){c.click();return;}}
+  const b=document.querySelector('.page.active .o2-top>.btn:first-child');
+  if(b){b.click();return;}
+  phHome(true);
+}
 function _phGoPage(pg){const i=(window._phBtns||[]).findIndex(b=>b.getAttribute('data-page')===pg);if(i>=0)_phGo(i);}
 // the page name shown in the top bar on a phone (the big in-page headings are hidden there)
 function _phTitleSync(){const t=document.getElementById('ph-title');if(!t||!_phMq.matches)return;
