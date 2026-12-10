@@ -1805,6 +1805,12 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
             if (pd.get("schedule_type") or dd.get("schedule_type"))=="SCHEDULED":
                 d=_parse_dt(pd.get("pickup_at") or dd.get("deliver_at"))
                 if d: sched=True;due=d if (due is None or d<due) else due
+            else:
+                # Ordered online after hours for the next opening (Rachael Burgin, 11 Dec 2026): Square calls it ASAP but
+                # gives a pickup time hours later. It is a pre-order: it comes off the count 15 min before pickup, on the
+                # pickup day, not at order time the night before.
+                d=_parse_dt(pd.get("pickup_at") or dd.get("deliver_at"))
+                if d and created and (d-created)>timedelta(minutes=90): sched=True;due=d if (due is None or d<due) else due
             rec=(pd.get("recipient") or dd.get("recipient") or {})
             if not rname and rec.get("display_name"): rname=rec.get("display_name")
         # "done on the pass KDS" = every fulfillment is marked ready/done. Square sets PREPARED when an order
@@ -1816,6 +1822,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
         out.append((oid,birds,pcs,sched,due,created,matched,src,oname,fulfilled,total,all_li))
     return out
 
+_PRE_PENDING={}   # paid pre-orders waiting for their pickup time (order id -> query_square_sales row)
 ORDERS_LIVE={"board":[],"alerts":[],"ts":0}   # KDS-mirror board + catering/large popup alerts (rebuilt each poll)
 def _kds_fetch(cfg):
     # ALL currently-OPEN orders with their full item lists + fulfillment + schedule, for the on-dash orders board
@@ -2268,7 +2275,16 @@ def square_poll_loop():
                     mid=now.astimezone().replace(hour=0,minute=0,second=0,microsecond=0)
                     comp_min=(int((now.astimezone()-mid).total_seconds()/60)+5) if not _first_sweep else 45  # first run = all of today
                     open_orders=query_square_sales(cfg,minutes=43200,states=("OPEN",))   # 30 days: a pre-order can be placed weeks ahead (Danielle, placed 7 Nov for 22 Nov)
-                    orders=open_orders+query_square_sales(cfg,minutes=comp_min,states=("COMPLETED",))
+                    # A paid online order placed last evening for pickup today is already COMPLETED in Square, so it is not in
+                    # the OPEN list and is long outside the 45-min window by pickup time. Each one is held in _PRE_PENDING
+                    # until it is due; the first sweep after a restart reaches 8 h back past midnight to find them again.
+                    orders=open_orders+query_square_sales(cfg,minutes=(comp_min if _first_sweep else comp_min+480),states=("COMPLETED",))
+                    _have={t[0] for t in orders}
+                    for t in orders:
+                        if t[3] and t[4] and t[4]>now: _PRE_PENDING[t[0]]=t
+                    for _po,_pt in list(_PRE_PENDING.items()):
+                        if _pt[4]<now-timedelta(hours=3): _PRE_PENDING.pop(_po,None)
+                        elif _po not in _have: orders.append(_pt)
                     _first_sweep=True
                     # count TODAY's sales when due (scheduled → at due-15min; else at order time). skip future + pre-today (stale).
                     # Marcel 10 Dec: a pre-order comes off today's chicken stock when it shows on the KDS, 15 MIN before
