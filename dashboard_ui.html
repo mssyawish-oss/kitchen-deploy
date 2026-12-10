@@ -1748,6 +1748,42 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   .cam-grid{grid-template-columns:1fr;}
   /* (slide-in drawer rules live in the 820px block above — they already cover this width) */
 }
+/* ── PHONE PASS (Marcel 10 Dec 2026): the dash on a phone. Only below 520px wide, so tablets and wall screens are untouched. ── */
+@media(max-width:520px){
+  /* top bar: the whole shop name on two small lines, slimmer clock */
+  body .top-bar{padding:0 10px;gap:4px;}
+  body .top-bar .topbar-title{font-size:12px!important;letter-spacing:0;white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  body .top-bar-right{gap:2px;}
+  body #clock{font-size:15px!important;}
+  /* Temp: the stock card keeps its full height, so the cook guide no longer slides under it */
+  #page-probes>#rot-live{max-height:none;}
+  /* bottom bar: every tab on screen at once, no sideways scroll */
+  .bottom-nav{overflow:hidden;padding-left:2px;padding-right:2px;}
+  .nav-btn{flex:1 1 0;min-width:0;}
+  .nav-inner{padding:7px 0;gap:4px;width:100%;border-radius:10px;}
+  .nav-btn span,body.view-phone .nav-btn span{font-size:8px;letter-spacing:-.2px;text-transform:none;white-space:nowrap;max-width:100%;overflow:hidden;}
+  .nav-svg{width:21px;height:21px;}
+  .nav-badge{right:calc(50% - 20px);top:3px;font-size:9px;padding:0 4px;}
+  /* Stock: suppliers as compact rows, logo on the left */
+  .o2-grid{grid-template-columns:1fr;gap:8px;}
+  .o2-card{display:grid;grid-template-columns:92px minmax(0,1fr);column-gap:12px;row-gap:3px;min-height:0;padding:10px 12px;align-items:center;}
+  .o2-card>.o2-logo{grid-column:1;grid-row:1 / span 6;height:60px;margin:0;align-self:center;}
+  .o2-card>:not(.o2-logo){grid-column:2;}
+  .o2-ph2{margin-top:0;}
+  /* Ordering rows: name across the top, unit and quantity buttons full width underneath */
+  .o2-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px 10px;align-items:center;padding:10px;}
+  .o2-ph{width:52px;height:52px;}
+  .o2-ctl{grid-column:1 / -1;align-items:stretch;gap:6px;}
+  .o2-ctl1{justify-content:space-between;gap:8px;}
+  .o2-qty{gap:6px;}
+  .o2-qty button{width:56px;height:46px;}
+  .o2-qty span{min-width:54px;}
+  .o2-ctl .o2-usual{text-align:left;}
+  .o2-top{gap:8px;}
+  /* Prep and Recipes: button rows wrap instead of running off the side */
+  #page-jobs .page-header .row{flex-wrap:wrap;margin-left:0!important;}
+  .rcp-d-head,.rcp-d-actions{flex-wrap:wrap;}
+}
 /* ── Live orders board (KDS mirror) ── */
 /* ── Orders page, Square KDS look (Marcel 5 Dec 2026): 5 x 2 fixed cards, 10 at a time, items scroll inside the card ── */
 #page-orders.active{display:flex;flex-direction:column;background:#e4e5e9;}
