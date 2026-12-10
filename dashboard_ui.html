@@ -6241,7 +6241,7 @@ setTimeout(function(){_o2CartTick();setInterval(_o2CartTick,60000);},30000);
 setInterval(function(){const b=document.getElementById('ord2');if(b&&b.style.display!=='none'&&document.querySelector('#page-stock.active'))_o2Sync();},5000);
 function _o2LoadCart(){}   // (kept for old callers) the cart now comes from the server - see _o2Sync
 function _o2Key(it){return it.sup+'|'+(it.code||'')+'|'+it.name;}
-const _O2_SEC_ORDER=['Frozen','Chilled','Dairy','Meat','Sauces & Dressings','Spices & Seasonings','Tins & Jars','Dry Food','Beverages','Fruit & Veg','Packaging','Cleaning',''];
+const _O2_SEC_ORDER=['Frozen','Chilled','Dairy','Meat','Sauces & Dressings','Spices & Seasonings','Tins & Jars','Dry Food','Beverages','Fruit & Veg',"Bruno's custom packaging",'Packaging','Cleaning',''];
 function _o2Items(sid){return (_o2Cat.items||[]).filter(i=>i.sup===sid);}
 // 'Usual' = real average from the last 3 months of invoices, per ORDER day (Baiada: per DELIVERY day), already
 // rounded to an amount the supplier sells. Shows today's day first; otherwise the supplier's most frequent day.
@@ -6347,7 +6347,7 @@ function _o2RenderRows(){
   const s=_o2Sup,el=document.getElementById('o2-rows');if(!el||!s)return;
   const q=_o2Search.trim().toLowerCase();
   let its=_o2Items(s.id);
-  if(q)its=its.filter(i=>(i.name+' '+(i.code||'')+' '+(i.brand||'')+' '+(i.alias||'')).toLowerCase().includes(q));
+  if(q)its=its.filter(i=>(i.name+' '+(i.code||'')+' '+(i.brand||'')+' '+(i.alias||'')+' '+(i.use||'')).toLowerCase().includes(q));
   else if(its.some(i=>i.list==='fav'))its=its.filter(i=>_o2List==='fav'?i.list==='fav':i.pantry);
   if(s.auto&&!its.length){el.innerHTML='';_o2Foot();return;}
   const _secs=[];its.forEach(i=>{const x=i.section||'';if(!_secs.includes(x))_secs.push(x);});
@@ -6359,9 +6359,10 @@ function _o2RenderRows(){
     const k=_o2Key(it),c=_o2Cart[k]||{qty:0,uom:(it.uoms||['UNIT'])[0]};const us=_o2Usual(it);const pr=_o2Price(it,c.uom);
     const img=it.img?'<img src="/static/'+it.img+'" alt="">':'<span>'+_mEsc((it.name||'?').charAt(0))+'</span>';
     const uoms=(it.uoms||[]).length>1?'<div class="o2-uom">'+it.uoms.map(u=>'<button class="'+(u===c.uom?'on':'')+'" onclick="_o2Uom('+_jsq(k)+','+_jsq(u)+')">'+_mEsc(u)+'</button>').join('')+'</div>':'<div class="o2-uom one"><span>'+_mEsc((it.uoms||[''])[0])+'</span></div>';
-    const meta=[it.code,it.brand,(it.ctn?'CTN = '+it.ctn:''),it.spec].filter(Boolean).join(' · ');
+    // it.use = what staff call it / what it is for (Marcel 10 Dec): shown big, the supplier's name + code underneath
+    const meta=[(it.use?it.name:''),it.code,it.brand,(it.ctn?'CTN = '+it.ctn:''),it.spec].filter(Boolean).join(' · ');
     const usual=us?'<button class="o2-usual" onclick="_o2Fill('+_jsq(k)+','+us.q+','+_jsq(us.u)+')">Usually <b>'+us.q+' '+_mEsc(us.u)+'</b>'+(us.day?' '+_mEsc(us.day):'')+'</button>':'';
-    return _h+'<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div></div>'
+    return _h+'<div class="o2-row'+(c.qty?' has':'')+'"><div class="o2-ph">'+img+'</div><div class="o2-info2"><div class="o2-d">'+_mEsc(it.use||it.name)+'</div><div class="o2-m">'+_mEsc(meta)+'</div></div>'
       +'<div class="o2-ctl"><div class="o2-ctl1">'+uoms+'<div class="o2-qty"><button onclick="_o2Step('+_jsq(k)+',-1)">&minus;</button><span class="'+(c.qty?'':'z')+'" onclick="_o2Type('+_jsq(k)+')">'+(c.qty||0)+'</span><button onclick="_o2Step('+_jsq(k)+',1)">+</button></div></div>'+usual+'</div>'
       +'<div class="o2-pr">'+(pr!=null?(c.qty?_o2Money(pr*c.qty):'')+'<small>'+_o2Money(pr)+' / '+_mEsc(c.uom)+'</small>':'')+'</div></div>';}).join('')||'<div class="empty-state" style="padding:24px;">Nothing here.</div>';
   _o2Foot();

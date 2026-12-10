@@ -13494,7 +13494,7 @@ def send_orders():
             try: send_email(sup["email"],f"Order — {shop}"+(f" — delivery {delivery}" if delivery else ""),body,cc=cc); okm=True
             except Exception as e: errors.append(f"{_sn}: {e}")
         if sms_to:                                           # short form for a text: who, when, the lines, the note
-            txt=f"{shop} order - {nm} - {when}:\n"+"\n".join(f"{i.get('qty','')} {i.get('unit') or ''} {i.get('name') or ''}".strip() for i in items)+("\n"+snote.strip() if snote else "")
+            txt=f"{shop} order - {nm} - {when}:\n"+"\n".join((f"{i.get('qty','')} {i.get('unit') or ''} {i.get('name') or ''}".strip()+(f" ({i['code']})" if i.get('code') else "")) for i in items)+("\n"+snote.strip() if snote else "")
             for num in sms_to:
                 try: oks,errs_=_clicksend_sms(num,txt)
                 except Exception as e: oks,errs_=False,str(e)[:140]
