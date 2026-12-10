@@ -5795,7 +5795,7 @@ function renderProbeAlerts(){
     return '<div class="pa-card '+sSt+'">'
       +'<div class="pa-badge">PROBE '+String(pid).padStart(2,'0')+'</div>'
       +((p.name&&!new RegExp('^ *probe *0*'+pid+' *$','i').test(p.name))?('<div class="pa-name">'+_mEsc(p.name)+'</div>'):'')
-      +(pid===active[0]?'<div class="pa-cam"></div>':'')
+      /* live chicken video removed 10 Dec 2026 (Marcel: it lagged the screens, not needed). With no .pa-cam slot _paCamPlace() just stops any stream. */
       +'<div class="pa-temp">'+(t===null||t===undefined?'&#8212;':t.toFixed(1))+'<span>&#176;C</span></div>'
       +'<div class="pa-status pa-'+sSt+'">'+LBL[sSt]+'</div>'
       +foot
