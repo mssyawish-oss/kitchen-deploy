@@ -2573,6 +2573,22 @@ def api_order_status():
 # order tickets are in the OPEN list. When a ticket that was open disappears (staff bumped it), that
 # order is READY — this is the ONLY signal that captures in-store bumps, which Square's API hides.
 KDS_SCREEN={"open":{}, "bumped":{}, "at":0.0, "raw":"", "err":"", "tickets":[]}   # open: key->{first,last,name,source}; bumped: key->ts
+# 10 Dec 2026: the bumped list lived in memory only, so a dash restart (self-update) put every already-bumped
+# till order back on PREPARING for up to 45 min. Keep it in a small file next to the script and reload it on start.
+_KDS_BUMPED_FILE=os.path.join(BASE_DIR,"kds_bumped.json")
+def _kds_bumped_save():
+    try:
+        tmp=_KDS_BUMPED_FILE+".tmp"
+        with open(tmp,"w",encoding="utf-8") as f: json.dump(KDS_SCREEN.get("bumped") or {},f)
+        os.replace(tmp,_KDS_BUMPED_FILE)
+    except Exception as e: print("kds_bumped_save:",str(e)[:100])
+def _kds_bumped_load():
+    try:
+        with open(_KDS_BUMPED_FILE,encoding="utf-8") as f: d=json.load(f)
+        now=time.time()
+        KDS_SCREEN["bumped"]={k:v for k,v in d.items() if isinstance(v,dict) and now-float(v.get("ts",0))<3600}
+    except Exception: pass
+_kds_bumped_load()
 def _kds_cfg():
     c=dict(db.get("kds_reader",{}) or {})
     c.setdefault("enabled",False); c.setdefault("url","http://192.168.0.167:8080")
@@ -2825,7 +2841,7 @@ def _kds_print_tick():
         e.update({"name":tn.lstrip('#'),"source":"Point of Sale","last":now}); newopen[k]=e
     KDS_SCREEN["open"]=newopen; KDS_SCREEN["at"]=now; KDS_SCREEN["err"]=""
     for k in list(bumped.keys()):
-        if now-bumped[k]["ts"]>1800: bumped.pop(k,None)
+        if now-bumped[k]["ts"]>3600: bumped.pop(k,None)        # was 30 min: shorter than the 45-min open window, so an early-bumped order came back as PREPARING
 
 @app.route("/api/kds_bump",methods=["POST"])
 def api_kds_bump():
@@ -2837,6 +2853,7 @@ def api_kds_bump():
     KDS_SCREEN.setdefault("bumped",{})[k]={"ts":now,"name":name.lstrip('#'),"source":str(d.get("source") or e.get("source") or ""),
                                            "first":e.get("first",now)}
     KDS_SCREEN["at"]=now; KDS_SCREEN["err"]=""
+    _kds_bumped_save()
     return jsonify({"ok":True,"key":k,"mode":_kds_cfg().get("mode","screen")})
 @app.route("/api/kds_read")
 def api_kds_read():
