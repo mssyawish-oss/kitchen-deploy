@@ -2947,6 +2947,67 @@ def _books_gate_page(setup):
         "if(j.ok){location.href='/books';}else{err(j.error==='wrong'?'Wrong password.':(j.error||'Error'));}}"
         "function err(m){document.getElementById('err').textContent=m;}</script>")
 
+# ── Customer feedback list (10 Dec 2026) ─────────────────────────────────────────────────────────────
+# The bag-tag QR sends customers to brunos-feedback.netlify.app; BrunosServer/feedback/feedback_sync.py pulls the
+# answers into data/feedback.jsonl on this PC. This page just lists them (newest first). Phone numbers are
+# shown as the last 3 digits only.
+_FEEDBACK_DIR=os.path.join(os.path.expanduser("~"),"BrunosServer","feedback","data")
+def _feedback_rows():
+    rows=[]; toks={}
+    try:
+        with open(os.path.join(_FEEDBACK_DIR,"tokens.json"),encoding="utf-8") as f: toks=json.load(f)
+    except Exception: pass
+    try:
+        with open(os.path.join(_FEEDBACK_DIR,"feedback.jsonl"),encoding="utf-8") as f:
+            for ln in f:
+                ln=ln.strip()
+                if not ln: continue
+                try: d=json.loads(ln)
+                except Exception: continue
+                t=toks.get(d.get("code") or "") or {}
+                ph=re.sub(r"\D","",str(d.get("phone") or ""))
+                aw=d.get("award") or {}
+                rows.append({"ts":float(d.get("ts") or 0),"stars":int(d.get("stars") or 0),"comment":str(d.get("comment") or "")[:1000],
+                             "order":str(t.get("name") or ""),"source":str(t.get("src") or ""),
+                             "items":[("%s x %s"%(i.get("q",1),i.get("n",""))) for i in (t.get("items") or [])][:12],
+                             "phone":("…"+ph[-3:]) if ph else "","reward":("given" if aw.get("ok") else (str(aw.get("note") or "")[:60] if aw else ("waiting" if ph else ""))),
+                             "known":bool(d.get("known"))})
+    except Exception: pass
+    rows.sort(key=lambda r:-r["ts"])
+    return rows
+
+@app.route("/api/feedback")
+def api_feedback():
+    rows=_feedback_rows(); n=len(rows)
+    return jsonify({"ok":True,"count":n,"avg":round(sum(r["stars"] for r in rows)/n,2) if n else 0,
+                    "low":sum(1 for r in rows if r["stars"]<=3),"rows":rows[:500]})
+
+@app.route("/feedback")
+def feedback_page():
+    return Response("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customer feedback</title><style>
+body{font-family:-apple-system,Segoe UI,Arial,sans-serif;background:#f7efe2;color:#222;margin:0;padding:18px}
+h1{font-size:22px;margin:0 0 4px}.sum{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.box{background:#fff;border-radius:12px;padding:10px 16px;min-width:110px}.box b{display:block;font-size:24px}
+.box span{font-size:13px;color:#666}.card{background:#fff;border-radius:12px;padding:12px 16px;margin:0 0 10px;border-left:6px solid #2e9e5b}
+.card.low{border-left-color:#c62828}.st{font-size:20px;letter-spacing:2px;color:#e0a100}.meta{font-size:13px;color:#666;margin-top:2px}
+.cm{font-size:16px;margin:8px 0 2px;white-space:pre-wrap}.it{font-size:13px;color:#555;margin-top:6px}
+.tabs button{font-size:15px;padding:8px 14px;border-radius:999px;border:1px solid #bbb;background:#fff;margin-right:6px}
+.tabs button.on{background:#b3261e;color:#fff;border-color:#b3261e}.none{color:#666;padding:20px 0}
+</style></head><body><h1>Customer feedback</h1><div class="meta">From the QR code on the bag tag. Newest first.</div>
+<div class="sum" id="sum"></div><div class="tabs"><button id="t0" class="on" onclick="show(0)">All</button><button id="t1" onclick="show(1)">3 stars or less</button><button id="t2" onclick="show(2)">With a comment</button></div>
+<div id="list" style="margin-top:14px"></div><script>
+var D={rows:[]},F=0;
+function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function when(ts){var d=new Date(ts*1000);return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-AU',{hour:'numeric',minute:'2-digit'})}
+function show(f){F=f;for(var i=0;i<3;i++)document.getElementById('t'+i).className=i==f?'on':'';draw()}
+function draw(){var r=D.rows.filter(function(x){return F==0||(F==1&&x.stars<=3)||(F==2&&x.comment)});
+ document.getElementById('sum').innerHTML='<div class="box"><b>'+D.count+'</b><span>answers</span></div><div class="box"><b>'+(D.count?D.avg.toFixed(1):'-')+'</b><span>average stars</span></div><div class="box"><b>'+D.low+'</b><span>3 stars or less</span></div>';
+ document.getElementById('list').innerHTML=r.length?r.map(function(x){return '<div class="card'+(x.stars<=3?' low':'')+'"><div class="st">'+'★'.repeat(x.stars)+'<span style="color:#ddd">'+'★'.repeat(5-x.stars)+'</span></div><div class="meta">'+when(x.ts)+(x.order?' · Order '+esc(x.order):'')+(x.source?' · '+esc(x.source):'')+(x.phone?' · mobile '+esc(x.phone):'')+(x.reward?' · $5 reward: '+esc(x.reward):'')+'</div>'+(x.comment?'<div class="cm">'+esc(x.comment)+'</div>':'')+(x.items.length?'<div class="it">'+esc(x.items.join(', '))+'</div>':'')+'</div>'}).join(''):'<div class="none">Nothing here yet.</div>'}
+function load(){fetch('/api/feedback').then(function(r){return r.json()}).then(function(j){D=j;draw()}).catch(function(){})}
+load();setInterval(load,60000);
+</script></body></html>""",mimetype="text/html")
+
 @app.route("/books")
 def books():
     if not _books_ok():
