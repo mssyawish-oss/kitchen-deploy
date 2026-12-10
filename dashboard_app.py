@@ -10846,7 +10846,7 @@ def temps():
 "save_error":(SAVE_STATE["error"] if SAVE_STATE["fails"]>=2 else ""),"load_warning":LOAD_STATE["warning"],
 "walkin":{"alert":bool(WALKIN.get("alert")),"since":WALKIN.get("since",0),
           "alarm":bool(_walkin_cfg().get("alarm_on")),"on":bool(_walkin_cfg().get("enabled"))},
-"tables":_tables_payload(),"packev":_packev_payload(),"intables":_intables_payload(),"frontdoor":_frontdoor_payload(),"oven":_oven_payload(),"noprobe":_noprobe_payload(),"cookguide":_cook_guide_payload()}),mimetype="application/json")
+"tables":_tables_payload(),"packev":_packev_payload(),"intables":_intables_payload(),"frontdoor":_frontdoor_payload(),"oven":_oven_payload(),"noprobe":_noprobe_payload(),"cookguide":None}),mimetype="application/json")
 
 @app.route("/set_name",methods=["POST"])
 def set_name():
@@ -14864,7 +14864,7 @@ if __name__=="__main__":
     threading.Thread(target=intables_loop,daemon=True).start()
     threading.Thread(target=noprobe_loop,daemon=True).start()
     threading.Thread(target=_psrch_build,daemon=True).start()   # ITEMS search ready before the first tap
-    threading.Thread(target=cook_guide_loop,daemon=True).start()
+    # Cook Guide removed from every screen (Marcel 11 Dec 2026: nobody uses it, hard to understand): its nightly rebuild no longer runs.
     try: _archive_backfill()
     except Exception as e: print("archive backfill:",e)
     threading.Thread(target=frontdoor_loop,daemon=True).start()                      # front-door customer-arrival watch (db.frontdoor_watch.enabled)
