@@ -1748,7 +1748,7 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   .cam-grid{grid-template-columns:1fr;}
   /* (slide-in drawer rules live in the 820px block above — they already cover this width) */
 }
-#ph-home,.ph-home-btn{display:none;}   /* phone home screen: never shown on tablets or wall screens */
+#ph-home,.ph-home-btn,#ph-back,#ph-title{display:none;}   /* phone home screen: never shown on tablets or wall screens */
 /* ── PHONE PASS (Marcel 10 Dec 2026): the dash on a phone. Only below 520px wide, so tablets and wall screens are untouched. ── */
 @media(max-width:520px){
   /* top bar: the whole shop name on two small lines, slimmer clock */
@@ -1784,33 +1784,46 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   /* Prep and Recipes: button rows wrap instead of running off the side */
   #page-jobs .page-header .row{flex-wrap:wrap;margin-left:0!important;}
   body .rcp-d-head,body .rcp-d-actions{flex-wrap:wrap;}
-  /* PHONE HOME (Marcel 10 Dec): the tabs as big app-style tiles on one fixed screen, no scrolling. On a page, the bottom bar is one Home button.
-     Bottom padding keeps the last tile clear of the phone's rounded corners and home bar (it was cropped on Marcel's iPhone). */
-  :root{--nav-h:56px;--ph-safe-b:max(18px,calc(env(safe-area-inset-bottom) + 6px));}
-  body.ph-home-on #ph-home{display:grid;position:absolute;inset:0;z-index:4;background:var(--bg);padding:14px 16px var(--ph-safe-b);gap:12px;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);overflow:hidden;}
-  .ph-tile{position:relative;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(160deg,#20252f 0%,#151920 100%);border:1px solid rgba(255,255,255,.08);border-radius:22px;box-shadow:0 8px 20px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06);color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;padding:6px;transition:transform .08s ease;}
-  .ph-tile:active{transform:scale(.96);}
-  .ph-tile .ph-ic{width:min(60px,8.2vh);height:min(60px,8.2vh);border-radius:30%;background:rgba(251,155,36,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-  .ph-tile svg{width:54%;height:54%;color:var(--amber);}
-  .ph-tile span{font-size:16px;font-weight:700;font-family:var(--font-body);line-height:1.1;letter-spacing:.01em;}
-  .ph-tile:last-child:nth-child(odd){grid-column:1 / -1;flex-direction:row;gap:14px;}
-  .ph-tile .ph-b{position:absolute;top:10px;right:10px;min-width:26px;height:26px;border-radius:13px;background:#ef4444;color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 8px;box-shadow:0 2px 8px rgba(239,68,68,.45);}
-  .ph-tile.al{border-color:rgba(239,68,68,.55);}
-  .ph-tile.al .ph-ic{background:rgba(239,68,68,.16);}
-  .ph-tile.al svg{color:#f87171;}
-  body.ph-home-on .bottom-nav{display:none;}
-  .bottom-nav .nav-btn{display:none!important;}
-  body .bottom-nav{height:auto;padding:8px 16px var(--ph-safe-b);}
-  .bottom-nav .ph-home-btn{display:flex;flex:1;align-items:center;justify-content:center;gap:10px;height:48px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(160deg,#20252f 0%,#151920 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:var(--text);font-size:16px;font-weight:700;font-family:var(--font-body);cursor:pointer;}
-  .ph-home-btn svg{width:21px;height:21px;color:var(--amber);}
-  /* top bar on a phone: taller, with proper finger-size buttons */
-  body .top-bar{height:66px!important;padding:0 12px;gap:8px;}
-  body .top-bar>div:first-child{gap:10px!important;}
-  body .top-bar .tb-ic{width:44px;height:44px;padding:0;justify-content:center;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07);flex-shrink:0;}
-  body .top-bar .tb-ic svg{width:22px;height:22px;}
-  body .top-bar .topbar-title{font-size:15px!important;font-weight:800;line-height:1.15;}
-  body .top-bar-right{gap:8px;}
-  body #clock{font-size:13px!important;font-weight:600;color:var(--muted);padding:0;}
+  /* PHONE APP (Marcel 10 Dec, after an independent design review): home = live chicken strip + 3-column section grid on one
+     fixed screen; inner pages get a back arrow and the page name in the top bar; no bottom bar on a phone. */
+  :root{--nav-h:0px;--ph-safe-b:max(16px,calc(env(safe-area-inset-bottom) + 6px));}
+  body .bottom-nav{display:none!important;}
+  body.ph-home-on #ph-home{display:flex;flex-direction:column;position:absolute;inset:0;z-index:4;background:var(--bg);padding:12px 16px var(--ph-safe-b);gap:12px;overflow:hidden;}
+  #ph-stat{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;height:88px;padding:0 20px;background:#161a22;border:1px solid #262b36;border-radius:18px;color:var(--text);cursor:pointer;text-align:left;font-family:var(--font-body);-webkit-tap-highlight-color:transparent;}
+  #ph-stat .ps-n{font-size:40px;font-weight:800;color:var(--amber);line-height:1;}
+  #ph-stat .ps-l{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted);margin-top:5px;}
+  #ph-stat .ps-r{font-size:15px;font-weight:600;text-align:right;min-width:0;line-height:1.25;}
+  #ph-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px;}
+  .ph-tile{position:relative;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#161a22;border:1px solid #262b36;border-radius:18px;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;padding:4px;transition:transform .08s ease,background .08s ease;}
+  .ph-tile:active,#ph-stat:active{transform:scale(.97);background:#1d222c;}
+  .ph-tile svg{width:min(40px,6vh);height:min(40px,6vh);color:var(--amber);flex-shrink:0;}
+  .ph-tile span{font-size:15px;font-weight:600;font-family:var(--font-body);line-height:1.1;white-space:nowrap;}
+  .ph-tile .ph-b{position:absolute;top:8px;right:8px;min-width:22px;height:22px;border-radius:11px;background:#ef4444;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px;}
+  /* top bar on a phone: one line, borderless finger-size icons, no clock (the phone shows the time) */
+  body .top-bar{height:56px!important;padding:0 6px 0 14px;gap:4px;}
+  body .top-bar>div:first-child{gap:2px!important;flex:1;}
+  body .top-bar .tb-ic{width:44px;height:44px;padding:0;justify-content:center;background:none;border:none;border-radius:12px;flex-shrink:0;}
+  body .top-bar .tb-ic:active{background:rgba(255,255,255,.09);}
+  body .top-bar .tb-ic svg{width:23px;height:23px;}
+  body .top-bar .topbar-title{display:block;font-size:18px!important;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  body .top-bar-right{gap:0;}
+  body #clock{display:none;}
+  body:not(.ph-home-on) #ph-back{display:flex;margin-left:-10px;}
+  body:not(.ph-home-on) #ph-title{display:block;font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  body:not(.ph-home-on) .top-bar .topbar-title{display:none;}
+  /* inner pages: the name is in the bar, so the big in-page heading goes; its buttons stay */
+  body .page-header .page-title{display:none;}
+  body .page-header{justify-content:flex-start;flex-wrap:wrap;gap:8px;}
+  body .page{padding-bottom:var(--ph-safe-b);}
+  body .o2-foot{bottom:calc(-1 * var(--ph-safe-b));margin-bottom:calc(-1 * var(--ph-safe-b));padding-bottom:var(--ph-safe-b);}
+  *{scrollbar-width:none;}
+  *::-webkit-scrollbar{display:none;}
+  body .input,body input[type=text],body input[type=search],body input[type=time],body textarea,body select{font-size:16px!important;}   /* under 16px an iPhone zooms the page when you tap a field */
+  body #prep-carry-time{width:132px!important;height:40px!important;}
+  #page-jobs .page-header .row{flex-wrap:nowrap!important;overflow-x:auto;margin-left:0!important;width:100%;}
+  #page-jobs .page-header .row>*{flex-shrink:0;white-space:nowrap;}
+  #page-catering th,#page-catering td{white-space:nowrap;padding-left:8px;padding-right:8px;font-size:13px;font-variant-numeric:tabular-nums;}
+  #page-catering td:first-child,#page-catering th:first-child{white-space:normal;}
 }
 /* ── Live orders board (KDS mirror) ── */
 /* ── Orders page, Square KDS look (Marcel 5 Dec 2026): 5 x 2 fixed cards, 10 at a time, items scroll inside the card ── */
@@ -2114,7 +2127,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   <div class="top-bar">
     <div style="display:flex;align-items:center;gap:12px;">
       <button class="tb-ic" id="menu-btn" onclick="toggleSidebar()" title="Show / hide menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <button class="tb-ic" id="ph-back" onclick="phHome(true)" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="topbar-title" onclick="_kioskTitleTap()">Bruno's Chicken Shop</div>
+      <div id="ph-title"></div>
     </div>
     <div class="top-bar-right">
       <span id="walkin-dot" style="display:none;"></span>
@@ -5271,6 +5286,7 @@ function buildSidebar(){const sn=document.getElementById('side-nav');if(!sn)retu
 const _phMq=window.matchMedia('(max-width:520px)');
 function phHome(on){if(!_phMq.matches)on=false;document.body.classList.toggle('ph-home-on',!!on);if(on){const b=document.getElementById('ph-home');if(b){b._sig='';b._pg=_phPage();}_phHomeRender();}}
 function _phPage(){const a=document.querySelector('.page.active');return a?a.id:'';}
+const _PH_LBL={'ITEMS':'Items','Prep/Tasks':'Prep'};
 function _phHomeRender(){
   const box=document.getElementById('ph-home');if(!box||!document.body.classList.contains('ph-home-on'))return;
   if(!_phMq.matches){document.body.classList.remove('ph-home-on');return;}
@@ -5278,14 +5294,25 @@ function _phHomeRender(){
   const btns=[...document.querySelectorAll('#bottom-nav .nav-btn')].filter(b=>!b.classList.contains('nav-hidden')&&!b.classList.contains('hidden')&&b.style.display!=='none'&&b.id!=='nav-prodoff');
   window._phBtns=btns;
   const rows=btns.map(b=>{const bd=b.querySelector('.nav-badge');const on=!!bd&&(bd.classList.contains('show')||(!!bd.style.display&&bd.style.display!=='none'));
-    const sv=b.querySelector('svg');const sp=b.querySelector('span');
-    return {svg:sv?sv.outerHTML.replace('class="nav-svg"',''):'',label:sp?sp.textContent:'',badge:on?(bd.textContent||'!'):'',al:on||b.classList.contains('alarming')};});
-  const sig=JSON.stringify(rows.map(r=>[r.label,r.badge,r.al]));if(sig===box._sig)return;box._sig=sig;
-  box.innerHTML=rows.map((r,i)=>'<button class="ph-tile'+(r.al?' al':'')+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+'</div><span>'+_mEsc(r.label)+'</span>'+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</button>').join('');
+    const sv=b.querySelector('svg');const sp=b.querySelector('span');const lb=sp?sp.textContent:'';
+    return {svg:sv?sv.outerHTML.replace('class="nav-svg"',''):'',label:_PH_LBL[lb]||lb,badge:on?((bd.textContent||'').trim()||'!'):''};});
+  const nEl=document.querySelector('#rl-bbq .rl-hero-num'),gEl=document.querySelector('#cg-card .cg-big');
+  const num=nEl?nEl.textContent.trim():'',guide=(gEl&&document.getElementById('cg-card').style.display!=='none')?gEl.textContent.trim():'';
+  const sig=JSON.stringify([rows.map(r=>[r.label,r.badge]),num,guide]);if(sig===box._sig)return;box._sig=sig;
+  const stat=num?('<button id="ph-stat" onclick="_phGoPage(\'probes\')"><div><div class="ps-n">'+_mEsc(num)+'</div><div class="ps-l">AVAILABLE</div></div><div class="ps-r">'+_mEsc(guide)+'</div></button>'):'';
+  box.innerHTML=stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile" onclick="_phGo('+i+')">'+r.svg+'<span>'+_mEsc(r.label)+'</span>'+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</button>').join('')+'</div>';
 }
-function _phGo(i){const b=(window._phBtns||[])[i];if(!b)return;if(/navTo\(/.test(b.getAttribute('onclick')||''))phHome(false);b.click();}
+function _phGo(i){const b=(window._phBtns||[])[i];if(!b)return;if(/navTo\(/.test(b.getAttribute('onclick')||''))phHome(false);b.click();_phTitleSync();}
+function _phGoPage(pg){const i=(window._phBtns||[]).findIndex(b=>b.getAttribute('data-page')===pg);if(i>=0)_phGo(i);}
+// the page name shown in the top bar on a phone (the big in-page headings are hidden there)
+function _phTitleSync(){const t=document.getElementById('ph-title');if(!t||!_phMq.matches)return;
+  const pg=_phPage().replace('page-','');const sp=document.querySelector('#bottom-nav .nav-btn[data-page="'+pg+'"] span');
+  let x=sp?sp.textContent:'';x=_PH_LBL[x]||x;if(!x){const h=document.querySelector('.page.active .page-title');x=h?h.textContent.trim():'';}
+  if(t.textContent!==x)t.textContent=x;}
 try{if(_phMq.matches){const _vm=document.querySelector('meta[name=viewport]');if(_vm&&!/viewport-fit/.test(_vm.content))_vm.content+=', viewport-fit=cover';}}catch(e){}
-window.addEventListener('load',function(){phHome(true);setInterval(_phHomeRender,500);});
+window.addEventListener('load',function(){
+  try{if(_phMq.matches){const m=document.getElementById('menu-btn'),r=document.querySelector('.top-bar-right');if(m&&r)r.appendChild(m);}}catch(e){}   // phone: menu sits with the other icons on the right, back arrow on the left
+  phHome(true);setInterval(function(){_phHomeRender();_phTitleSync();},500);});
 try{_phMq.addEventListener('change',function(){phHome(_phMq.matches);});}catch(e){}
 function navTo(page,btn){closeSidebar();if(_isPageHidden(page)){navTo(_viewHome());return;}if(GATED_PAGES.includes(page)&&!gateUnlocked(page)){const LBL={stock:'Stock',recipes:'Recipes',cameras:'Cameras',sales:'Sales',team:'Team'};const mgr=['cameras','sales','team'].includes(page);requirePin(mgr?'Manager PIN':'Enter PIN',mgr?((LBL[page]||'This section')+' needs a Manager or Admin PIN'):'PIN required to open '+(LBL[page]||page),u=>{sectionUnlockedAt[page]=Date.now();navTo(page,btn);},mgr?SETTINGS_ROLES:null);return;}document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('page-'+page).classList.add('active');if(btn)btn.classList.add('active');else{const nb=document.querySelector('.nav-btn[data-page="'+page+'"]');if(nb)nb.classList.add('active');}document.querySelectorAll('#side-nav .side-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='stock'){if(_orunSup&&!Object.keys(_orunHave).length&&!Object.keys(_orunSkip).length&&!Object.keys(_orunAdj).length)_orunSup=null;renderStockPage();}if(page==='packdown'){packdownShift='auto';renderPackdownPage();}if(page==='recipes')renderRecipesPage();if(page==='jobs'){_prepView='today';renderPrepPage();}if(page==='orders')setOrdView('cater');if(page!=='sales')_salesHidden=true;   // leaving the Sales page → re-hide the totals
 if(page==='service')renderServicePage();if(page==='cameras')renderCamerasPage();if(page==='team')renderTeamPage();if(page==='sales')renderSalesPage();if(page==='products')pdpOpen();}
