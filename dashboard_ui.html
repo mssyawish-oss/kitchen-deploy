@@ -1894,6 +1894,208 @@ body.view-wall #walkin-dot{width:15px;height:15px;}
   body .pdp-side>*{flex:0 0 auto;width:auto;white-space:nowrap;margin:0;}
   body .pdp-nav{border-radius:20px;}
   body .pdp-grid{padding:0 12px 10px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:150px;gap:10px;}
+  /* IOS PASS (Marcel 10 Dec: "more professional, like an iPhone"): independent redesign to Apple HIG, phones only */
+    /* ═══ iOS PASS: appended at the END of the @media(max-width:520px) phone block. CSS only. ═══
+       Palette: bg #000 · card #1c1c1e · raised #2c2c2e · fill rgba(118,118,128,.24) · separator rgba(84,84,88,.6)
+       Labels: #fff · secondary rgba(235,235,245,.6) · tertiary rgba(235,235,245,.3)
+       Tint: amber #fb9b24 (selection + primary action only) · green #30d158 · red #ff453a
+       Radii: 16 cards · 12 buttons/steppers · 10 fields · 22 capsules.  Type: 13 / 15 / 17 / 20-22, weights 400-700. */
+
+    /* 1 ── tokens. body.style-v2:not(.light) re-declares the colour variables on <body> LATER in the file, which beats a
+       plain :root override, so the :not(#ios) only lifts specificity (no element has that id). */
+    :root{background:#000;}
+    body:not(.light):not(#ios){
+      --bg:#000;--surface:#1c1c1e;--surface2:#2c2c2e;--card:#1c1c1e;
+      --border:rgba(84,84,88,.36);--border2:rgba(84,84,88,.6);--text:#fff;--muted:#98989f;
+      --green:#30d158;--red:#ff453a;
+      --radius:12px;--radius-lg:16px;--r-sm:8px;
+      --fs-xs:12px;--fs-sm:13px;--fs-md:15px;--fs-lg:17px;
+      --shadow:none;
+      --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;
+      --font-mono:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;
+      background:#000;background-image:none;
+      font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+    }
+
+    /* 2 ── top bar: translucent material, hairline, white glyphs, amber back chevron */
+    body .main-col .top-bar{padding:0 4px 0 12px;background:rgba(18,18,20,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid rgba(84,84,88,.6);}
+    body.ph-home-on .main-col .top-bar{background:#000;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;}
+    body .top-bar .tb-ic{color:#fff;border-radius:22px;}
+    body .top-bar .tb-ic:active{background:rgba(118,118,128,.24);}
+    body .top-bar .tb-ic svg{width:24px;height:24px;stroke-width:1.8;}
+    body:not(.ph-home-on) #ph-back{color:#fb9b24;margin-left:-8px;}
+    body:not(.ph-home-on) #ph-back svg{width:27px;height:27px;stroke-width:2.4;}
+    body:not(.ph-home-on) #ph-title{font-size:20px;font-weight:700;letter-spacing:-.01em;color:#fff;}
+
+    /* 3 ── page canvas */
+    body .page-area .page{background:#000;padding-left:16px;padding-right:16px;}
+    body #page-packdown.active{padding-left:16px;padding-right:16px;}
+    body .page-header{border-bottom:none;margin-bottom:12px;padding-bottom:0;gap:8px;}
+    body .main-col .page-area .sec-head{margin:16px 4px 8px;}
+    body .main-col .page-area .sec-head span,body .main-col .page-area .section-title{border-left:none;padding-left:0;font-size:13px;font-weight:600;letter-spacing:.04em;color:rgba(235,235,245,.6);}
+    body .main-col .page-area .sec-head .oven-chip{padding:5px 12px;font-size:13px;font-weight:600;letter-spacing:0;color:#fff;background:rgba(118,118,128,.24);border:none;}
+
+    /* 4 ── buttons: grey fill (default) · amber fill (primary) · red tint (destructive). No gradients, borders or glows. */
+    body .main-col .page-area .btn,body .modal-overlay .modal .btn,body .o2-rev-ov .o2-rev-card .btn{min-height:44px;padding:10px 16px;border-radius:12px;font-size:16px;font-weight:600;letter-spacing:-.01em;background:rgba(118,118,128,.24);border:none;box-shadow:none;}
+    body .main-col .page-area .btn-primary,body .modal-overlay .modal .btn-primary,body .o2-rev-ov .o2-rev-card .btn-primary{background:#fb9b24;color:#1a1000;font-weight:700;box-shadow:none;}
+    body .main-col .page-area .btn-danger,body .modal-overlay .modal .btn-danger,body .o2-rev-ov .o2-rev-card .btn-danger{background:rgba(255,69,58,.2);color:#ff453a;font-weight:600;box-shadow:none;}
+    body .main-col .page-area .noprobe-bar .btn{background:#000;color:#fff;}
+    body .btn:active{transform:none;filter:none;opacity:.55;}
+    body .po-btn{min-height:44px;padding:10px 14px;border-radius:12px;font-size:15px;font-weight:600;background:rgba(118,118,128,.24);border:none;color:#fff;}
+    body .po-btn:active{opacity:.55;}
+
+    /* 5 ── fields: iOS search-field fill, amber focus edge */
+    body .main-col .page-area .input,body .modal-overlay .modal .input{min-height:44px;padding:10px 14px;border-radius:10px;background:rgba(118,118,128,.24);border:1px solid transparent;color:#fff;box-shadow:none;}
+    body .main-col .page-area .input:focus,body .modal-overlay .modal .input:focus{border-color:#fb9b24;box-shadow:none;}
+    body .input::placeholder{color:rgba(235,235,245,.45);}
+
+    /* 6 ── surfaces: one flat card colour, no glass gradient, no drop shadow */
+    body .o2-card,body .o2-row,body .cg-card,body .rl-card,body .probe-card,body .prep-col,body .kt-card,body .rcp-card{background:#1c1c1e;box-shadow:none;}
+    body .o2-card,body .o2-row,body .cg-card{border-radius:16px;}
+
+    /* 7 ── HOME. Icons stay colour-coded (staff find a section by colour at arm's length, exactly like iOS Settings),
+       but as flat system colours: no gradient, no coloured glow, no glass tile. The amber card is the only bright surface. */
+    body.ph-home-on #ph-home{background:#000;padding:8px 16px var(--ph-safe-b);gap:12px;}
+    body #ph-stat{height:104px;padding:0 16px 0 20px;border-radius:22px;background:#fb9b24;box-shadow:none;color:#1a1000;font-family:var(--font-body);}
+    body #ph-stat::before,body #ph-stat::after{display:none;}
+    body #ph-stat .ps-n{font-size:52px;font-weight:700;line-height:1;letter-spacing:-.03em;}
+    body #ph-stat .ps-l{font-size:12px;font-weight:600;letter-spacing:.06em;margin-top:4px;opacity:.72;}
+    body #ph-stat .ps-r{min-height:48px;padding:10px 12px 10px 16px;border-radius:14px;background:#000;color:#fff;font-size:15px;font-weight:600;line-height:1.25;letter-spacing:-.01em;}
+    body #ph-stat .ps-r svg{color:rgba(235,235,245,.6);}
+    body #ph-stat:active{transform:none;opacity:.8;}
+    body #ph-grid{gap:12px;}
+    body .ph-tile{gap:9px;color:#fff;background:#1c1c1e;border:none;border-radius:20px;box-shadow:none;}
+    body .ph-tile:active{transform:none;background:#2c2c2e;}
+    body .ph-tile .ph-ic{width:min(60px,9vh);height:min(60px,9vh);border-radius:22.5%;background:var(--c1);box-shadow:none;}
+    body .ph-tile .ph-ic svg{width:54%;height:54%;stroke-width:1.9;}
+    body .ph-tile span{font-size:15px;font-weight:600;letter-spacing:-.01em;}
+    body .ph-tile .ph-b{top:-6px;right:-8px;min-width:22px;height:22px;border-radius:11px;padding:0 6px;background:#ff3b30;border:2px solid #1c1c1e;font-size:13px;font-weight:600;}
+    body .ph-c-probes{--c1:#ff453a;}
+    body .ph-c-stock{--c1:#0a84ff;}
+    body .ph-c-packdown{--c1:#30d158;}
+    body .ph-c-recipes{--c1:#bf5af2;}
+    body .ph-c-jobs{--c1:#30b0c7;}
+    body .ph-c-orders{--c1:#ff9f0a;}
+    body .ph-c-comp{--c1:#ff375f;}
+    body .ph-c-products{--c1:#5e5ce6;}
+    body .ph-c-catering{--c1:#32ade6;}
+    body .ph-c-cameras{--c1:#8e8e93;}
+    body .ph-c-sales{--c1:#00c7be;}
+    body .ph-c-team{--c1:#af52de;}
+
+    /* 8 ── TEMP. One filled action (+ Cooked row), the rest quiet. Round steppers. Probe colour bars untouched. */
+    body #page-probes #rot-live .rl-card{background:#1c1c1e;border-color:transparent;border-radius:16px;box-shadow:none;}
+    body #page-probes #rl-bbq .rl-card,body #page-probes #rl-fry .rl-card{padding:16px;gap:14px;}
+    body #page-probes #rot-live .rl-hero-num{font-weight:700;letter-spacing:-.03em;}
+    body #page-probes #rot-live .rl-step{width:52px;height:52px;border-radius:50%;background:rgba(118,118,128,.24);border:none;color:#fff;font-size:30px;font-weight:400;}
+    body #page-probes #rot-live .rl-step:active{transform:none;background:rgba(118,118,128,.5);}
+    body #page-probes #rot-live .rl-hero-lab{margin-top:6px;font-size:13px;font-weight:600;letter-spacing:.06em;color:rgba(235,235,245,.6);}
+    body #page-probes #rot-live .rl-foot{border-top:.5px solid rgba(84,84,88,.6);padding-top:12px;}
+    body #page-probes #rot-live .rl-foot-src{font-size:13px;font-weight:500;color:rgba(235,235,245,.6);}
+    body .rl-dot{background:#30d158;box-shadow:none;}
+    body #page-probes #rot-live .rl-actions{gap:10px;}
+    body #page-probes #rot-live .rl-actions button{height:50px;padding:0 10px;border-radius:12px;font-size:16px;font-weight:600;letter-spacing:-.01em;background:rgba(118,118,128,.24);color:#fff;box-shadow:none;}
+    body #page-probes #rot-live .rl-actions .rl-add{background:#30d158;color:#04210d;font-weight:700;}
+    body #page-probes #rot-live .rl-actions .rl-remove{background:rgba(255,69,58,.2);color:#ff453a;}
+    body #page-probes #rot-live .rl-actions button:active{transform:none;filter:none;opacity:.55;}
+    body .cg-card{margin:0;padding:14px 16px;border:none;}
+    body .cg-card .cg-sub{font-size:12px;font-weight:600;color:rgba(235,235,245,.6);}
+    body .cg-card .cg-big{font-size:20px;font-weight:700;letter-spacing:-.01em;}
+    body .cg-card.cg-now .cg-big{color:#30d158;}
+    body .probe-card.p2 .p2-namebar{padding:10px 8px;font-size:17px;font-weight:700;letter-spacing:.08em;}
+    body .probe-card.p2 .p2-temp{font-weight:700;letter-spacing:-.02em;}
+    body .probe-card.p2 .p2-actions .probe-btn{height:44px;border-radius:10px;border:none;background:rgba(118,118,128,.24);font-size:15px;font-weight:600;}
+
+    /* 9 ── STOCK. Capsule filters, a real segmented control for UNIT/CTN, one-piece stepper, amber only on a chosen quantity. */
+    body .o2-card{border:none;padding:12px 14px;}
+    body .o2-card.due{border:none;background:rgba(251,155,36,.16);}
+    body .o2-logo{border-radius:10px;}
+    body .o2-cn{font-size:17px;font-weight:600;letter-spacing:-.01em;}
+    body .o2-cs,body .o2-ch{font-size:13px;color:rgba(235,235,245,.6);}
+    body .o2-badge{font-size:12px;font-weight:600;}
+    body .o2-badge.due{background:#fb9b24;color:#1a1000;}
+    body .o2-badge.g{background:rgba(118,118,128,.24);color:rgba(235,235,245,.6);}
+    body .o2-title{width:100%;font-size:22px;font-weight:700;letter-spacing:-.01em;}
+    body .o2-tabs{width:100%;gap:8px;}
+    body .o2-tab{flex:1 1 0;min-height:44px;padding:8px 12px;border-radius:22px;background:rgba(118,118,128,.24);color:#fff;font-size:15px;font-weight:600;}
+    body .o2-tab.on{background:#fb9b24;color:#1a1000;}
+    body .o2-top .o2-search{max-width:none;margin-left:0;flex:1 1 100%;}
+    body .o2-info{margin:0 4px 6px;font-size:13px;line-height:1.45;color:rgba(235,235,245,.6);}
+    body .o2-info b{color:#fff;font-weight:600;}
+    body .o2-cat{padding:18px 4px 8px;margin-bottom:0;border-bottom:none;font-size:13px;font-weight:600;letter-spacing:.04em;color:rgba(235,235,245,.6);}
+    body .o2-row{border:none;padding:12px;margin-bottom:8px;}
+    body .o2-row.has{border:none;}
+    body .o2-ph{border-radius:10px;}
+    body .o2-d{font-size:16px;font-weight:600;letter-spacing:-.01em;line-height:1.25;}
+    body .o2-m{font-size:13px;color:rgba(235,235,245,.6);}
+    body .o2-usual{font-size:13px;color:rgba(235,235,245,.6);}
+    body .o2-usual b{text-decoration:none;font-weight:600;}
+    body .o2-uom{padding:2px;border-radius:9px;background:rgba(118,118,128,.24);overflow:visible;}
+    body .o2-uom button,body .o2-uom span{min-height:40px;padding:0 14px;border-radius:7px;font-size:13px;font-weight:600;letter-spacing:0;color:#fff;}
+    body .o2-uom button.on{background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);}
+    body .o2-uom.one{padding:0;background:none;}
+    body .o2-uom.one span{padding:0 4px;color:rgba(235,235,245,.6);}
+    body .o2-qty{gap:0;border-radius:12px;background:rgba(118,118,128,.24);}
+    body .o2-qty button{width:52px;height:44px;border-radius:12px;background:transparent;color:#fff;font-size:26px;font-weight:400;}
+    body .o2-qty button:active{background:rgba(118,118,128,.5);}
+    body .o2-qty span{min-width:48px;border-bottom:none;font-size:20px;font-weight:600;color:#fb9b24;}
+    body .o2-qty span.z{color:rgba(235,235,245,.3);}
+    body .o2-foot{background:rgba(22,22,24,.78);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid rgba(84,84,88,.6);}
+    body .o2-fbar{font-size:15px;}
+    body .o2-warn{border-radius:10px;}
+
+    /* 10 ── CHECKLIST. One grouped inset list instead of a wall of outlined boxes. A due job keeps three cues:
+       amber-tinted row, amber ring, amber time. */
+    body .filter-chip{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:22px;border:none;background:rgba(118,118,128,.24);color:#fff;font-size:15px;font-weight:600;box-shadow:none;}
+    body .filter-chip.on{background:#fb9b24;color:#1a1000;box-shadow:none;}
+    body #packdown-shift-tabs{gap:8px;margin-bottom:12px;}
+    body #packdown-shift-tabs .filter-chip{flex:1 1 0;min-width:0;padding:8px 4px;font-size:14px;white-space:nowrap;}
+    body #packdown-shift-tabs>span{flex:1 0 100%;}
+    body .pd-prog{margin:0 4px 14px;}
+    body .pd-prog-top{font-size:15px;font-weight:500;color:rgba(235,235,245,.6);}
+    body .pd-prog-top b{font-weight:600;}
+    body .pd-prog-bar{height:6px;border:none;background:rgba(118,118,128,.24);}
+    body .pd-prog-fill{background:#30d158;}
+    body .pdg{gap:0;border-radius:16px;overflow:hidden;background:#1c1c1e;}
+    body .pdg-t{min-height:60px;padding:11px 14px;gap:12px;border:none;border-radius:0;background-color:transparent;}
+    body .pdg-t+.pdg-t{background-image:linear-gradient(rgba(84,84,88,.6),rgba(84,84,88,.6));background-repeat:no-repeat;background-position:right top;background-size:calc(100% - 54px) 1px;}
+    body .pdg-t:active{background-color:#2c2c2e;}
+    body .pdg-box{width:28px;height:28px;min-width:28px;border-radius:50%;border:2px solid rgba(235,235,245,.3);font-size:15px;}
+    body .pdg-nm{font-size:16px;font-weight:600;line-height:1.3;letter-spacing:-.01em;}
+    body .pdg-sub{margin-top:3px;font-size:13px;font-weight:500;color:rgba(235,235,245,.6);}
+    body .pdg-t.due{background-color:rgba(255,159,10,.16);}
+    body .pdg-t.due .pdg-box{border-color:#ff9f0a;}
+    body .pdg-t.due .pdg-sub{color:#ff9f0a;font-weight:600;}
+    body .pdg-t.done .pdg-box{background:#30d158;border-color:#30d158;color:#04210d;}
+    body .pdg-t.done .pdg-sub{color:#30d158;}
+    body .pdg-relax-h{margin:20px 4px 8px;font-size:13px;font-weight:600;letter-spacing:.04em;color:rgba(235,235,245,.6);}
+
+    /* 11 ── ITEMS. Capsule categories (amber fill = selected), flat photo tiles, quiet translucent status strip. */
+    body .pdp-top{padding:12px 16px 10px;}
+    body .pdp-side{padding:0 16px 12px;}
+    body .pdp-nav{min-height:44px;padding:8px 16px;border-radius:22px;border:none;background:rgba(118,118,128,.24);color:#fff;font-size:14px;font-weight:600;letter-spacing:.01em;box-shadow:none;}
+    body .pdp-nav.on{background:#fb9b24;color:#1a1000;box-shadow:none;}
+    body .pdp-nav .pdp-n{float:none;display:inline-block;margin-left:6px;border-radius:10px;padding:1px 7px;background:#ff3b30;font-weight:600;}
+    body .pdp-grid{padding:0 16px 12px;gap:12px;}
+    body .pdp-t{border:1px solid transparent;border-radius:14px;background:#1c1c1e;}
+    body .pdp-t.off{border-color:#ff453a;}
+    body .pdp-nm{padding:9px 11px;font-size:14px;font-weight:600;line-height:1.2;}
+    body .pdp-tg{border-radius:8px;padding:3px 8px;font-size:12px;font-weight:600;}
+    body .pdp-bot{padding:8px 16px;border-top:.5px solid rgba(84,84,88,.6);background:rgba(22,22,24,.78);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);}
+    body .pdp-bot-h{font-size:12px;font-weight:600;letter-spacing:.04em;color:rgba(235,235,245,.6);}
+    body .pdp-none{font-size:15px;font-weight:600;color:#30d158;}
+
+    /* 12 ── sheets / pop-ups */
+    body .modal-overlay .modal{background:#1c1c1e;border:none;border-radius:20px;}
+    body .modal-header{background:#1c1c1e;}
+    body .modal-foot{background:#1c1c1e;}
+    body .modal-title{font-family:var(--font-body);font-size:17px;font-weight:600;letter-spacing:-.01em;text-transform:none;color:#fff;}
+    body .modal-close{min-height:44px;padding:8px 14px;border-radius:12px;border:none;background:rgba(118,118,128,.24);color:#fb9b24;font-size:15px;font-weight:600;}
+    body .o2-rev-card{background:#1c1c1e;border-radius:20px;}
+
+    body #page-probes.active,body #page-packdown.active{padding-top:14px;}
+    body #page-products{padding-top:0;}
+    body .pdg .pdg-nm{display:block;-webkit-line-clamp:unset;overflow:visible;}
 }
 /* ── Live orders board (KDS mirror) ── */
 /* ── Orders page, Square KDS look (Marcel 5 Dec 2026): 5 x 2 fixed cards, 10 at a time, items scroll inside the card ── */
