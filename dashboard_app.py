@@ -12458,7 +12458,7 @@ html,body{height:100%;background:#000;color:#fff;font-family:"Segoe UI",Roboto,A
 .c{width:9.7vw;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .c b{font-size:min(10.5vh,6vw);line-height:.95;font-weight:800;color:#F59E0B;font-variant-numeric:tabular-nums}.st.f .c b{color:#60A5FA}
 .c span{font-size:min(2vh,1.15vw);font-weight:800;letter-spacing:.06em;color:#ddd}
-.c.z b{color:#333}.c.z span{color:#555}
+.c.z b{color:#333!important}.c.z span{color:#555}
 .sep{width:3px;background:#333;margin:1.6vh .5vw}
 .clock{margin-left:auto;padding:1.3vh 1.2vw;text-align:right;color:#888;font-size:1.9vh;font-weight:700;white-space:nowrap}.clock b{display:block;color:#fff;font-size:2.8vh}
 .clock em{display:block;font-style:normal;color:#EF4444;font-size:1.6vh;margin-top:.6vh}
@@ -12480,7 +12480,7 @@ html,body{height:100%;background:#000;color:#fff;font-family:"Segoe UI",Roboto,A
 <script>
 const LB={beef:'BEEF',slider:'SLIDER',grilled:'GRILLED',pulled:'PULLED',vegan:'VEGAN',bacon:'BACON',tender:'TENDERS',fillet:'THIGH',wing:'WINGS'};
 const FRY=new Set(['tender','fillet','wing']);
-let D=null,okAt=0,undoT=null,hide=new Set();
+let D=null,okAt=0,fails=0,undoT=null,hide=new Set();
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const hm=t=>{const d=new Date(t);let h=d.getHours()%12||12;return h+':'+pad(d.getMinutes())};
@@ -12494,7 +12494,7 @@ function render(){
  const open=D.open.filter(t=>!hide.has(t.id));
  const lag=Math.floor((Date.now()-okAt)/1000);
  document.getElementById('tot').innerHTML=`<div class=st><h5>GRILL</h5><div class=r>${g.map(cell).join('')}</div></div><div class=sep></div><div class="st f"><h5>FRYER</h5><div class=r>${f.map(cell).join('')}</div></div>`+
-  `<div class=clock>${open.length} order${open.length==1?'':'s'}<b>${hm(Date.now())}</b>${lag>20||(D.board_age_s||0)>60?'<em>Not updating</em>':''}</div>`;
+  `<div class=clock>${open.length} order${open.length==1?'':'s'}<b>${hm(Date.now())}</b>${fails>=3||(D.board_age_s||0)>90?'<em>Not updating</em>':''}</div>`;
  const now=Date.now(),W=(D.cfg.warn_min||5)*60000,L=(D.cfg.late_min||10)*60000;
  const list=open.slice().sort((a,b)=>start(a)-start(b)).slice(0,12);
  document.getElementById('grid').innerHTML=list.map(t=>{
@@ -12505,7 +12505,7 @@ function render(){
    `<div class=ls>${ks.map(k=>`<div class="p ${FRY.has(k)?'fr':'g'}"><b>${per[k]}</b><span>${LB[k]||k.toUpperCase()}</span></div>`).join('')}</div></div>`}).join('')+
   Array(Math.max(0,12-list.length)).fill('<div class="o empty"></div>').join('');
 }
-async function load(){try{const r=await fetch('/api/fried_board',{cache:'no-store'});D=await r.json();okAt=Date.now();render()}catch(e){render()}}
+async function load(){try{const r=await fetch('/api/fried_board',{cache:'no-store'});D=await r.json();okAt=Date.now();fails=0;render()}catch(e){fails++;render()}}
 async function done(id){
  hide.add(id);render();const u=document.getElementById('undo'),t=D.open.find(x=>x.id===id);
  u.textContent='Done: '+(t?t.name:'')+'  — tap to UNDO';u.style.display='block';u.onclick=()=>{hide.delete(id);u.style.display='none';clearTimeout(undoT);render()};
