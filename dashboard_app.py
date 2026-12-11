@@ -12430,19 +12430,20 @@ def _fried_page():
                 ("#empty{position:absolute;top:84px;","#empty{position:absolute;top:calc(84px + 38vh);"),
                 ("</style>","""#tot{position:absolute;top:84px;left:8px;right:8px;height:calc(38vh - 8px);display:flex;gap:8px}
 .tl{flex:1;border-radius:14px;background:#1c1c1e;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
-.tl b{font-size:min(10vw,24vh);line-height:1;font-weight:800;color:#ff9f0a;font-variant-numeric:tabular-nums}
-.tl span{font-size:min(3vw,4.5vh);font-weight:700;letter-spacing:.06em;color:#e5e5ea;margin-top:4px}
+.tl b{font-size:min(6.2vw,22vh);line-height:1;font-weight:800;color:#ff9f0a;font-variant-numeric:tabular-nums}
+.tl span{font-size:min(1.6vw,3.8vh);font-weight:700;letter-spacing:.04em;color:#e5e5ea;margin-top:4px;text-align:center;line-height:1.1}
+.tl.fr0{margin-left:14px}
 .tl i{font-style:normal;font-size:min(1.8vw,2.8vh);color:#8e8e93;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:95%}
-.tl.z b{color:#48484a}.tl.z span{color:#636366}
+.tl.z b{color:#48484a}.tl.z span{color:#636366 !important}
 .tl.w{background:#3a2a00;box-shadow:inset 0 0 0 4px #ff9f0a}.tl.l{background:#4a0d0d;box-shadow:inset 0 0 0 4px #ff453a}.tl.l b{color:#fff}
 </style>"""),
                 ("<div id=grid></div>","<div id=tot></div><div id=grid></div>"),
                 ("per=c*2,","per=c,"),
                 ("document.getElementById('title').textContent=D.cfg.title||'FRYER - Prep';",
                  "document.getElementById('title').textContent=D.cfg.title||'FRYER - Prep';"
-                 "const NM={chicken:'FRIED PIECES',fillet:'THIGH FILLETS',tender:'TENDERS',wing:'WINGS',nugget:'NUGGETS',popcorn:'POPCORN'};"
+                 "const NM={beef:'BEEF',slider:'SLIDER',grilled:'GRILLED CHICKEN',pulled:'PULLED CHICKEN',vegan:'VEGAN',bacon:'BACON',chicken:'FRIED PIECES',fillet:'THIGH',tender:'TENDERS',wing:'WINGS',nugget:'NUGGETS',popcorn:'POPCORN'};"
                  "document.getElementById('tot').innerHTML=(D.totals||[]).map(t=>{const x=[];if(t.soon)x.push('+'+t.soon+' pre-order soon');"
-                 "if(t.trays.length)x.push('+'+t.trays.join(', '));const lv=!t.n?'':t.age>=(D.cfg.late_min||10)*60?' l':t.age>=(D.cfg.warn_min||5)*60?' w':'';return `<div class=\"tl${t.n||x.length?'':' z'}${lv}\"><b>${t.n}</b><span>${NM[t.kind]||t.kind}</span><i>${esc(x.join(' · '))||'&nbsp;'}</i></div>`}).join('');")]:
+                 "if(t.trays.length)x.push('+'+t.trays.join(', '));const lv=!t.n?'':t.age>=(D.cfg.late_min||10)*60?' l':t.age>=(D.cfg.warn_min||5)*60?' w':'';const fr0=t.kind=='tender'?' fr0':'';return `<div class=\"tl${t.n||x.length?'':' z'}${lv}${fr0}\"><b>${t.n}</b><span style=\"color:${['tender','fillet','wing'].includes(t.kind)?'#60A5FA':'#F59E0B'}\">${NM[t.kind]||t.kind}</span><i>${esc(x.join(' · '))||'&nbsp;'}</i></div>`}).join('');")]:
         assert pg.count(a)==1,a
         pg=pg.replace(a,b)
     return pg
@@ -12609,9 +12610,10 @@ def fryer_page():
 # 3 tenders, TINY TENDERS = 2, ...). "FRIED CHICKEN" chosen as the whole chicken in a pack = 9 pieces.
 # Grilled tenders (Choose tenders: GRILLED) and the $1 hot-bar wings are not counted. Kinds shown and
 # per-item counts can be changed in db["fried_board"] without a code change.
-_FRIED_DEFAULTS={"kinds":["tender","fillet","wing"],"exclude":[],                  # owner 8 Nov: only these three for now
+_FRIED_DEFAULTS={"kinds":["beef","slider","grilled","pulled","vegan","bacon","tender","fillet","wing"],"exclude":[],   # 11 Dec: all Burger proteins
+                                   # owner 8 Nov: only these three for now
                  "pos_timeout_min":30,"sched_lead_min":45,"warn_min":5,"late_min":10,"completed_hours":3,
-                 "title":"FRIED CHICKEN - Back fryer","whole_fried_pcs":9,
+                 "title":"PROTEINS - Grill & Fryer","whole_fried_pcs":9,
                  "items":{"TENDER BOX":["tender",3],"4 CHICKEN TENDERS":["tender",4],"2 TENDERS + CHIPS":["tender",2],
                           "TINY TENDERS PACK":["tender",2],"FRIED CHICKEN BURGER":["fillet",1],
                           "BULLDOG CHICKEN SANDWICH":["fillet",1],"FRIED CHICKEN FAMILY PACK":["chicken",9],
