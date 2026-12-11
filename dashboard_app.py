@@ -12494,7 +12494,7 @@ function render(){
  const open=D.open.filter(t=>!hide.has(t.id));
  const lag=Math.floor((Date.now()-okAt)/1000);
  document.getElementById('tot').innerHTML=`<div class=st><h5>GRILL</h5><div class=r>${g.map(cell).join('')}</div></div><div class=sep></div><div class="st f"><h5>FRYER</h5><div class=r>${f.map(cell).join('')}</div></div>`+
-  `<div class=clock>${open.length} order${open.length==1?'':'s'}<b>${hm(Date.now())}</b>${fails>=3||(D.board_age_s||0)>90?'<em>Not updating</em>':''}</div>`;
+  `<div class=clock>${open.length} order${open.length==1?'':'s'}<b>${hm(Date.now())}</b>${(fails>=3&&lag>30)||(D.board_age_s||0)>90?'<em>Not updating</em>':''}</div>`;
  const now=Date.now(),W=(D.cfg.warn_min||5)*60000,L=(D.cfg.late_min||10)*60000;
  const list=open.slice().sort((a,b)=>start(a)-start(b)).slice(0,12);
  document.getElementById('grid').innerHTML=list.map(t=>{
