@@ -1258,7 +1258,30 @@ def _rl_frame(cam):
     if not jpeg: return None,err or "no frame"
     im=Image.open(io.BytesIO(jpeg)); im.draft("RGB",(768,512)); im=im.convert("RGB")
     if im.size!=(768,512): im=im.resize((768,512),_PILImage.BILINEAR)
+    dx,dy=_RL_OFF[0],_RL_OFF[1]
+    if dx or dy: im=im.crop((dx,dy,dx+768,dy+512))                   # camera nudged: move the picture back under the fixed crop boxes
     return im,""
+_RL_OFF=[0,0,0.0]                                                    # picture shift (dx,dy) found from the door knobs + when last searched
+_RL_TPL=None
+def _rl_align(im,force=False):
+    # find the two door knobs in a raw 768x512 frame; if the camera was knocked, shift every crop with them
+    global _RL_TPL
+    if _RL_TPL is None: m=_rl_model(); _RL_TPL=(np.asarray(m["t1"],np.float32),np.asarray(m["t2"],np.float32))
+    g=np.asarray(im.convert("L"),np.float32); R=24; best=(-2.0,0,0); cur=-2.0
+    def sc(dx,dy):
+        v=[]
+        for (x0,y0,x1,y1),t in ((RL_KNOB1,_RL_TPL[0]),(RL_KNOB2,_RL_TPL[1])):
+            if y0+dy<0 or x0+dx<0 or y1+dy>512 or x1+dx>768: return -2.0
+            v.append(_rl_ncc(g[y0+dy:y1+dy,x0+dx:x1+dx],t))
+        return min(v)
+    for dy in range(-R,R+1):
+        for dx in range(-R,R+1):
+            v=sc(dx,dy)
+            if v>best[0]: best=(v,dx,dy)
+    cur=sc(_RL_OFF[0],_RL_OFF[1]); _RL_OFF[2]=time.time()
+    if best[0]>=0.55 and (best[1],best[2])!=(_RL_OFF[0],_RL_OFF[1]) and best[0]-cur>=0.15:
+        _RL_OFF[0],_RL_OFF[1]=best[1],best[2]; print("rotcam_local: camera shifted, crops moved by",best[1],best[2],"score",round(best[0],2)); return True
+    return False
 def _rl_log(ev,im):
     try:
         os.makedirs(_RL_SHOTS,exist_ok=True); name="%d.jpg"%ev["ts"]; im.save(os.path.join(_RL_SHOTS,name),"JPEG",quality=60)
@@ -1280,10 +1303,15 @@ def rotcam_local_loop():
             cam=_cam_by_id(str(settings.get("rot_cam_id") or "dca23f9f"))
             if not cam: ROTLOCAL.update(on=False,err="no rotisserie camera"); time.sleep(60); continue
             if _RL_ENGINE is None: _RL_ENGINE=_RotLocal(_rl_model(),swaps=bool(_rotcam_cfg().get("local_swaps")))
+            due=60 if ROTLOCAL.get("door") else 600
+            if time.time()-_RL_OFF[2]>due:
+                dx0,dy0=_RL_OFF[0],_RL_OFF[1]; _RL_OFF[0]=_RL_OFF[1]=0; raw,_e=_rl_frame(cam); _RL_OFF[0],_RL_OFF[1]=dx0,dy0
+                if raw is not None and _rl_align(raw): _RL_ENGINE=_RotLocal(_rl_model(),swaps=bool(_rotcam_cfg().get("local_swaps")))
+                _RL_OFF[2]=time.time()
             t0=time.time(); im,err=_rl_frame(cam)
             if im is None: ROTLOCAL.update(on=True,err=err[:80]); time.sleep(6); continue
             with _RL_LOCK: evs=_RL_ENGINE.step(im,time.time()); last=dict(_RL_ENGINE.last)
-            ROTLOCAL.update(on=True,err="",last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
+            ROTLOCAL.update(on=True,err="",shift=[_RL_OFF[0],_RL_OFF[1]],last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
                             tray=last.get("tray",0.0),frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
             for ev in evs: _rl_log(ev,im)
             time.sleep(max(0.5,2.0-(time.time()-t0)))
