@@ -12448,6 +12448,74 @@ def _fried_page():
         pg=pg.replace(a,b)
     return pg
 FRIED_PAGE=_fried_page()
+# 11 Dec 2026: protein board (Marcel) - totals bar + 12 order boxes, meat counts only
+PROTEIN_PAGE=r"""<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Proteins</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;color:#fff;font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;user-select:none}
+.tot{height:21vh;background:#141414;display:flex;border-bottom:3px solid #333}
+.st{display:flex;flex-direction:column;min-width:0}.st h5{font-size:1.5vh;letter-spacing:.2em;padding:1vh 1.6vh 0;color:#F59E0B}.st.f h5{color:#60A5FA}
+.st .r{display:flex;flex:1}
+.c{width:9.7vw;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.c b{font-size:min(10.5vh,6vw);line-height:.95;font-weight:800;color:#F59E0B;font-variant-numeric:tabular-nums}.st.f .c b{color:#60A5FA}
+.c span{font-size:min(2vh,1.15vw);font-weight:800;letter-spacing:.06em;color:#ddd}
+.c.z b{color:#333}.c.z span{color:#555}
+.sep{width:3px;background:#333;margin:1.6vh .5vw}
+.clock{margin-left:auto;padding:1.3vh 1.2vw;text-align:right;color:#888;font-size:1.9vh;font-weight:700;white-space:nowrap}.clock b{display:block;color:#fff;font-size:2.8vh}
+.clock em{display:block;font-style:normal;color:#EF4444;font-size:1.6vh;margin-top:.6vh}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(2,1fr);gap:1vh;padding:1vh;height:79vh}
+.o{background:#1c1c1e;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;border:2px solid #2c2c2e;cursor:pointer}
+.o.w{border-color:#F59E0B}.o.l{border-color:#EF4444}.o.pre{opacity:.5}
+.h{display:flex;justify-content:space-between;align-items:center;padding:.8vh 1.1vh;background:#2c2c2e;font-size:2.1vh;font-weight:800;gap:6px}
+.h>div:first-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.o.w .h{background:#4a3500}.o.l .h{background:#5c1010}
+.h i{font-style:normal;font-size:1.25vh;font-weight:700;color:#aaa;display:block}
+.ls{padding:1vh 1.3vh;display:flex;flex-direction:column;gap:.6vh}
+.p{font-size:3.2vh;font-weight:800;display:flex;gap:1.1vh;align-items:baseline}
+.p b{min-width:4.2vh;text-align:right}.p span{font-size:2.4vh;letter-spacing:.04em}
+.g{color:#FBBF24}.fr{color:#93C5FD}
+.empty{background:#0d0d0d;border:2px dashed #1f1f1f;cursor:default}
+#undo{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);background:#fff;color:#000;font-weight:800;font-size:2.4vh;padding:1.4vh 3vh;border-radius:40px;display:none;cursor:pointer}
+</style></head><body>
+<div class=tot id=tot></div><div class=grid id=grid></div><div id=undo></div>
+<script>
+const LB={beef:'BEEF',slider:'SLIDER',grilled:'GRILLED',pulled:'PULLED',vegan:'VEGAN',bacon:'BACON',tender:'TENDERS',fillet:'THIGH',wing:'WINGS'};
+const FRY=new Set(['tender','fillet','wing']);
+let D=null,okAt=0,undoT=null,hide=new Set();
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=t=>{const d=new Date(t);let h=d.getHours()%12||12;return h+':'+pad(d.getMinutes())};
+const el=t=>{const s=Math.max(0,Math.floor((Date.now()-t)/1000));return Math.floor(s/60)+':'+pad(s%60)};
+const SRC=s=>{s=(s||'').toLowerCase();return s.includes('uber')?'Uber':s.includes('door')?'DoorDash':s.includes('kiosk')?'Kiosk':s.includes('online')||s.includes('app')?'Online':s.includes('point of sale')||s=='pos'?'Counter':(s||'')};
+function start(t){return t.due?t.due-15*60000:t.created}
+function render(){
+ if(!D)return;
+ const tt=D.totals||[],g=tt.filter(t=>!FRY.has(t.kind)),f=tt.filter(t=>FRY.has(t.kind));
+ const cell=t=>`<div class="c ${t.n?'':'z'}"><b>${t.n}</b><span>${LB[t.kind]||t.kind.toUpperCase()}</span></div>`;
+ const open=D.open.filter(t=>!hide.has(t.id));
+ const lag=Math.floor((Date.now()-okAt)/1000);
+ document.getElementById('tot').innerHTML=`<div class=st><h5>GRILL</h5><div class=r>${g.map(cell).join('')}</div></div><div class=sep></div><div class="st f"><h5>FRYER</h5><div class=r>${f.map(cell).join('')}</div></div>`+
+  `<div class=clock>${open.length} order${open.length==1?'':'s'}<b>${hm(Date.now())}</b>${lag>20||(D.board_age_s||0)>60?'<em>Not updating</em>':''}</div>`;
+ const now=Date.now(),W=(D.cfg.warn_min||5)*60000,L=(D.cfg.late_min||10)*60000;
+ const list=open.slice().sort((a,b)=>start(a)-start(b)).slice(0,12);
+ document.getElementById('grid').innerHTML=list.map(t=>{
+  const pre=t.due&&t.due-now>15*60000,age=now-start(t),cl=pre?'pre':age>=L?'l':age>=W?'w':'';
+  const per={};for(const l of t.lines){if((t.struck||[]).includes(l.k))continue;for(const c of l.cook)per[c.kind]=(per[c.kind]||0)+c.n}
+  const ks=tt.map(x=>x.kind).filter(k=>per[k]);
+  return `<div class="o ${cl}" onclick="done('${t.id}')"><div class=h><div>${esc(t.name)}<i>${esc(SRC(t.src))}${t.due?' · Pre-order '+hm(t.due):''}</i></div><div>${pre?hm(t.due):el(start(t))}</div></div>`+
+   `<div class=ls>${ks.map(k=>`<div class="p ${FRY.has(k)?'fr':'g'}"><b>${per[k]}</b><span>${LB[k]||k.toUpperCase()}</span></div>`).join('')}</div></div>`}).join('')+
+  Array(Math.max(0,12-list.length)).fill('<div class="o empty"></div>').join('');
+}
+async function load(){try{const r=await fetch('/api/fried_board',{cache:'no-store'});D=await r.json();okAt=Date.now();render()}catch(e){render()}}
+async function done(id){
+ hide.add(id);render();const u=document.getElementById('undo'),t=D.open.find(x=>x.id===id);
+ u.textContent='Done: '+(t?t.name:'')+'  — tap to UNDO';u.style.display='block';u.onclick=()=>{hide.delete(id);u.style.display='none';clearTimeout(undoT);render()};
+ clearTimeout(undoT);undoT=setTimeout(async()=>{u.style.display='none';if(!hide.has(id))return;
+  try{await fetch('/api/fried_action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,act:'bump'})})}catch(e){}
+  await load();hide.delete(id);render()},5000);
+}
+load();setInterval(load,3000);setInterval(render,1000);
+</script></body></html>
+"""
 
 # ── FRYER BOARD (/fryer) — our own prep screen for the chip fryer (25 Oct 2026) ───────────────────
 # Square routes a MODIFIER with its parent item, so a chicken pack's CHIPS side lands on the Chicken KDS,
@@ -12845,7 +12913,8 @@ def api_cook_strip():
     return jsonify(_cook_strip_payload())
 @app.route("/fried")
 def fried_page():
-    return Response(FRIED_PAGE,mimetype="text/html")
+    if request.args.get("old"): return Response(FRIED_PAGE,mimetype="text/html")
+    return Response(PROTEIN_PAGE,mimetype="text/html")
 @app.route("/api/orders_debug2")
 def api_orders_debug2():
     """Board triage: every order Square returned, with its fulfillment verdict and whether the board
