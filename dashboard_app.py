@@ -12508,7 +12508,7 @@ def _fryer_payload():
     p=_station_payload(cfg,_fryer_state(),lambda o:_fryer_lines(o,cat,excl))
     p.update({"cat_err":cat["err"],"cat_n":len(cat["names"])}); return p
 _PASS_SEEN={}            # order id -> last time the Pass screen-reader saw its ticket open (runtime only)
-def _station_payload(cfg,st,lines_of):
+def _station_payload(cfg,st,lines_of,burger=False):
     # shared ticket feed for our own station boards (/fryer, /fried): which orders are open / done, from _KDS_RAW
     now=time.time()
     hide={s.strip().lower() for s in (db.get("orders_hide_sources") or ["Payment Links"]) if str(s).strip()}
@@ -12552,6 +12552,7 @@ def _station_payload(cfg,st,lines_of):
         if _kds_key(name) in pass_open: _PASS_SEEN[oid]=now
         why=""
         if oid in st["bumped"]: why="fryer"
+        elif burger and oid in ((db.get("cook_strip_state") or {}).get("bumped") or {}): why="burger"   # 11 Dec: bumped on the Burger KDS
         elif recalled: why="timeout" if now-st["recalled"][oid]>cfg["pos_timeout_min"]*60 else ""
         elif not ispos and fulfilled: why="pass"
         elif ispos and num and num in pass_bumped: why="pass"
@@ -12661,7 +12662,7 @@ def _fried_lines(o,cfg):
             try: mq=int(float(m.get("quantity") or 1))
             except (TypeError,ValueError): mq=1
             mods.append(((m.get("name") or "").strip(),mq))
-        pcs=_fried_pieces(nm,var,mods,cfg)
+        pcs=[({"thigh":"fillet"}.get(k,k),n,"") for k,n in _cook_line(nm,var,1,mods).items() if {"thigh":"fillet"}.get(k,k) in cfg["kinds"]]   # 11 Dec: same rules as the Burger cook strip
         if not pcs: continue
         cook=[{"kind":k,"n":n*q,"tray":t} for k,n,t in pcs]
         per={}                                            # one figure per kind: TENDER BOX + ADD 1 TENDER = "4 TENDERS"
@@ -12674,7 +12675,7 @@ def _fried_lines(o,cfg):
                     "note":(li.get("note") or "").strip(),"for":"","cook":cook,"say":say})
     return out
 def _fried_payload():
-    cfg=_fried_cfg(); p=_station_payload(cfg,_fryer_state("fried_board_state"),lambda o:_fried_lines(o,cfg))
+    cfg=_fried_cfg(); p=_station_payload(cfg,_fryer_state("fried_board_state"),lambda o:_fried_lines(o,cfg),burger=True)
     tot={k:{"n":0,"trays":[],"soon":0} for k in cfg["kinds"]}; now_ms=time.time()*1000
     for t in p["open"]:
         later=bool(t["due"] and t["due"]-now_ms>15*60000)          # pre-order more than 15 min away
