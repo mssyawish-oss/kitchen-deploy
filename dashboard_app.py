@@ -12434,6 +12434,7 @@ def _fried_page():
 .tl span{font-size:min(3vw,4.5vh);font-weight:700;letter-spacing:.06em;color:#e5e5ea;margin-top:4px}
 .tl i{font-style:normal;font-size:min(1.8vw,2.8vh);color:#8e8e93;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:95%}
 .tl.z b{color:#48484a}.tl.z span{color:#636366}
+.tl.w{background:#3a2a00;box-shadow:inset 0 0 0 4px #ff9f0a}.tl.l{background:#4a0d0d;box-shadow:inset 0 0 0 4px #ff453a}.tl.l b{color:#fff}
 </style>"""),
                 ("<div id=grid></div>","<div id=tot></div><div id=grid></div>"),
                 ("per=c*2,","per=c,"),
@@ -12441,7 +12442,7 @@ def _fried_page():
                  "document.getElementById('title').textContent=D.cfg.title||'FRYER - Prep';"
                  "const NM={chicken:'FRIED PIECES',fillet:'THIGH FILLETS',tender:'TENDERS',wing:'WINGS',nugget:'NUGGETS',popcorn:'POPCORN'};"
                  "document.getElementById('tot').innerHTML=(D.totals||[]).map(t=>{const x=[];if(t.soon)x.push('+'+t.soon+' pre-order soon');"
-                 "if(t.trays.length)x.push('+'+t.trays.join(', '));return `<div class=\"tl${t.n||x.length?'':' z'}\"><b>${t.n}</b><span>${NM[t.kind]||t.kind}</span><i>${esc(x.join(' · '))||'&nbsp;'}</i></div>`}).join('');")]:
+                 "if(t.trays.length)x.push('+'+t.trays.join(', '));const lv=!t.n?'':t.age>=(D.cfg.late_min||10)*60?' l':t.age>=(D.cfg.warn_min||5)*60?' w':'';return `<div class=\"tl${t.n||x.length?'':' z'}${lv}\"><b>${t.n}</b><span>${NM[t.kind]||t.kind}</span><i>${esc(x.join(' · '))||'&nbsp;'}</i></div>`}).join('');")]:
         assert pg.count(a)==1,a
         pg=pg.replace(a,b)
     return pg
@@ -12676,7 +12677,7 @@ def _fried_lines(o,cfg):
     return out
 def _fried_payload():
     cfg=_fried_cfg(); p=_station_payload(cfg,_fryer_state("fried_board_state"),lambda o:_fried_lines(o,cfg),burger=True)
-    tot={k:{"n":0,"trays":[],"soon":0} for k in cfg["kinds"]}; now_ms=time.time()*1000
+    tot={k:{"n":0,"trays":[],"soon":0,"age":0} for k in cfg["kinds"]}; now_ms=time.time()*1000
     for t in p["open"]:
         later=bool(t["due"] and t["due"]-now_ms>15*60000)          # pre-order more than 15 min away
         for l in t["lines"]:
@@ -12685,7 +12686,9 @@ def _fried_payload():
                 d=tot[c["kind"]]
                 if c["tray"]: d["trays"].append(c["tray"])
                 elif later: d["soon"]+=c["n"]
-                else: d["n"]+=c["n"]
+                else:
+                    d["n"]+=c["n"]
+                    d["age"]=max(d["age"],int((now_ms-(t["due"]-15*60000 if t["due"] else t["created"]))/1000))   # oldest wait, seconds
     p["totals"]=[dict(kind=k,**tot[k]) for k in cfg["kinds"]]
     return p
 @app.route("/api/fried_board")
