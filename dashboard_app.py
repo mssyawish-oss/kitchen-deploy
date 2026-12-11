@@ -12859,6 +12859,13 @@ _COOK_COLOR={"grill":"#F59E0B","fryer":"#60A5FA"}
 _COOK_MAX_MIN=90                       # safety net: an order never stays on the strip longer than this
 def _cook_state():
     st=db.setdefault("cook_strip_state",{}); st.setdefault("bumped",{}); return st
+def _cook_strip_scale():
+    """Size of the Burger KDS bubble (Cook Strip app 1.1+). Change cook_strip_scale.txt to resize it, no restart needed."""
+    try:
+        with open(os.path.join(BASE_DIR,"cook_strip_scale.txt"),encoding="utf-8") as f: v=float(f.read().strip())
+        if 0.5<=v<=3: return v
+    except Exception: pass
+    return 1.45          # 12 Dec (Marcel): larger; above ~1.45 it covers the top of the tickets
 def _cook_strip_payload():
     """Burger KDS cook strip: proteins on orders still showing on the Burger KDS (bumped there = gone)."""
     now=time.time(); now_ms=now*1000; st=_cook_state()
@@ -12898,7 +12905,7 @@ def _cook_strip_payload():
         n_open+=1; open_list.append({"id":oid,"name":name,"c":c})
         for k,n in c.items(): tot[k]=tot.get(k,0)+n
     chips=[{"key":k,"label":lab,"n":tot.get(k,0),"color":_COOK_COLOR[stn],"station":stn} for k,lab,stn in _COOK_CHIPS]
-    return {"chips":chips,"orders":n_open,"open":open_list,"ts":int(now_ms),"board_age_s":int(now-(_KDS_RAW.get("ts") or 0))}
+    return {"chips":chips,"scale":_cook_strip_scale(),"orders":n_open,"open":open_list,"ts":int(now_ms),"board_age_s":int(now-(_KDS_RAW.get("ts") or 0))}
 @app.route("/api/cook_bump",methods=["POST"])
 def api_cook_bump():
     """Called by the print catcher when the Burger KDS bumps an order (its bump slip reaches the Lenovo)."""
