@@ -12626,6 +12626,8 @@ def _fried_pieces(nm,var,mods,cfg):
     num=re.search(r'(\d+)',V)
     if tray and N in ("POPCORN CHICKEN","CHICKEN NUGGETS"):
         out.append(("popcorn" if "POPCORN" in N else "nugget",1,V.replace(" CATERING TRAY","").strip()+" tray"))
+    elif N=="TENDER BOX" and any(re.fullmatch(r'(\d+) TENDERS?',m) for m,_ in M):   # 11 Dec: new single-item box, 3/4/5/6 chosen
+        out.append(("tender",sum(int(m.split()[0])*q for m,q in M if re.fullmatch(r'(\d+) TENDERS?',m)),""))
     elif N in cfg["items"]:
         k,n=cfg["items"][N]; out.append((k,n,""))
     elif N=="FRIED CHICKEN":
@@ -12691,6 +12693,112 @@ def api_fried_board():
 @app.route("/api/fried_action",methods=["POST"])
 def api_fried_action():
     return _station_action("fried_board_state")
+# ---- Burger KDS cook strip (11 Dec 2026) ----
+_COOK_CHIPS = [  # order on the strip: (key, label, station)
+    ("beef", "BEEF", "grill"), ("slider", "SLIDER", "grill"), ("grilled", "GRILLED", "grill"),
+    ("pulled", "PULLED", "grill"), ("vegan", "VEGAN", "grill"), ("bacon", "BACON", "grill"),
+    ("tender", "TEND", "fryer"), ("thigh", "THIGH", "fryer"), ("wing", "WING", "fryer"),
+]
+
+# item name -> {kind: count} for ONE of the item, before add-ons
+_COOK_ITEMS = {
+    "BRUNO BURGER": {"beef": 1},
+    "CLASSIC CHEESE BURGER": {"beef": 1},
+    "DOUBLE BRUNO BURGER": {"beef": 2},
+    "BIG BRUNO BURGER": {"beef": 2, "bacon": 1},
+    "6 STAR BURGER": {"beef": 3, "bacon": 1},
+    "BRUNO SLIDER": {"slider": 1},
+    "SLIDER": {"slider": 1},
+    "KIDS SLIDER BOX": {"slider": 1},
+    "GRILLED CHICKEN BURGER": {"grilled": 1},
+    "GRAVY CHICKEN ROLL": {"pulled": 1},
+    "SLAW CHICKEN ROLL": {"pulled": 1},
+    "VEGAN BURGER": {"vegan": 1},
+    "FRIED CHICKEN BURGER": {"thigh": 1},
+    "BULLDOG CHICKEN SANDWICH": {"thigh": 1, "bacon": 1},
+    "4 CHICKEN TENDERS": {"tender": 4},
+    "2 TENDERS + CHIPS": {"tender": 2},
+    "TINY TENDERS PACK": {"tender": 2},
+    "6 HOT WINGS": {"wing": 6},
+}
+_COOK_ADDS = {"ADD BEEF PATTY": ("beef", 1), "ADD CHICKEN PATTY": ("thigh", 1), "ADD FRIED CHICKEN PATTY": ("thigh", 1),
+        "ADD VEGAN PATTY": ("vegan", 1), "ADD STREAKY BACON": ("bacon", 1), "ADD BACON": ("bacon", 1),
+        "REMOVE BACON": ("bacon", -1)}
+
+
+def _cook_norm(s):
+    return re.sub(r"\s+", " ", (s or "").upper()).strip()
+
+
+def _cook_line(name, variation, qty, mods):
+    """mods = [(name, qty)]; returns {kind: n} for the whole line (qty included)."""
+    N, V = _cook_norm(name), _cook_norm(variation)
+    M = [(_cook_norm(m), int(q or 1)) for m, q in mods]
+    one = {}
+
+    def add(k, n):
+        one[k] = one.get(k, 0) + n
+
+    pack = re.search(r"(\d+)", V)
+    if N == "$1 WING":
+        return {}                                            # hot-bar wings, not cooked to order
+    if N in _COOK_ITEMS:
+        for k, n in _COOK_ITEMS[N].items(): add(k, n)
+    elif N == "TENDER BOX":                                  # new single item: 3 unless 4/5/6 chosen
+        pick = [int(re.match(r"(\d+) TENDERS?$", m).group(1)) * q for m, q in M if re.match(r"(\d+) TENDERS?$", m)]
+        add("tender", sum(pick) if pick else 3)
+    elif re.fullmatch(r"(\d+) (?:TINY )?TENDERS?", N):        # old Tender Box combo parts, kids, specials
+        add("tender", int(N.split()[0]))
+    elif N == "WINGS" and pack:
+        add("wing", int(pack.group(1)))
+    elif N == "SLIDERS" and pack:                            # catering packs: filling chosen as modifier
+        size = int(pack.group(1))
+        beef = sum(q for m, q in M if m == "BEEF SLIDER"); chick = sum(q for m, q in M if m == "CHICKEN SLIDER")
+        if beef and chick:                                   # mixed pack: split evenly (beef gets the odd one)
+            add("slider", size - size // 2); add("thigh", size // 2)
+        elif chick: add("thigh", size)
+        else: add("slider", size)
+    for m, q in M:
+        a = re.fullmatch(r"ADD (\d+) TENDERS?", m)
+        if a: add("tender", int(a.group(1)) * q)
+        elif m in _COOK_ADDS:
+            k, n = _COOK_ADDS[m]; add(k, n * q)
+    if one.get("bacon", 0) < 0: one["bacon"] = 0
+    try: qn = int(float(qty or 1))
+    except (TypeError, ValueError): qn = 1
+    return {k: n * qn for k, n in one.items() if n > 0}
+
+
+def _cook_order(o):
+    tot = {}
+    for li in o.get("line_items") or []:
+        mods = [(m.get("name"), m.get("quantity") or 1) for m in li.get("modifiers") or [] if m.get("name")]
+        for k, n in _cook_line(li.get("name"), li.get("variation_name"), li.get("quantity"), mods).items():
+            tot[k] = tot.get(k, 0) + n
+    return tot
+
+_COOK_COLOR={"grill":"#F59E0B","fryer":"#60A5FA"}
+def _cook_strip_payload():
+    """Burger KDS cook strip: proteins still to cook across open orders (same open/closed rules as the fried board)."""
+    cfg=_fried_cfg(); now_ms=time.time()*1000
+    def lines_of(o):
+        out=[]
+        for i,li in enumerate(o.get("line_items") or []):
+            mods=[(m.get("name"),m.get("quantity") or 1) for m in li.get("modifiers") or [] if m.get("name")]
+            c=_cook_line(li.get("name"),li.get("variation_name"),li.get("quantity"),mods)
+            if c: out.append({"k":str(i),"c":c})
+        return out
+    p=_station_payload(cfg,_fryer_state("cook_strip_state"),lines_of)
+    tot={}
+    for t in p["open"]:
+        if t["due"] and t["due"]-now_ms>15*60000: continue          # pre-order more than 15 min away
+        for l in t["lines"]:
+            for k,n in l["c"].items(): tot[k]=tot.get(k,0)+n
+    chips=[{"key":k,"label":lab,"n":tot.get(k,0),"color":_COOK_COLOR[st],"station":st} for k,lab,st in _COOK_CHIPS]
+    return {"chips":chips,"orders":len(p["open"]),"ts":p["ts"],"board_age_s":p["board_age_s"]}
+@app.route("/api/cook_strip")
+def api_cook_strip():
+    return jsonify(_cook_strip_payload())
 @app.route("/fried")
 def fried_page():
     return Response(FRIED_PAGE,mimetype="text/html")
