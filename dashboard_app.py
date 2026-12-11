@@ -12778,24 +12778,58 @@ def _cook_order(o):
     return tot
 
 _COOK_COLOR={"grill":"#F59E0B","fryer":"#60A5FA"}
+_COOK_MAX_MIN=90                       # safety net: an order never stays on the strip longer than this
+def _cook_state():
+    st=db.setdefault("cook_strip_state",{}); st.setdefault("bumped",{}); return st
 def _cook_strip_payload():
-    """Burger KDS cook strip: proteins still to cook across open orders (same open/closed rules as the fried board)."""
-    cfg=_fried_cfg(); now_ms=time.time()*1000
-    def lines_of(o):
-        out=[]
-        for i,li in enumerate(o.get("line_items") or []):
+    """Burger KDS cook strip: proteins on orders still showing on the Burger KDS (bumped there = gone)."""
+    now=time.time(); now_ms=now*1000; st=_cook_state()
+    for k in [k for k,v in st["bumped"].items() if now-v>6*3600]: st["bumped"].pop(k,None)
+    pass_bumped={str(b.get("name","")).strip().lstrip('#').lower() for b in (KDS_SCREEN.get("bumped") or {}).values()}
+    hide={x.strip().lower() for x in (db.get("orders_hide_sources") or ["Payment Links"]) if str(x).strip()}
+    tot={}; n_open=0; open_list=[]
+    for o in (_KDS_RAW.get("orders") or []):
+        oid=o.get("id")
+        if not oid or oid in st["bumped"] or not o.get("fulfillments"): continue
+        src=((o.get("source") or {}).get("name") or "").strip()
+        if src.lower() in hide: continue
+        ff=[(f.get("state") or "").upper() for f in o.get("fulfillments") or []]
+        if ff and all(x in ("CANCELED","CANCELLED","FAILED") for x in ff): continue
+        created=_parse_dt(o.get("created_at"))
+        if not created: continue
+        due=None
+        for f in o.get("fulfillments") or []:
+            pd=f.get("pickup_details") or {}; dd=f.get("delivery_details") or {}
+            if (pd.get("schedule_type") or dd.get("schedule_type"))=="SCHEDULED":
+                d=_parse_dt(pd.get("pickup_at") or dd.get("deliver_at"))
+                if d and (due is None or d<due): due=d
+        start=(due.timestamp()-15*60) if due else created.timestamp()
+        if now<start or now-start>_COOK_MAX_MIN*60: continue          # pre-order not due yet / safety net
+        if src.lower()!="point of sale" and ff and all(x in ("COMPLETED","CANCELED","CANCELLED","FAILED") for x in ff): continue
+        tname=(o.get("ticket_name") or "").strip()
+        rec={}
+        for f in o.get("fulfillments") or []:
+            rec=rec or (f.get("pickup_details") or {}).get("recipient") or (f.get("delivery_details") or {}).get("recipient") or {}
+        name=(tname.lstrip('#') or rec.get("display_name") or "").strip()
+        if name and name.lower() in pass_bumped: continue              # safety net: already cleared at the Pass
+        c={}
+        for li in o.get("line_items") or []:
             mods=[(m.get("name"),m.get("quantity") or 1) for m in li.get("modifiers") or [] if m.get("name")]
-            c=_cook_line(li.get("name"),li.get("variation_name"),li.get("quantity"),mods)
-            if c: out.append({"k":str(i),"c":c})
-        return out
-    p=_station_payload(cfg,_fryer_state("cook_strip_state"),lines_of)
-    tot={}
-    for t in p["open"]:
-        if t["due"] and t["due"]-now_ms>15*60000: continue          # pre-order more than 15 min away
-        for l in t["lines"]:
-            for k,n in l["c"].items(): tot[k]=tot.get(k,0)+n
-    chips=[{"key":k,"label":lab,"n":tot.get(k,0),"color":_COOK_COLOR[st],"station":st} for k,lab,st in _COOK_CHIPS]
-    return {"chips":chips,"orders":len(p["open"]),"ts":p["ts"],"board_age_s":p["board_age_s"]}
+            for k,n in _cook_line(li.get("name"),li.get("variation_name"),li.get("quantity"),mods).items(): c[k]=c.get(k,0)+n
+        if not c: continue
+        n_open+=1; open_list.append({"id":oid,"name":name,"c":c})
+        for k,n in c.items(): tot[k]=tot.get(k,0)+n
+    chips=[{"key":k,"label":lab,"n":tot.get(k,0),"color":_COOK_COLOR[stn],"station":stn} for k,lab,stn in _COOK_CHIPS]
+    return {"chips":chips,"orders":n_open,"open":open_list,"ts":int(now_ms),"board_age_s":int(now-(_KDS_RAW.get("ts") or 0))}
+@app.route("/api/cook_bump",methods=["POST"])
+def api_cook_bump():
+    """Called by the print catcher when the Burger KDS bumps an order (its bump slip reaches the Lenovo)."""
+    if request.remote_addr not in ("127.0.0.1","::1"): return jsonify({"ok":False,"err":"local only"}),403
+    d=request.get_json(silent=True) or {}; oid=str(d.get("id") or "").strip()
+    if not oid: return jsonify({"ok":False,"err":"no id"}),400
+    with data_lock:
+        _cook_state()["bumped"][oid]=time.time(); save_data(db)
+    return jsonify({"ok":True,"id":oid})
 @app.route("/api/cook_strip")
 def api_cook_strip():
     return jsonify(_cook_strip_payload())
