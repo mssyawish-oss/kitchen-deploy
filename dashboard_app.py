@@ -12389,7 +12389,7 @@ async function load(force){
  try{const r=await fetch('/api/fryer_board',{cache:'no-store'});const d=await r.json();okAt=Date.now();
   const ids=new Set(d.open.map(t=>t.id));
   if(seen&&SOUND&&[...ids].some(i=>!seen.has(i)))beep();seen=ids;
-  const sig=JSON.stringify([d.open,d.done.map(t=>t.id)]);D=d;
+  const sig=JSON.stringify([d.open,d.done.map(t=>t.id),(d.totals||[]).map(t=>Math.floor((t.age||0)/60))]);D=d;
   if(force||sig!==lastSig){lastSig=sig;render()}
   const wb=document.getElementById('warnbar');
   if(d.board_age_s>60){wb.textContent='Orders feed delayed ('+d.board_age_s+'s)';wb.style.display='block'}
@@ -12618,7 +12618,11 @@ _FRIED_DEFAULTS={"kinds":["beef","slider","grilled","pulled","vegan","bacon","te
                           "TINY TENDERS PACK":["tender",2],"FRIED CHICKEN BURGER":["fillet",1],
                           "BULLDOG CHICKEN SANDWICH":["fillet",1],"FRIED CHICKEN FAMILY PACK":["chicken",9],
                           "6 HOT WINGS":["wing",6],"MINI BRUNOS NUGGET PACK":["nugget",6],"POPCORN CHICKEN":["popcorn",1]}}
-_FRIED_LABEL={"chicken":"piece","fillet":"thigh fillet","tender":"tender","wing":"wing","nugget":"nugget","popcorn":"popcorn"}
+_FRIED_LABEL={"chicken":"piece","fillet":"thigh fillet","tender":"tender","wing":"wing","nugget":"nugget","popcorn":"popcorn",
+              "beef":"beef patty","slider":"slider","grilled":"grilled chicken","pulled":"pulled chicken","vegan":"vegan patty","bacon":"bacon"}
+_FRIED_PLURAL={"beef patty":"beef patties","vegan patty":"vegan patties","grilled chicken":"grilled chicken","pulled chicken":"pulled chicken","bacon":"bacon"}
+def _fried_word(k,n):
+    w=_FRIED_LABEL.get(k,k); return (w if n==1 else _FRIED_PLURAL.get(w,w+"s")).upper()
 def _fried_cfg():
     c=dict(_FRIED_DEFAULTS); c.update(db.get("fried_board") or {}); return c
 def _fried_pieces(nm,var,mods,cfg):
@@ -12671,7 +12675,7 @@ def _fried_lines(o,cfg):
         per={}                                            # one figure per kind: TENDER BOX + ADD 1 TENDER = "4 TENDERS"
         for c in cook:
             if not c["tray"]: per[c["kind"]]=per.get(c["kind"],0)+c["n"]
-        say=", ".join(["%d %s%s"%(n,_FRIED_LABEL[k].upper(),"" if n==1 else "S") for k,n in per.items()]+
+        say=", ".join(["%d %s"%(n,_fried_word(k,n)) for k,n in per.items()]+
                       ["%d × %s"%(q,c["tray"].upper()) for c in cook if c["tray"]])
         if var.lower()=="regular": var=""
         out.append({"k":"%d"%i,"q":q,"n":nm,"v":var,"mods":[m for m,_ in mods],
