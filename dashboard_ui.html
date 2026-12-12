@@ -3697,6 +3697,26 @@ let serviceAlertsDismissed={},packdownShift='auto',packdownDueDismissed={},_rout
 let lastFired=(function(){try{const o=JSON.parse(localStorage.getItem('lastFired')||'{}')||{};
   const d=(new Date()).getFullYear()+'-'+((new Date()).getMonth()+1)+'-'+(new Date()).getDate();
   const out={};Object.keys(o).forEach(k=>{if(k.indexOf(d)>=0)out[k]=o[k];});return out;}catch(e){return {};}})();
+// Popups dismissed on ANY screen (13 Dec 2026). "Already shown" used to live only on each device, so a new
+// phone replayed everything the shop had already dismissed. The server keeps id -> when; a screen checks
+// here before popping. Not dismissed anywhere = still up elsewhere = shows here too.
+let _popAcks={},_popSynced=false;
+const _popT0=Date.now();
+function _popAckAge(id){const t=_popAcks[id];return t?Math.max(0,Date.now()-t):Infinity;}
+function _popAcked(id){return !!_popAcks[id];}
+function _popAck(ids){ids=(Array.isArray(ids)?ids:[ids]).filter(Boolean);if(!ids.length)return;
+  ids.forEach(i=>{_popAcks[i]=Date.now();});
+  fetch('/api/popup_ack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})}).catch(()=>{});}
+function _popSync(d){   // runs on every /temps, before anything can pop
+  if(Array.isArray(d.reminder_acks))window._remAcks=d.reminder_acks;
+  const a=d.popup_acks||{},now=Date.now();
+  Object.keys(a).forEach(k=>{_popAcks[k]=Math.max(_popAcks[k]||0,now-a[k]*1000);});
+  if(_popSynced)return;
+  _popSynced=true;
+  // 'almost ready' is a 10 s one-off: a screen that joins mid-cook has missed it, so don't replay it
+  Object.entries(d.states||{}).forEach(([p,st])=>{if(st&&st.status==='almost')_probeAlmostShown[p]=true;});
+  setTimeout(()=>{try{checkAllReminders();}catch(e){}},300);
+}
 function _markFired(k){lastFired[k]=true;try{localStorage.setItem('lastFired',JSON.stringify(lastFired));}catch(e){}}
 let activeAlarmId=null,dropTimes={bbq:70,fried:15},serverSettings={},lastDrop={bbq:null,fried:null};
 const DEFAULT_USE_BY=90;
@@ -4007,6 +4027,9 @@ function stopProbeAlarm(pid,snooze){
   _psnSet(m);
   _updateFlash();
 }
+// silenced from the alarm bar / Silence all: tell the server too, or a newly opened screen rings straight away
+function _probeHush(pid){stopProbeAlarm(pid);
+  if(!_applyingRemoteSilence)fetch('/ack_probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({probe_id:pid,mins:_PROBE_SNOOZE_MIN})}).catch(()=>{});}
 function _probeSnoozed(pid){const t=_psnMap()[pid];return !!t&&Date.now()<t;}
 function startProbeAlarm(pid,type){const key=type==='overdone'?'probeOverdone':'probeReady';if(!_acfg(key).enabled)return;if(_devPopMuted(key))return;_probeAlarms[pid]=type;probeToken[pid]++;const tok=probeToken[pid];const c=_acfg(key);const iv=c.interval||(type==='overdone'?1800:2800);const t0=Date.now();function loop(){if(probeToken[pid]!==tok)return;const cc=_acfg(key);if(cc.autostop&&(Date.now()-t0)>cc.autostop*60000){stopProbeAlarm(pid);return;}_alarmHit(key);setTimeout(()=>{if(probeToken[pid]===tok)loop();},iv);}setTimeout(loop,80);}
 
@@ -4035,12 +4058,14 @@ function _ovSnoozeCheck(){
   if(p.task){if(String(p.task).indexOf('__end:')===0)_endCheckPop(p.task.slice(6));else _taskDuePop(p.task);return;}   // checklist: only if still not ticked
   triggerAlarmKey(p.key||'service',p.title,p.sub);
 }
-function triggerAlarm(title,sub,action){return triggerAlarmKey('service',title,sub,action);}
+function triggerAlarm(title,sub,action,id){return triggerAlarmKey('service',title,sub,action,null,{id:id||''});}
 function triggerAlarmKey(key,title,sub,action,action2,opts){
   if(_devPopMuted(key))return;   // this screen opted out of this alarm entirely
   // Two INDEPENDENT Alarm Center switches per key: 'Popup' (the on-screen card + lock banner) and
   // 'Sound'. Both off = fully silent — an explicit choice, never a side effect.
   const cfg=_acfg(key);
+  if(!activeAlarmId)window._ovIds=[];                      // a popup can cover an earlier one: one tap dismisses them all
+  if(opts&&opts.id)(window._ovIds=window._ovIds||[]).push(opts.id);
   window._ovKey=key; window._ovKind=(key==='prepcarry'?'prepcarry':''); window._ovTask=(opts&&opts.task)||'';
   if(cfg.popup){
     activeAlarmId=Date.now();
@@ -4078,6 +4103,8 @@ function silenceAlarmLocal(){activeAlarmId=null;const ov=document.getElementById
 function silenceAlarm(){
   // NB: prepcarry is a must-answer popup — closing it any other way (Silence All, another screen's
   // broadcast) does NOT claim the day; only its two buttons do, so it comes back until one is tapped.
+  if(!_applyingRemoteSilence)_popAck(window._ovIds||[]);
+  window._ovIds=[];
   silenceAlarmLocal();_broadcastSilence(window._ovKey||'service');}
 // ── "Hand out now" order alarm ──
 // ── walk-in watch: a customer is at the counter and nobody is in the service area ──
@@ -4092,13 +4119,13 @@ function _probeChargeOut(){const st=window._rfxState||{};return Object.keys(st).
 function _probeChargeSync(){
   const out=_probeChargeOut();
   if(!out.length){_pcAckSet=new Set();if(_pcAlarm){_pcAlarm=false;_updateFlash();}return;}
-  const acked=(Date.now()-_pcAckAt)<600000&&out.every(p=>_pcAckSet.has(p));
+  const acked=((Date.now()-_pcAckAt)<600000&&out.every(p=>_pcAckSet.has(p)))||out.every(p=>_popAckAge('pc-'+p)<600000);
   if(acked){if(_pcAlarm){_pcAlarm=false;_updateFlash();}return;}
   if(_pcAlarm||!_acfg('probecharge').enabled||_devPopMuted('probecharge'))return;
   _pcAlarm=true;const t0=Date.now();
   (function b(){if(!_pcAlarm)return;const c=_acfg('probecharge');if(c.autostop&&(Date.now()-t0)>c.autostop*60000){_pcAlarm=false;_updateFlash();return;}_alarmHit('probecharge');setTimeout(()=>{if(_pcAlarm)b();},c.interval);})();
   _updateFlash();}
-function ackProbeCharge(){_pcAckAt=Date.now();_pcAckSet=new Set(_probeChargeOut());_pcAlarm=false;_updateFlash();}
+function ackProbeCharge(){if(!_applyingRemoteSilence)_popAck(_probeChargeOut().map(p=>'pc-'+p));_pcAckAt=Date.now();_pcAckSet=new Set(_probeChargeOut());_pcAlarm=false;_updateFlash();}
 // ---- outside-tables abandoned-food watch (server detects; screen follows, same alarm path as probes) ----
 let _tablesAlarm=false;
 function startTablesAlarm(){if(!_acfg('tables').enabled)return;if(_tablesAlarm)return;_tablesAlarm=true;const t0=Date.now();
@@ -4951,7 +4978,7 @@ function _activeAlarmDetails(){
 // would kill every cooked probe at once and lose the cue on the others.
 function _abSilence(key,pid){
   if(pid!==null&&pid!==undefined&&typeof stopProbeAlarm==='function'){
-    stopProbeAlarm(parseInt(pid));
+    _probeHush(parseInt(pid));
     if(typeof _broadcastSilence==='function')_broadcastSilence(key);
   }else if(typeof silenceOneAlarm==='function')silenceOneAlarm(key);
   renderAlarmBar();
@@ -4970,7 +4997,7 @@ function _updateFlash(){renderAlarmBar();const el=document.getElementById('alarm
   const ov=document.getElementById('alarm-overlay');
   if(ov&&ov.classList.contains('active')){el.classList.remove('on');return;}   // full alarm modal up → no screen-edge flashing, the card glow is the cue
   const ks=_activeAlarmKeys();let col=null;for(const k of _ALARM_ORDER){if(ks.has(k)){const c=_acfg(k);if(c.flash){col=c.color;break;}}}if(col){el.style.setProperty('--af-col',col);el.classList.add('on');}else{el.classList.remove('on');}}
-function silenceOneAlarm(key){if(key==='probeReady'||key==='probeOverdone'||key==='probeAlmost'){Object.keys(_probeAlarms).forEach(p=>{const kk=_probeAlarms[p]==='overdone'?'probeOverdone':'probeReady';if(kk===key)stopProbeAlarm(parseInt(p));});}
+function silenceOneAlarm(key){if(key==='probeReady'||key==='probeOverdone'||key==='probeAlmost'){Object.keys(_probeAlarms).forEach(p=>{const kk=_probeAlarms[p]==='overdone'?'probeOverdone':'probeReady';if(kk===key)_probeHush(parseInt(p));});}
   else if(key==='service'){if(typeof silenceAlarm==='function')silenceAlarm();}
   else if(key==='walkin'){if(typeof ackWalkin==='function')ackWalkin();}
   else if(key==='probecharge'){if(typeof ackProbeCharge==='function')ackProbeCharge();}
@@ -4989,7 +5016,7 @@ function _alarmLabel(k){if(k==='service')return 'Reminders — tasks / prep / or
 // ── cross-screen silence: silencing on one dashboard silences them all ──
 let _silenceSeen=0,_silenceSynced=false,_applyingRemoteSilence=false;
 window._remAcks=[];
-function _ackedToday(key){return (window._remAcks||[]).indexOf(key)>=0;}
+function _ackedToday(key){return (window._remAcks||[]).indexOf(key)>=0||_popAcked(key);}
 function _ackReminder(key,label){
   _markFired(key);
   if(!window._remAcks)window._remAcks=[];
@@ -5014,7 +5041,7 @@ function _applyRemoteSilence(list){
 }
 function silenceAll(){const active=[];Object.keys(alarms).forEach(k=>{if(alarms[k]){active.push(_alarmLabel(k));alarms[k]=false;if(k==='prod-off')_prodOffMuteAll();}});
   /* Silence-all must mute products-off until tomorrow even if we hit it between beeps (alarms['prod-off'] momentarily false) — otherwise the next /temps poll re-rings it. Idempotent: no-op when nothing is off. */
-  if(typeof _prodOffList!=='undefined'&&_prodOffList.length){_prodOffMuteAll();if(typeof stopAlarm==='function')stopAlarm('prod-off');if(active.indexOf(_alarmLabel('prod-off'))<0)active.push(_alarmLabel('prod-off'));}if(activeAlarmId){active.push(_alarmLabel('service'));silenceAlarm();}if(window._rotStopAlarm){active.push(_alarmLabel('rot-stopped'));window._rotStopAlarm=false;window._rotStopAcked=true;}Object.keys(_probeAlarms).forEach(p=>{active.push('Probe '+p+' '+_probeAlarms[p]);stopProbeAlarm(parseInt(p));});if(typeof _tablesAlarm!=='undefined'&&_tablesAlarm){active.push('Food left on an outside table');if(typeof ackTables==='function')ackTables();}if(typeof _intablesAlarm!=='undefined'&&_intablesAlarm){active.push('Food left on an inside table');if(typeof ackIntables==='function')ackIntables();}if(typeof _frontdoorAlarm!=='undefined'&&_frontdoorAlarm){active.push('Customer at the front door');if(typeof ackFrontdoor==='function')ackFrontdoor();}if(typeof _ovenAlarm!=='undefined'&&_ovenAlarm){active.push('Oven step — load the next tray');stopOvenAlarm();window._ovenMutedSince=(document.getElementById('oven-tile')||{})._since||0;}_updateFlash();_toast(active.length?('Silenced: '+active.join(' · ')):'No alarm was sounding');_broadcastSilence();}
+  if(typeof _prodOffList!=='undefined'&&_prodOffList.length){_prodOffMuteAll();if(typeof stopAlarm==='function')stopAlarm('prod-off');if(active.indexOf(_alarmLabel('prod-off'))<0)active.push(_alarmLabel('prod-off'));}if(activeAlarmId){active.push(_alarmLabel('service'));silenceAlarm();}if(window._rotStopAlarm){active.push(_alarmLabel('rot-stopped'));window._rotStopAlarm=false;window._rotStopAcked=true;}Object.keys(_probeAlarms).forEach(p=>{active.push('Probe '+p+' '+_probeAlarms[p]);_probeHush(parseInt(p));});if(typeof _tablesAlarm!=='undefined'&&_tablesAlarm){active.push('Food left on an outside table');if(typeof ackTables==='function')ackTables();}if(typeof _intablesAlarm!=='undefined'&&_intablesAlarm){active.push('Food left on an inside table');if(typeof ackIntables==='function')ackIntables();}if(typeof _frontdoorAlarm!=='undefined'&&_frontdoorAlarm){active.push('Customer at the front door');if(typeof ackFrontdoor==='function')ackFrontdoor();}if(typeof _ovenAlarm!=='undefined'&&_ovenAlarm){active.push('Oven step — load the next tray');stopOvenAlarm();window._ovenMutedSince=(document.getElementById('oven-tile')||{})._since||0;}_updateFlash();_toast(active.length?('Silenced: '+active.join(' · ')):'No alarm was sounding');_broadcastSilence();}
 // ══ COMP VOUCHERS ══════════════════════════════════════════════════════════════════════════════
 // Gated behind its own access code (default 1989) — separate from staff PINs, so it stays off-limits
 // to floor staff. Once inside, issuing a voucher still needs the staff member's OWN PIN, which is
@@ -5751,7 +5778,7 @@ function _battCheck(){
     const v=b[pid];
     if(typeof v!=='number'||!isFinite(v)||v>_BATT_LOW)return;
     if(!_probeSending(pid))return;
-    if(seen[pid]===today)return;
+    if(seen[pid]===today||Object.keys(_popAcks).some(k=>k.indexOf('batt-'+pid+'-')===0&&_popAckAge(k)<86400000))return;
     seen[pid]=today;
     const nm=((probeData[pid]||{}).name||'').trim()||('Probe '+pid);
     if(typeof _toast==='function')_toast(nm+' battery '+Math.round(v)+'% — swap or charge it');
@@ -5763,12 +5790,12 @@ function _battCheck(){
 let _loadWarnOff='';
 function _loadWarnCheck(msg){   // data was restored from a backup after damage: tap to dismiss on this screen
   let el=document.getElementById('load-warn');
-  if(!msg||msg===_loadWarnOff){if(el)el.remove();return;}
+  if(!msg||msg===_loadWarnOff||_popAcked(('warn-'+msg).slice(0,120))){if(el)el.remove();return;}
   if(el)return;
   el=document.createElement('div');el.id='load-warn';
   el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:625;background:#92400e;color:#fff;font-size:var(--fs-md);font-weight:700;padding:10px 14px;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.5);';
   el.textContent='\u26A0 '+msg+' (tap to close)';
-  el.onclick=function(){_loadWarnOff=msg;el.remove();};
+  el.onclick=function(){_loadWarnOff=msg;_popAck(('warn-'+msg).slice(0,120));el.remove();};
   document.body.appendChild(el);
 }
 function _saveErrCheck(err){
@@ -5934,8 +5961,8 @@ function renderProbes(){
       // why the other dash re-rang after syncing the silence. If it's snoozed, leave the snooze alone.
       const _snz=_probeSnoozed(pidN);
       if(status==='almost'){if(!_snz&&!_probeAlmostShown[pidN]){stopProbeAlarm(pidN,false);if(_acfg('probeAlmost').enabled)_alarmHit('probeAlmost');}}
-      if(status==='ready'){if(!_snz){stopProbeAlarm(pidN,false);startProbeAlarm(pidN,'ready');}if(!_devPopMuted('probeReady'))showLockBanner('&#10003; Probe '+pidN+' READY',p.name||('Probe '+pidN));}
-      if(status==='overdone'){if(!_snz){stopProbeAlarm(pidN,false);startProbeAlarm(pidN,'overdone');}if(!_devPopMuted('probeOverdone'))showLockBanner('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Probe '+pidN+' OVERDONE',p.name||('Probe '+pidN));}
+      if(status==='ready'){if(!_snz){stopProbeAlarm(pidN,false);startProbeAlarm(pidN,'ready');}if(!_snz&&!_devPopMuted('probeReady'))showLockBanner('&#10003; Probe '+pidN+' READY',p.name||('Probe '+pidN));}
+      if(status==='overdone'){if(!_snz){stopProbeAlarm(pidN,false);startProbeAlarm(pidN,'overdone');}if(!_snz&&!_devPopMuted('probeOverdone'))showLockBanner('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Probe '+pidN+' OVERDONE',p.name||('Probe '+pidN));}
       if(status==='idle'||status==='standby'){stopProbeAlarm(pidN,false);delete _probeAlmostShown[pidN];}   // genuinely pulled → clear the snooze too, next cook may say 'almost' again
       delete _probePopDismissed[pidN];   // status changed → allow the popup to show again
       if(status==='ready'||status==='overdone')_paint();   // force the Silence button to appear without needing a tap
@@ -6410,6 +6437,7 @@ async function pollTemps(){try{const r=await fetch('/temps'),d=await r.json();
   // (iPad, wall) picks up new code without a manual refresh. Bust the cache so it really re-fetches.
   if(d.ui_ver){if(window._uiVer==null)window._uiVer=d.ui_ver;else if(d.ui_ver!==window._uiVer)window._srvRestarted=true;}
   if(window._srvRestarted&&!_uiBusy()){try{location.reload(true);}catch(e){location.reload();}return;}
+  _popSync(d);
   _applyRemoteSilence(d.alarm_silences!==undefined?d.alarm_silences:d.alarm_silence_ts);document.getElementById('ble-dot').className='status-dot '+(d.connected?'connected':'scanning');Object.entries(d.probes).forEach(([pid,temp])=>{probeData[parseInt(pid)].temp=temp;});window._rfxSensors=d.rfx_sensors||{};window._rfxBattery=d.rfx_battery||{};window._rfxAge=d.rfx_age||{};window._rfxCharging=d.rfx_charging||{};window._rfxState=d.rfx_state||{};window._rfxDock=d.rfx_dock||{};try{_probeChargeSync();}catch(e){}try{_probeBattMorningCheck();}catch(e){}window._probeEta=d.eta||{};
 // Independent of the long render chain below: these used to sit INSIDE it, so one throw anywhere
 // killed every later call — including the walk-in indicator — inside a silent catch.
@@ -6578,14 +6606,14 @@ function _o2Put(k,c){if(c&&c.qty)_o2Cart[k]={qty:c.qty,uom:c.uom};else{delete _o
 function _o2ClearSup(sid){Object.keys(_o2Cart).forEach(k=>{if(k.split('|')[0]===sid)delete _o2Cart[k];});_o2Post({sid:sid,clear:1});}
 // an order left unsent for 30+ minutes pops a warning (again every 30 min until sent or cleared); started-time is shared
 function _o2CartTick(){_o2Sync(function(){let Z={};try{Z=JSON.parse(localStorage.getItem('o2snooze')||'{}')||{};}catch(e){}
-  const now=Date.now();const due=Object.keys(_o2Srv).filter(sid=>{const e=_o2Srv[sid]||{};return e.t&&now-e.t>=30*60000&&now>=(Z[sid]||0);});if(!due.length)return;
+  const now=Date.now();const due=Object.keys(_o2Srv).filter(sid=>{const e=_o2Srv[sid]||{};return e.t&&now-e.t>=30*60000&&now>=(Z[sid]||0)&&_popAckAge('o2cart-'+sid)>=30*60000;});if(!due.length)return;
   const box=document.getElementById('app-confirm');if(box&&box.style.display==='flex')return;
   _o2Load(function(){const sid=due[0];const e=_o2Srv[sid];if(!e)return;
     const sup=(_o2Cat.suppliers||[]).find(x=>x.id===sid);const n=Object.keys(e.items||{}).filter(k=>(e.items[k]||{}).qty).length;if(!sup||!n)return;
     Z[sid]=now+30*60000;try{localStorage.setItem('o2snooze',JSON.stringify(Z));}catch(x){}
     const st=_t12(new Date(e.t));
-    _dlg({title:'ORDER NOT SENT — '+sup.name,body:n+' item'+(n>1?'s':'')+' in the order since '+st+'. It has not been sent yet.',yesLabel:'Open order',noLabel:'Later',danger:false,
-      onYes:function(){try{navTo('stock');}catch(x){}setTimeout(function(){try{_o2Open(sid);}catch(x){}},400);}});
+    _dlg({title:'ORDER NOT SENT — '+sup.name,body:n+' item'+(n>1?'s':'')+' in the order since '+st+'. It has not been sent yet.',yesLabel:'Open order',noLabel:'Later',danger:false,onNo:function(){_popAck('o2cart-'+sid);},
+      onYes:function(){_popAck('o2cart-'+sid);try{navTo('stock');}catch(x){}setTimeout(function(){try{_o2Open(sid);}catch(x){}},400);}});
   });});}
 setTimeout(function(){_o2CartTick();setInterval(_o2CartTick,60000);},30000);
 // while the ordering screen is showing, pick up other screens' changes every 5 s
@@ -6624,9 +6652,10 @@ function _o2RemindTick(){
         if(hm>t.replace(/^(\d\d):(\d\d)$/,function(m,h,mi){const x=+h*60+(+mi)+90;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');}))return;   // too late for this slot (screen was off)
         fetch('/api/order_log?supplier_id='+encodeURIComponent(s.id)).then(x=>x.json()).then(function(d){
           if(((d&&d.orders)||[]).some(o=>o.date===ds))return;   // already ordered today
+          if(_popAcked(k))return;                               // dismissed on another screen
           triggerAlarmKey('orderdue','ORDER '+s.name,'Place the order by '+(r.by||s.cutoff||'the cut-off'),
             {label:'ORDER ALREADY PLACED',fn:function(){_o2MarkPlaced(s);}},
-            {label:'ORDER TODAY',fn:function(){silenceAlarm();try{navTo('stock');}catch(e){}setTimeout(function(){try{_o2Open(s.id);}catch(e){}},400);}});
+            {label:'ORDER TODAY',fn:function(){silenceAlarm();try{navTo('stock');}catch(e){}setTimeout(function(){try{_o2Open(s.id);}catch(e){}},400);}},{id:k});
         }).catch(function(){});
       });
     });
@@ -7882,10 +7911,10 @@ const _PD_END={day:'15:45',night:'21:10',kitchen:'22:00'};   // day shift ends 4
 // one-off "this list is already done today" (owner, 11 Nov 2026): appData.pd_skip_day={'YYYY-MM-DD':['day']} — no reminders, no end alarm
 function _pdSkipToday(shift){const s=(appData.pd_skip_day||{})[_prepToday()];return Array.isArray(s)&&s.includes(shift);}
 function _pdOpen(shift){const ch=appData.packdown_checks||{};return (appData.packdown_tasks||[]).filter(t=>(t.shift||'day')===shift&&!t.notbusy&&_taskActiveToday(t)&&!(ch[t.id]||{}).done);}
-function _endCheckPop(shift){
+function _endCheckPop(shift,id){
   if(!_pdOpen(shift).length)return;
   try{if(window.fully&&typeof fully.turnScreenOn==='function')fully.turnScreenOn();}catch(e){}   // wake a sleeping tablet (Fully Kiosk)
-  triggerAlarmKey('checklist','Jobs not done','',null,null,{task:'__end:'+shift});
+  triggerAlarmKey('checklist','Jobs not done','',null,null,{task:'__end:'+shift,id:id||''});
   _endCheckRender(shift);
 }
 function _endCheckRender(shift){
@@ -8987,16 +9016,16 @@ function _probeBattMorningCheck(){
     var seen={}; try{seen=JSON.parse(localStorage.getItem('probeBattLowDay')||'{}');}catch(e){}
     window._battLowSeen=window._battLowSeen||{};
     var names={1:'Pink',2:'Green',3:'Red',4:'Yellow'};
-    var low=[];
+    var low=[],ids=[];
     for(var pid=1; pid<=4; pid++){ var pct=b[pid];
       if(typeof pct!=='number' || pct>25 || !_probeSending(pid)) continue;
-      if(seen[pid]===today || window._battLowSeen[pid]===today) continue;
-      seen[pid]=today; window._battLowSeen[pid]=today; low.push(names[pid]+' ('+pct+'%)'); }
+      if(seen[pid]===today || window._battLowSeen[pid]===today || _popAcked('batt-'+pid+'-'+today)) continue;
+      seen[pid]=today; window._battLowSeen[pid]=today; ids.push('batt-'+pid+'-'+today); low.push(names[pid]+' ('+pct+'%)'); }
     if(!low.length) return;
     try{localStorage.setItem('probeBattLowDay',JSON.stringify(seen));}catch(e){}
     _dlg({title:'\u26A0 Probe battery low',   // plain text: _dlg uses textContent
       body:low.join(', ')+' is in use with a low battery. Swap it for a charged probe.',
-      cancel:false, yesLabel:'OK'});
+      cancel:false, yesLabel:'OK', onYes:function(){_popAck(ids);}});
   }catch(e){}
 }
 function _dlg(opts){
@@ -9642,9 +9671,9 @@ function _cpUnmark(){if(!_cpSel)return;const id=_cpSel.id;_askConfirm('Remove th
 // Catering order alarm (Marcel 20 Nov 2026): keeps sounding until someone taps Got it (or Silence on the chip).
 // The server decides WHEN (today's orders at once, earlier bookings 10:20am on the day) and prints + pings the phone.
 let _caterAlarm=false;const _caterSilenced={};
-function _caterSilence(){(_ordersData.alerts||[]).forEach(a=>{if(a.cater_alert)_caterSilenced[a.ack||a.id]=true;});_caterAlarm=false;_updateFlash();}
+function _caterSilence(){(_ordersData.alerts||[]).forEach(a=>{if(a.cater_alert){_caterSilenced[a.ack||a.id]=true;if(!_applyingRemoteSilence)_popAck('cater-'+(a.ack||a.id));}});_caterAlarm=false;_updateFlash();}
 function _caterAlarmTick(alerts){
-  const on=alerts.some(a=>a.cater_alert&&!_caterSilenced[a.ack||a.id]);
+  const on=alerts.some(a=>a.cater_alert&&!_caterSilenced[a.ack||a.id]&&!_popAcked('cater-'+(a.ack||a.id)));
   if(!on){if(_caterAlarm){_caterAlarm=false;_updateFlash();}return;}
   if(_caterAlarm||!_acfg('catering').enabled||_devPopMuted('catering'))return;
   _caterAlarm=true;
@@ -10408,6 +10437,7 @@ function _prepCarryDo(){
   _toast&&_toast(un.length+' prep item'+(un.length>1?'s':'')+' moved to tomorrow');
 }
 function checkAllReminders(){
+  if(!_popSynced&&Date.now()-_popT0<20000)return;               // wait to hear what was already dismissed elsewhere
   const now=nowHHMM(),todayDay=(new Date().getDay()+6)%7,dateKey=todayDateStr();
   try{_ovSnoozeCheck();}catch(e){}                              // snoozed popups come back here
   try{  // announce this screen once so every other dash can pick it in the Alarm Center
@@ -10438,7 +10468,7 @@ function checkAllReminders(){
     const days=sup.remind_days||[];if(days.length>0&&!days.includes(todayDay))return;
     const key='sup-'+sup.id+'-'+dateKey;if(lastFired[key]||_ackedToday(key))return;_markFired(key);
     triggerAlarm('ORDER REMINDER','Time to place your order with '+sup.name+'!',
-      {label:'\u2713 ORDERED \u2014 DONE FOR TODAY',fn:(function(k,n){return function(){_ackReminder(k,n+' order');};})(key,sup.name)});
+      {label:'\u2713 ORDERED \u2014 DONE FOR TODAY',fn:(function(k,n){return function(){_ackReminder(k,n+' order');};})(key,sup.name)},key);
     document.getElementById('stock-badge').classList.add('show');
     document.querySelector('.nav-btn[data-page="stock"]')?.classList.add('alarming');
     // NOTE: the reminder EMAIL is sent by the server (once per supplier per day) — see reminder_loop in
@@ -10451,16 +10481,16 @@ function checkAllReminders(){
     if(!_dueWithin(sup.delivery_time||'09:00',now,_REMIND_GRACE))return;
     const key='del-'+sup.id+'-'+dateKey;if(lastFired[key]||_ackedToday(key))return;_markFired(key);
     triggerAlarm('DELIVERY \u2014 PUT STOCK AWAY',sup.name+' delivery is due \u2014 check it in and put the stock away.',
-      {label:'\u2713 PUT AWAY \u2014 DONE',fn:(function(k,n){return function(){_ackReminder(k,n+' delivery');};})(key,sup.name)});
+      {label:'\u2713 PUT AWAY \u2014 DONE',fn:(function(k,n){return function(){_ackReminder(k,n+' delivery');};})(key,sup.name)},key);
   });}catch(e){}
   try{(appData.service_alerts||[]).forEach(a=>{
     if(!_taskActiveToday(a))return;   // daily / weekly / fortnightly / specific dates
     if((appData.service_done||{})[a.id]&&appData.service_done[a.id].done){delete _routineNag[a.id];return;}
     if(now<(_hhmm(a.time)||a.time))return;             // not due yet
-    const nowMs=Date.now(),last=_routineNag[a.id]||0;
+    const nowMs=Date.now(),last=Math.max(_routineNag[a.id]||0,_popAcks['nag-'+a.id]||0);
     if(nowMs-last<15*60*1000)return;  // alarm at due time, then re-alarm every 15 min until it's ticked off
     _routineNag[a.id]=nowMs;
-    triggerAlarmKey('preptasks',((a.icon&&a.icon.indexOf('<')<0)?(a.icon+' '):'')+a.name,a.detail||'');   // daily tasks are kitchen business
+    triggerAlarmKey('preptasks',((a.icon&&a.icon.indexOf('<')<0)?(a.icon+' '):'')+a.name,a.detail||'',null,null,{id:'nag-'+a.id});   // daily tasks are kitchen business
     document.getElementById('service-badge')?.classList.add('show');
     document.getElementById('nav-service-btn')?.classList.add('alarming');
   });}catch(e){}
@@ -10480,14 +10510,14 @@ function checkAllReminders(){
     const e=_PD_END[sh];if(!e||_pdSkipToday(sh)||!_dueWithin(e,now,_REMIND_GRACE))return;
     const key='pdend-'+sh+'-'+dateKey;if(lastFired[key]||_ackedToday(key))return;
     if(!_pdOpen(sh).length)return;
-    _markFired(key);_endCheckPop(sh);
+    _markFired(key);_endCheckPop(sh,key);
   });}catch(e){}
   try{(appData.quiet_jobs||[]).forEach(j=>{
     if(!j.remind_time||!_dueWithin(j.remind_time,now,_REMIND_GRACE))return;
     const days=j.days||[];if(days.length>0&&!days.includes(todayDay))return;
     if((appData.jobs_done||{})[j.id])return;
     const key='job-'+j.id+'-'+dateKey;if(lastFired[key]||_ackedToday(key))return;_markFired(key);
-    triggerAlarm('JOB REMINDER',j.text+(j.area?' ('+j.area+')':''));
+    triggerAlarm('JOB REMINDER',j.text+(j.area?' ('+j.area+')':''),null,key);
     document.getElementById('jobs-badge')?.classList.add('show');
     document.querySelector('.nav-btn[data-page="jobs"]')?.classList.add('alarming');
   });}catch(e){}
@@ -10504,14 +10534,14 @@ function checkAllReminders(){
       if(doneMap[iid]){delete _routineNag['prep_'+iid];return;}
       if(p.recur){                                   // routine-style nag
         if(now<(_hhmm(p.remind)||p.remind))return;
-        const nowMs=Date.now(),last=_routineNag['prep_'+iid]||0;
+        const nowMs=Date.now(),last=Math.max(_routineNag['prep_'+iid]||0,_popAcks['nag-prep_'+iid]||0);
         if(nowMs-last<15*60*1000)return;
         _routineNag['prep_'+iid]=nowMs;
       }else{                                          // one-off: fire once, catching up if the minute was missed
         if(!_dueWithin(p.remind,now,_REMIND_GRACE))return;
         const key='prep-'+iid+'-'+dateKey;if(lastFired[key]||_ackedToday(key))return;_markFired(key);
       }
-      triggerAlarmKey(p.loud?'prepimportant':'preptasks','PREP DUE',p.name+(p.detail?(' — '+p.detail):''));   // ticked 'Play a sound' = its own alarm (sound on)
+      triggerAlarmKey(p.loud?'prepimportant':'preptasks','PREP DUE',p.name+(p.detail?(' — '+p.detail):''),null,null,{id:p.recur?('nag-prep_'+iid):('prep-'+iid+'-'+dateKey)});   // ticked 'Play a sound' = its own alarm (sound on)
       document.getElementById('jobs-badge')?.classList.add('show');
       document.querySelector('.nav-btn[data-page="jobs"]')?.classList.add('alarming');
     });

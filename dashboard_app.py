@@ -10837,7 +10837,7 @@ def temps():
                 # KEEP the temp visible (old code blanked it, which hid working probes) and just flag it.
                 item["status"]="standby"
             s[k]=item
-    return Response(json.dumps({"probes":t,"states":s,"eta":{p:_probe_eta(p) for p in probe_state},"names":probe_names,"status":_probe_link()["message"],"connected":_probe_link()["connected"],"settings":settings,"timer_triggers":dict(timer_triggers),"timers":timers_snapshot(),"batch_log":batch_day_log(),"reminder_acks":_reminder_acks_today(),"wait":{"orders":[],"alarm":False,"enabled":False},"drop_times":{"bbq":avg_cook_time("bbq",settings["bbq_drop_minutes"]),"fried":avg_cook_time("fried",settings["fried_drop_minutes"])},"rot":rot_state(),"fry":fry_state(),"alarm_silence_ts":ALARM_SILENCE_TS,"alarm_silences":list(ALARM_SILENCES),"boot":SERVER_BOOT_ID,"ui_ver":_ui_ver(),"rfx_saver":_rfx_saver(),"rfx_sensors":(dict(RFX_SENSORS) if _probe_source()=="rfx" else {}),
+    return Response(json.dumps({"probes":t,"states":s,"eta":{p:_probe_eta(p) for p in probe_state},"names":probe_names,"status":_probe_link()["message"],"connected":_probe_link()["connected"],"settings":settings,"timer_triggers":dict(timer_triggers),"timers":timers_snapshot(),"batch_log":batch_day_log(),"reminder_acks":_reminder_acks_today(),"popup_acks":_popup_acks(),"wait":{"orders":[],"alarm":False,"enabled":False},"drop_times":{"bbq":avg_cook_time("bbq",settings["bbq_drop_minutes"]),"fried":avg_cook_time("fried",settings["fried_drop_minutes"])},"rot":rot_state(),"fry":fry_state(),"alarm_silence_ts":ALARM_SILENCE_TS,"alarm_silences":list(ALARM_SILENCES),"boot":SERVER_BOOT_ID,"ui_ver":_ui_ver(),"rfx_saver":_rfx_saver(),"rfx_sensors":(dict(RFX_SENSORS) if _probe_source()=="rfx" else {}),
 "rfx_battery":(dict(RFX_BATTERY) if _probe_source()=="rfx" else {}),
 "rfx_age":({p:int(_now-ts) for p,ts in RFX_SEEN.items()} if _probe_source()=="rfx" else {}),
 "rfx_charging":({p:True for p,c in RFX_CHARGING.items() if c} if _probe_source()=="rfx" else {}),
@@ -11015,7 +11015,7 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
 # Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
 # ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
 # screen that still holds an old copy can't post it back over the server's newer one.
-_DATA_SKIP=frozenset(("books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log",
+_DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
             "cook_guide","cater_manual","order_cart"))
@@ -14109,6 +14109,23 @@ def api_roster_send():
 def _reminder_acks_today():
     day=time.strftime("%Y-%m-%d")
     return [k for k,v in (db.get("reminder_ack") or {}).items() if v==day]
+
+def _popup_acks():
+    """id -> seconds since it was dismissed (last 36 h). Ages, not times, so a wrong tablet clock doesn't matter."""
+    now=time.time()
+    return {k:int(max(0,now-t)) for k,t in list((db.get("popup_ack") or {}).items()) if now-t<129600}
+
+@app.route("/api/popup_ack",methods=["POST"])
+def api_popup_ack():
+    """A popup was dismissed on some screen: remember it so a newly opened device doesn't replay it."""
+    ids=(request.get_json(silent=True) or {}).get("ids")
+    ids=[str(i)[:120] for i in ids if i][:40] if isinstance(ids,list) else []
+    if not ids: return jsonify({"ok":False,"error":"no ids"})
+    now=time.time()
+    with data_lock:
+        acks={k:t for k,t in (db.get("popup_ack") or {}).items() if now-t<129600}
+        acks.update({i:now for i in ids}); db["popup_ack"]=acks; save_data(db)
+    return jsonify({"ok":True})
 
 @app.route("/api/reminder_ack",methods=["POST"])
 def api_reminder_ack():
