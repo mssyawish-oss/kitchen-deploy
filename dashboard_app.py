@@ -1867,7 +1867,7 @@ def _kds_fetch(cfg):
             if (nm+"|"+var) in bm: birds+=q*bm[nm+"|"+var]
             if "CATER" in (nm+" "+var).upper() or li.get("catalog_object_id") in _cv: cater=True
             mods=[m.get("name") for m in (li.get("modifiers") or []) if m.get("name")]
-            it={"n":nm+((" "+var) if (var and var.lower()!="regular") else ""),"q":q}
+            it=_ord_names({"n":nm+((" "+var) if (var and var.lower()!="regular") else ""),"q":q},li,nm,var)
             if mods: it["mods"]=mods
             note=(li.get("note") or "").strip()
             if note: it["note"]=note
@@ -1906,6 +1906,15 @@ def _ord_paid(o,total=None):
         else: owe=0.0 if (o.get("tenders") or (o.get("state") or "").upper()=="COMPLETED") else float(total)
     except (TypeError,ValueError): owe=0.0
     return (owe<=0.004, round(max(owe,0.0),2))
+def _ord_names(it,li,nm,var):
+    """Order item lines like Square: b = name alone, v = size on its own line, k = the short kitchen name. n stays as it was."""
+    if var and var.lower()!="regular": it["b"]=nm; it["v"]=var
+    try:
+        _ck_kitchen_name(li); vid=li.get("catalog_object_id") or ""      # keeps the kitchen-name list fresh
+        k=_CK_KN["map"].get(vid) or CK_KITCHEN_FALLBACK.get(vid)
+        if k and k.strip().upper()!=nm.upper(): it["k"]=k.strip()
+    except Exception: pass
+    return it
 def _ord_items(o):
     """Item list in the board's shape ({n,q,mods?,note?}) + item count, for any raw Square order."""
     items=[]; n=0
@@ -1916,7 +1925,7 @@ def _ord_items(o):
         try: q=int(float(li.get("quantity") or 1))
         except (TypeError,ValueError): q=1
         n+=q
-        it={"n":nm+((" "+var) if (var and var.lower()!="regular") else ""),"q":q}
+        it=_ord_names({"n":nm+((" "+var) if (var and var.lower()!="regular") else ""),"q":q},li,nm,var)
         mods=[m.get("name") for m in (li.get("modifiers") or []) if m.get("name")]
         if mods: it["mods"]=mods
         if (li.get("note") or "").strip(): it["note"]=li["note"].strip()
@@ -12949,88 +12958,90 @@ def api_order_ack():
                 if oid not in seen: seen.append(oid); db["order_alert_seen"]=seen[-200:]; save_data(db)
     return jsonify({"ok":True})
 _TICKET_W=576          # 80 mm paper, 203 dpi
-_TK_FONT="C:/Windows/Fonts/bahnschrift.ttf"
-_TK_FALL=("C:/Windows/Fonts/arialbd.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf","/System/Library/Fonts/Supplemental/Arial Bold.ttf")
-_TK_FALL_R=("C:/Windows/Fonts/arial.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf","/System/Library/Fonts/Supplemental/Arial.ttf")
-def _tk_font(size,style="Bold"):
-    """Bahnschrift (clean, like Square's ticket font) in the asked weight/width; Arial if it is missing."""
-    from PIL import ImageFont
-    try:
-        f=ImageFont.truetype(_TK_FONT,size)
-        try: f.set_variation_by_name(style)
-        except Exception: pass
-        return f
-    except Exception: pass
-    for p in (_TK_FALL if "Bold" in style else _TK_FALL_R):
-        try: return ImageFont.truetype(p,size)
-        except Exception: pass
-    return ImageFont.load_default()
-def _tk_fit(d,text,maxw,size,minsize=20,bold=True):
-    """ONE line only (Marcel 4 Dec 2026): full size first, then narrower lettering, then smaller, until it fits."""
-    w="Bold" if bold else "Regular"
-    semi,cond=("Bold SemiCondensed","Bold Condensed") if bold else ("SemiCondensed","Condensed")
-    styles=[(w,size),(semi,size),(cond,size)]
-    for st,sz in styles:
-        f=_tk_font(sz,st)
-        if d.textlength(text,font=f)<=maxw: return f,text
-    sz=size
-    while sz>minsize:
-        sz-=2; f=_tk_font(sz,cond)
-        if d.textlength(text,font=f)<=maxw: return f,text
-    f=_tk_font(minsize,cond)
-    while len(text)>4 and d.textlength(text+"...",font=f)>maxw: text=text[:-1]
-    return f,text+"..."
+_TK_FONTS={"b":("C:/Windows/Fonts/arialbd.ttf","/System/Library/Fonts/Supplemental/Arial Bold.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+           "r":("C:/Windows/Fonts/arial.ttf","/System/Library/Fonts/Supplemental/Arial.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")}
+_TK_CACHE={}
+def _tk_text(text,size,weight="m",maxw=None,minsize=22):
+    """One line of ticket lettering as an image, drawn to match Square's printed ticket (Marcel 13 Dec 2026): r = plain,
+    m = a little heavier (item names), b = bold (customer name). Letters sit close together like Square's. Always ONE
+    line: lettering gets smaller, never wraps. Returns (image, offset of the capital-letter top)."""
+    from PIL import Image,ImageDraw,ImageFont
+    S=4; face="b" if weight=="b" else "r"; stroke=2 if weight=="m" else 0
+    while True:
+        key=(face,size)
+        if key not in _TK_CACHE:
+            f=None
+            for p in _TK_FONTS[face]:
+                try: f=ImageFont.truetype(p,size*S); break
+                except Exception: pass
+            _TK_CACHE[key]=f or ImageFont.load_default()
+        f=_TK_CACHE[key]; track=-0.035*size*S
+        xs=[]; x=0.0
+        for i,c in enumerate(text):
+            xs.append(x); x+=(f.getlength(text[i:i+2])-f.getlength(text[i+1:i+2]))+track
+        w=int((x-track)*0.95/S)+2
+        if maxw and w>maxw:
+            if size>minsize: size-=1; continue
+            if len(text)>4: text=text[:-2].rstrip()+"\u2026" if not text.endswith("\u2026") else text[:-3].rstrip()+"\u2026"; continue
+        break
+    h=int(size*1.3)
+    im=Image.new("L",(int(x-track)+3*S,h*S),0); d=ImageDraw.Draw(im)
+    for c,cx in zip(text,xs): d.text((cx+S,0),c,font=f,fill=255,stroke_width=stroke,stroke_fill=255)
+    return im.resize((max(1,int(im.width*0.95/S)),h),Image.LANCZOS),size
 def _ticket_image(order):
-    """The order ticket drawn like Square's own printout (Marcel 4 Dec 2026): name on top, one bold line per item with
-    the quantity in its own column, modifiers and notes a little smaller underneath."""
+    """Order ticket laid out like Square's own printed ticket, measured off one (Marcel 13 Dec 2026): name, source, thick
+    line, pickup between two lines, contact, then each item with its size and options underneath at the same size."""
     from PIL import Image,ImageDraw
-    W=_TICKET_W; M=14; img=Image.new("L",(W,4000),255); d=ImageDraw.Draw(img); y=10
+    W=_TICKET_W; L=28; R=W-30; items=order.get("items") or []
+    H=1400+sum(140+56*(len(i.get("mods") or [])) for i in items)
+    img=Image.new("L",(W,H),255); d=ImageDraw.Draw(img); y=24
     def clean(s): return " ".join(str(s or "").split())
-    def line(text,size,bold=True,centre=False,gap=6,x=M,maxw=None):
-        nonlocal y
+    def put(text,size,weight="r",x=L,right=False,centre=False,maxw=None,at=None):
         text=clean(text)
-        if not text: return
-        f,text=_tk_fit(d,text,(maxw or (W-M-x)),size,bold=bold)
-        tx=(W-d.textlength(text,font=f))/2 if centre else x
-        d.text((tx,y+int((size-f.size)*0.6)),text,font=f,fill=0); y+=int(size*1.18)+gap
-    def rule(dash=False,gap=10):
+        if not text: return 0
+        t,_=_tk_text(text,size,weight,maxw or (R-x))
+        tx=(R-t.width) if right else (L+(R-L-t.width)//2) if centre else x
+        img.paste(0,(int(tx),int(y if at is None else at)+int((size-_)*0.8)),t); return t.width
+    def rule(thick=False): d.rectangle((L,y,R,y+(5 if thick else 1)),fill=0)
+    def wrap(text,size,weight="r"):                          # notes and addresses may take more than one line
         nonlocal y
-        y+=4
-        if dash:
-            for x0 in range(M,W-M,12): d.line([(x0,y),(x0+6,y)],fill=0,width=2)
-        else: d.line([(M,y),(W-M,y)],fill=0,width=3)
-        y+=gap
-    cater=bool(order.get("cater"))
-    if cater: line("CATERING ORDER",30,centre=True,gap=4)
-    line(order.get("cust") or order.get("name") or "",46,gap=2)
-    tag=[]
-    if order.get("reason") and not cater: tag.append(clean(order["reason"]).title())
-    if order.get("src"): tag.append(clean(order["src"]))
-    if tag: line("  ·  ".join(tag),26,bold=False,gap=4)
-    rule()
+        cur=""
+        for w in clean(text).split()+[None]:
+            t=(cur+" "+w).strip() if w else cur
+            if w and _tk_text(t,size,weight)[0].width<=R-L: cur=t; continue
+            if cur: put(cur,size,weight); y+=int(size*1.22)
+            cur=w or ""
+    cater=bool(order.get("cater")); owe=order.get("due_amt") or order.get("total") or 0
+    put(order.get("cust") or order.get("name") or "",56,"b"); y+=64
+    if order.get("src"): put(order["src"],29); y+=40
+    y+=8; rule(True); y+=24
+    cr=_parse_dt(order["created"]) if order.get("created") else None
+    if cater or "paid" in order:
+        left="CATERING" if cater else clean(order.get("reason")).upper()
+        if not left and cr: c=cr.astimezone(); left=str(c.day)+c.strftime(" %b, ")+c.strftime("%I:%M %p").lstrip("0").lower()
+        lw=put(left,32,"m",maxw=250)
+        pt="PAID" if order.get("paid") else "NOT PAID  $%.2f"%owe
+        put(pt,32,"b" if not order.get("paid") else "m",right=True,maxw=R-L-lw-16); y+=52
     du=_parse_dt(order["due"]) if order.get("due") else None
+    ft="DELIVERY" if order.get("ftype")=="DELIVERY" else "PICKUP"
     if du:
-        dl=du.astimezone()
-        when=dl.strftime("%a ")+str(dl.day)+dl.strftime(" %b")+"   "+dl.strftime("%I:%M %p").lstrip("0").lower()
-        line(("DELIVERY" if order.get("ftype")=="DELIVERY" else "PICKUP")+"   "+when,38,gap=4)
-    if "paid" in order:
-        line("PAID" if order.get("paid") else "NOT PAID  $%.2f"%(order.get("due_amt") or order.get("total") or 0),38,gap=4)
-    if order.get("phone"): line("Ph "+clean(order["phone"]),28,bold=False,gap=2)
-    if order.get("addr"): line(order["addr"],28,bold=False,gap=2)
-    if order.get("note"):
-        rule(dash=True); line("NOTE: "+clean(order["note"]),32,gap=2)
-    rule()
-    QX=M; NX=M+92                                            # quantity column, then the item names all start in line
-    for it in order.get("items") or []:
-        y+=8
-        fq=_tk_font(38,"Bold"); q=clean(it.get("q",1))+" ×"
-        d.text((NX-18-d.textlength(q,font=fq),y),q,font=fq,fill=0)
-        line(clean(it.get("n","")).upper(),38,x=NX,gap=2)
-        for m in it.get("mods") or []: line(clean(m).upper(),30,bold=False,x=NX,gap=2)
-        if it.get("note"): line("Note: "+clean(it["note"]),30,bold=False,x=NX,gap=2)
-    rule(dash=True)
-    line("Total  $%.2f"%(order.get("total") or 0),32,centre=True)
-    return img.crop((0,0,W,y+10)).point(lambda p:0 if p<140 else 255)
+        dl=du.astimezone(); ft+="  "+dl.strftime("%a ")+str(dl.day)+dl.strftime(" %b")+",  "+dl.strftime("%I:%M %p").lstrip("0").lower()
+    rule(); y+=16; put(ft,36,"b",centre=True); y+=56; rule(); y+=18
+    if order.get("phone") or order.get("addr") or order.get("note"):
+        for k in ("phone","addr"):
+            if order.get(k): wrap(order[k],29)
+        if order.get("note"): wrap("Note: "+clean(order["note"]),32,"m")
+        y+=14; rule(); y+=2
+    y+=30
+    NX=113                                                   # quantity column, then every name and option starts in line
+    for it in items:
+        q,_=_tk_text(clean(it.get("q",1))+" \u00d7",34,"m"); img.paste(0,(NX-20-q.width,y),q)
+        put(clean(it.get("b") or it.get("n")).upper(),34,"m",x=NX); y+=51
+        for m in ([it["v"]] if it.get("v") else [])+list(it.get("mods") or []): put(clean(m).upper(),34,x=NX); y+=51
+        if it.get("note"): put(it["note"],34,x=NX); y+=51
+        y+=25
+    y+=6; rule(); y+=16; put("Total",32); put("$%.2f"%(order.get("total") or 0),32,"m",right=True); y+=56; rule(True); y+=16
+    return img.crop((0,0,W,y)).point(lambda p:0 if p<140 else 255)
 def _ticket_escpos(img):
     W,H=img.size; px=img.load(); wb=W//8; out=bytearray(b"\x1b\x40")
     for y0 in range(0,H,120):
