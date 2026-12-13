@@ -1783,6 +1783,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
         allo+=data.get("orders") or [];cursor=data.get("cursor")
         if not cursor: break
     for o in allo:
+        _cater_edit_apply(o)
         oid=o.get("id");birds=0.0;pcs=0.0;matched=[];all_li=[]
         for li in o.get("line_items") or []:
             name=(li.get("name") or "").strip();var=(li.get("variation_name") or "").strip();key=name+"|"+var
@@ -1847,7 +1848,7 @@ def _kds_fetch(cfg):
     allo=[]; _seen=set()
     for o in _search(["OPEN"],begin_open,8)+_search(["COMPLETED"],begin_done,8):
         oid=o.get("id")
-        if oid and oid not in _seen: _seen.add(oid); allo.append(o)
+        if oid and oid not in _seen: _seen.add(oid); _cater_edit_apply(o); allo.append(o)
     global _KDS_RAW
     _KDS_RAW={"ts":time.time(),"orders":allo}   # raw orders (with fulfillment uids/versions) for the auto-complete tick
     out=[]
@@ -1894,7 +1895,58 @@ def _kds_fetch(cfg):
                     "picked":(bool(ff) and all(s=="COMPLETED" for s in ff)),   # courier/customer has collected it
                     "birds":round(birds,2),"cater":cater,"paid":paid,"due_amt":due_amt,"ftype":ftype,
                     "cust":rname,"phone":phone})
+        if o.get("_ed"): out[-1].update(o["_ed"])
     return out
+# ── EDITED + COMBINED CATERING ORDERS (Marcel 13 Dec 2026) ─────────────────────────────────────────────
+# Kept on the dash only; nothing is written to Square. db["cater_edits"] = {order_id: {due,name,phone,ftype,addr,note,at}}
+# holds just what staff changed. It is laid over the raw order as it arrives, so the card, ticket, alarms, customer board
+# and chicken count all work from the new time. db["cater_links"] = {second_order: {"main":first_order,...}} shows two
+# orders as one card; the second one follows the first one's pickup time.
+def _cater_edit_apply(o):
+    e=(db.get("cater_edits") or {}).get(o.get("id"))
+    if not e or not o.get("fulfillments"): return o
+    was={"due":None,"name":"","phone":"","ftype":""}
+    for fu in o["fulfillments"]:
+        k="delivery_details" if (fu.get("delivery_details") or fu.get("type")=="DELIVERY") else "pickup_details"
+        pd=dict(fu.get(k) or {}); rec=dict(pd.get("recipient") or {}); at="deliver_at" if k=="delivery_details" else "pickup_at"
+        if not was["ftype"]:
+            was={"due":pd.get(at) if pd.get("schedule_type")=="SCHEDULED" else None,"name":rec.get("display_name") or "",
+                 "phone":rec.get("phone_number") or "","ftype":"DELIVERY" if k=="delivery_details" else "PICKUP"}
+        if e.get("name"): rec["display_name"]=e["name"]
+        if e.get("phone"): rec["phone_number"]=e["phone"]
+        if rec: pd["recipient"]=rec
+        when=e.get("due") or pd.get(at)
+        if e.get("due"): pd["schedule_type"]="SCHEDULED"
+        if e.get("ftype"):
+            fu.pop(k,None); k="delivery_details" if e["ftype"]=="DELIVERY" else "pickup_details"; fu["type"]=e["ftype"]
+            pd.pop(at,None); at="deliver_at" if e["ftype"]=="DELIVERY" else "pickup_at"
+        if when: pd[at]=when
+        fu[k]=pd
+    ed={"edited":True,"was":was}
+    for k in ("note","addr"):
+        if e.get(k): ed[k]=e[k]
+    if e.get("due"): ed["marked"]=e.get("at")                    # new time = its alarms count from when it was changed
+    o["_ed"]=ed
+    return o
+def _ord_join(items):
+    """The same item on several lines becomes one line with the total (Marcel 13 Dec 2026). Different options stay apart."""
+    out=[]; at={}
+    for it in items or []:
+        key=(it.get("n"),it.get("v"),tuple(sorted(str(m) for m in it.get("mods") or [])),it.get("note"))
+        if key in at: at[key]["q"]=(at[key].get("q") or 1)+(it.get("q") or 1); continue
+        at[key]=dict(it); out.append(at[key])
+    return out
+def _cater_combine(main,kids):
+    """One card for a customer's two (or more) orders: everything on it, money added up, first order's name and time."""
+    ps=[main]+kids; m=dict(main)
+    m["own"]={k:main.get(k) for k in ("items","total","note","paid","due_amt")}
+    m["parts"]=[{k:p.get(k) for k in ("id","name","cust","total","paid","due_amt","src","created","manual")} for p in ps]
+    m["items"]=[i for p in ps for i in (p.get("items") or [])]
+    for k in ("total","due_amt"): m[k]=round(sum(float(p.get(k) or 0) for p in ps),2)
+    for k in ("icount","birds"): m[k]=sum(p.get(k) or 0 for p in ps)
+    m["paid"]=all(p.get("paid") is not False for p in ps)
+    m["note"]=" / ".join(p["note"] for p in ps if p.get("note"))
+    return m
 def _ord_paid(o,total=None):
     """(paid?, amount still owing $) for a raw Square order. net_amount_due is what Square says is left to pay."""
     if total is None:
@@ -2030,9 +2082,11 @@ def _cater_fire_at(b):
     due=_parse_dt(b.get("due")) if b.get("due") else None
     if not due: return cr                                   # ASAP order = now
     crl=cr.astimezone(); dl=due.astimezone()
-    if dl.date()<=crl.date(): return cr                     # ordered for today -> straight away
+    if dl.date()<=crl.date() and not b.get("marked"): return cr                     # ordered for today -> straight away
     at=min(dl.replace(hour=10,minute=20,second=0,microsecond=0),dl-timedelta(minutes=60))
-    return max(at,cr)
+    mk=_parse_dt(b.get("marked")) if b.get("marked") else None
+    if mk and at<mk: at=dl-timedelta(minutes=60); at=at if at>mk else None   # staff just moved it: they know about it
+    return max(at,cr) if at else None
 def _cater_fire(a):
     when=""
     d=_parse_dt(a.get("due")) if a.get("due") else None
@@ -2109,9 +2163,15 @@ def _orders_refresh(cfg):
     alerts=[]
     cseen=set(db.get("cater_seen") or [])
     cdone=dict(db.get("cater_done") or {})            # catering orders staff tapped Done on: {id: iso when}; no alarms, greyed, gone next day
-    def _is_cater(b): return caterOn and b.get("cater") and (b.get("sched") or (b.get("src") or "")!="Point of Sale")
+    try: _cater_manual_refresh(cfg)
+    except Exception as e: print("cater_manual refresh:",str(e)[:120])
+    _here=live_ids|{m["id"] for m in (CATER_MANUAL_LIVE.get("list") or [])}
+    links={c:l["main"] for c,l in (db.get("cater_links") or {}).items() if c in _here and (l.get("main") in _here or l.get("main") in cdone)}
+    mains=set(links.values())                        # an order another one was combined into is catering, whatever is in it
+    def _is_cater(b): return caterOn and (b["id"] in mains or (b.get("cater") and (b.get("sched") or (b.get("src") or "")!="Point of Sale")))
     if enabled:
         for b in open_tk:
+            if b["id"] in links: continue            # part of a combined order: the first order does the alarms
             if _is_cater(b):                         # catering: only at its alarm time, with its own Got it
                 if b["id"] in cseen or b["id"] in cdone: continue
                 fa=_cater_fire_at(b)
@@ -2128,8 +2188,6 @@ def _orders_refresh(cfg):
             if why:
                 a=dict(b); a["reason"]=" · ".join(why); alerts.append(a)
     # ── in-store catering (marked by staff) + the 8:30pm night-before alarm for every catering order ──
-    try: _cater_manual_refresh(cfg)
-    except Exception as e: print("cater_manual refresh:",str(e)[:120])
     manual=[m for m in (CATER_MANUAL_LIVE.get("list") or [])
             if not (_parse_dt(m.get("due")) and (now-_parse_dt(m["due"])).total_seconds()>3*3600)]   # gone 3 h after pickup
     man_ids={m["id"] for m in (CATER_MANUAL_LIVE.get("list") or [])}
@@ -2142,6 +2200,16 @@ def _orders_refresh(cfg):
         if dt and dt.astimezone().date()<today: continue
         keep.append(b)
     cater_list=keep
+    if links and caterOn:
+        allb={b["id"]:b for b in board}; allb.update({m["id"]:m for m in (CATER_MANUAL_LIVE.get("list") or [])})
+        kids={}
+        for c,m in links.items(): kids.setdefault(m,[]).append(allb[c])
+        cater_list=[_cater_combine(b,sorted(kids[b["id"]],key=lambda x:x.get("created") or "")) if b["id"] in kids else b
+                    for b in cater_list if b["id"] not in links]
+        full={b["id"]:b for b in cater_list if b.get("parts")}
+        alerts=[dict(a,**{k:full[a["id"]][k] for k in ("items","icount","total","paid","due_amt","note","birds")}) if a["id"] in full else a for a in alerts]
+        manual=[full.get(m["id"],m) for m in manual if m["id"] not in links]
+        tickets=[dict(b,**{"in":links[b["id"]]}) if b["id"] in links else b for b in tickets]   # still on the kitchen board, hidden on the Orders page
     if enabled and caterOn:
         alert_ids={a["id"] for a in alerts}
         for m in manual:                                   # morning-of alarm for in-store catering
@@ -2341,6 +2409,13 @@ def square_poll_loop():
                                 rot_return(_b,[_oid],unsee_only=not (_same and _b>0))
                                 if _same and _b>0:
                                     _log_stock("cater_back",_b,rot_state()["available"],note="catering %s: back on"%_du.astimezone().strftime("%a %d %b"))
+                        for _oid,_e in dict(db.get("cater_edits") or {}).items():   # moved to a later time after its chickens came off
+                            _t=_byid.get(_oid); _at=_parse_dt(_e.get("at"))
+                            if not _t or _oid in _man or not _e.get("due") or _oid not in _rseen or not (_t[3] and _t[4]): continue
+                            if now<_t[4]-timedelta(minutes=_slead):
+                                _same=bool(_at and _at.astimezone().date()==today and _e.get("off")==today.isoformat())
+                                rot_return(_t[1],[_oid],unsee_only=not (_same and _t[1]>0))
+                                if _same and _t[1]>0: _log_stock("cater_back",_t[1],rot_state()["available"],note="pickup moved to %s: back on"%_t[4].astimezone().strftime("%a %d %b %H:%M"))
                     except Exception as e: print("cater stock:",str(e)[:160])
                     # CANCELLED today after it was counted → its chickens go back on (checked once a minute).
                     try:
@@ -11020,14 +11095,14 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
               # appData save kept pushing a STALE copy over it — twice on 7 Aug this flipped the
               # printer off relay mode and silently broke label printing mid-service.
               "label_printer",
-              "foodwatch_log","cater_fired","cater_seen","cater_manual","order_cart")   # written by the food watcher only; a tablet's stale copy must never put old history back
+              "foodwatch_log","cater_fired","cater_seen","cater_manual","cater_edits","cater_links","order_cart")   # written by the food watcher only; a tablet's stale copy must never put old history back
 # Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
 # ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
 # screen that still holds an old copy can't post it back over the server's newer one.
 _DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
-            "cook_guide","cater_manual","order_cart"))
+            "cook_guide","cater_manual","cater_edits","cater_links","order_cart"))
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
 def api_pin_verify():
@@ -12992,7 +13067,7 @@ def _ticket_image(order):
     """Order ticket laid out like Square's own printed ticket, measured off one (Marcel 13 Dec 2026): name, source, thick
     line, pickup between two lines, contact, then each item with its size and options underneath at the same size."""
     from PIL import Image,ImageDraw
-    W=_TICKET_W; L=28; R=W-30; items=order.get("items") or []
+    W=_TICKET_W; L=28; R=W-30; items=_ord_join(order.get("items"))
     H=1400+sum(140+56*(len(i.get("mods") or [])) for i in items)
     img=Image.new("L",(W,H),255); d=ImageDraw.Draw(img); y=24
     def clean(s): return " ".join(str(s or "").split())
@@ -13013,7 +13088,7 @@ def _ticket_image(order):
             cur=w or ""
     cater=bool(order.get("cater")); owe=order.get("due_amt") or order.get("total") or 0
     put(order.get("cust") or order.get("name") or "",56,"b"); y+=64
-    if order.get("src"): put(order["src"],29); y+=40
+    if order.get("src"): put(order["src"]+("  (%d orders combined)"%len(order["parts"]) if order.get("parts") else ""),29); y+=40
     y+=8; rule(True); y+=24
     cr=_parse_dt(order["created"]) if order.get("created") else None
     if cater or "paid" in order:
@@ -13164,10 +13239,95 @@ def api_cater_mark():
         if old and old.get("due")!=m["due"]:                       # time changed: let its alarms ring again
             db["cater_seen"]=[x for x in (db.get("cater_seen") or []) if x not in (oid,oid+"|eve")]
             fz=dict(db.get("cater_fired") or {}); fz.pop(oid,None); db["cater_fired"]=fz
+        _cater_follow(oid,m["due"])
         save_data(db)
     try: _cater_manual_refresh(db.get("square_config",{}) or {},force=True); _orders_refresh(db.get("square_config",{}) or {})
     except Exception as e: print("cater_mark refresh:",str(e)[:120])
     return jsonify({"ok":True})
+# The helpers below change db and must be called with data_lock held; the caller saves.
+def _cater_realarm(oid):
+    db["cater_seen"]=[x for x in (db.get("cater_seen") or []) if x not in (oid,oid+"|eve")]
+    fz=dict(db.get("cater_fired") or {}); fz.pop(oid,None); db["cater_fired"]=fz
+def _cater_set_edit(oid,e):
+    ed=dict(db.get("cater_edits") or {}); e={k:v for k,v in (e or {}).items() if v not in (None,"")}
+    if any(k in e for k in ("due","name","phone","ftype","addr","note")):
+        if e.get("due"):
+            e["off"]=datetime.now().date().isoformat() if oid in ROT_LIVE["seen"] else ""   # its chickens had already come off today
+        ed[oid]=dict(e,at=datetime.now(timezone.utc).isoformat())
+    else: ed.pop(oid,None)
+    cut=time.time()-120*86400
+    db["cater_edits"]={k:v for k,v in ed.items() if not (_parse_dt(v.get("at")) and _parse_dt(v.get("at")).timestamp()<cut)}
+def _cater_follow(main,due):
+    """Orders combined into this one take its pickup time."""
+    if not due: return
+    for c,l in (db.get("cater_links") or {}).items():
+        if l.get("main")!=main: continue
+        man=dict(db.get("cater_manual") or {})
+        if c in man: man[c]=dict(man[c],due=due); db["cater_manual"]=man
+        else: _cater_set_edit(c,dict((db.get("cater_edits") or {}).get(c) or {},due=due))
+def _cater_split(child):
+    """Take a combined order back out, with the pickup time it had before."""
+    lk=dict(db.get("cater_links") or {}); l=lk.pop(child,None); db["cater_links"]=lk
+    if not l: return
+    man=dict(db.get("cater_manual") or {})
+    if child in man:
+        if l.get("due"): man[child]=dict(man[child],due=l["due"]); db["cater_manual"]=man
+    else: _cater_set_edit(child,l.get("edit"))
+def _cater_find(oid):
+    return next((b for b in ((ORDERS_LIVE.get("cater") or [])+(ORDERS_LIVE.get("board") or [])) if b.get("id")==oid),None)
+def _cater_redo():
+    try: _cater_manual_refresh(db.get("square_config",{}) or {},force=True); _orders_refresh(db.get("square_config",{}) or {})
+    except Exception as e: print("cater refresh:",str(e)[:120])
+@app.route("/api/cater_edit",methods=["POST"])
+def api_cater_edit():
+    """Change the time, date, name, phone, pickup/delivery or note of an online order on the dash. {id,reset:true} = back to Square's."""
+    d=request.get_json(silent=True) or {}; oid=str(d.get("id") or "").strip(); b=_cater_find(oid)
+    if not b or b.get("manual"): return jsonify({"ok":False,"error":"That order is no longer on the list"})
+    was=b.get("was") or {"due":b.get("due"),"name":b.get("cust"),"phone":b.get("phone"),"ftype":b.get("ftype")}
+    e={}
+    if not d.get("reset"):
+        date=str(d.get("date") or "").strip(); tm=str(d.get("time") or "").strip()
+        if date and tm:
+            try: due=datetime.strptime(date+" "+tm,"%Y-%m-%d %H:%M").astimezone()
+            except ValueError: return jsonify({"ok":False,"error":"Date or time not valid"})
+            w=_parse_dt(was.get("due")) if was.get("due") else None; cur=_parse_dt(b.get("due")) if b.get("due") else None
+            mins=lambda t: int(t.timestamp()//60) if t else None
+            if mins(due)!=mins(cur) and due<datetime.now().astimezone(): return jsonify({"ok":False,"error":"That time has already passed"})
+            if mins(due)!=mins(w): e["due"]=due.isoformat()
+        elif date or tm or was.get("due"): return jsonify({"ok":False,"error":"Date and time are both needed"})
+        ft="DELIVERY" if str(d.get("ftype")).upper()=="DELIVERY" else "PICKUP"
+        for k,v in (("name",str(d.get("name") or "").strip()[:60]),("phone",str(d.get("phone") or "").strip()[:30]),("ftype",ft)):
+            if v and v!=(was.get(k) or ""): e[k]=v
+        e["addr"]=str(d.get("addr") or "").strip()[:120]; e["note"]=str(d.get("note") or "").strip()[:200]
+    with data_lock:
+        old=(db.get("cater_edits") or {}).get(oid) or {}
+        moved=old.get("due")!=e.get("due")
+        _cater_set_edit(oid,e)
+        if moved: _cater_realarm(oid)
+        elif old.get("at") and oid in (db.get("cater_edits") or {}):               # time not touched: alarms carry on as they were
+            db["cater_edits"][oid]["at"]=old["at"]; db["cater_edits"][oid]["off"]=old.get("off") or ""
+        _cater_follow(oid,e.get("due") or was.get("due"))
+        save_data(db)
+    _cater_redo(); return jsonify({"ok":True})
+@app.route("/api/cater_link",methods=["POST"])
+def api_cater_link():
+    """Combine two orders on one card: {main,child}. The child takes the main order's pickup time. {split:child} undoes it."""
+    d=request.get_json(silent=True) or {}; sp=str(d.get("split") or "").strip()
+    if sp:
+        with data_lock: _cater_split(sp); save_data(db)
+        _cater_redo(); return jsonify({"ok":True})
+    mid=str(d.get("main") or "").strip(); cid=str(d.get("child") or "").strip(); m=_cater_find(mid); c=_cater_find(cid)
+    if not m or not c or mid==cid: return jsonify({"ok":False,"error":"One of those orders is no longer on the list"})
+    if m.get("done") or c.get("done"): return jsonify({"ok":False,"error":"One of those orders is already completed"})
+    with data_lock:
+        lk=dict(db.get("cater_links") or {}); man=db.get("cater_manual") or {}
+        if mid in lk or cid in lk: return jsonify({"ok":False,"error":"That order is already combined"})
+        for k,l in list(lk.items()):
+            if l.get("main")==cid: lk[k]=dict(l,main=mid)                         # it brings its own combined orders along
+        lk[cid]={"main":mid,"at":time.time(),"due":(man.get(cid) or {}).get("due"),"edit":(db.get("cater_edits") or {}).get(cid)}
+        db["cater_links"]={k:v for k,v in lk.items() if time.time()-(v.get("at") or 0)<120*86400}
+        _cater_follow(mid,m.get("due")); save_data(db)
+    _cater_redo(); return jsonify({"ok":True})
 @app.route("/api/cam_diag",methods=["POST"])
 def api_cam_diag():
     # probe-popup camera: each screen reports once whether the live video reached it (frames drawn / error)
@@ -13182,8 +13342,9 @@ def api_cater_done():
     if not oid: return jsonify({"ok":False,"error":"No order"})
     with data_lock:
         cd=dict(db.get("cater_done") or {})
-        if d.get("done",True): cd[oid]=datetime.now(timezone.utc).isoformat()
-        else: cd.pop(oid,None)
+        for x in [oid]+[c for c,l in (db.get("cater_links") or {}).items() if l.get("main")==oid]:   # a combined order is done as one
+            if d.get("done",True): cd[x]=datetime.now(timezone.utc).isoformat()
+            else: cd.pop(x,None)
         cut=time.time()-14*86400                                 # forget entries after a fortnight
         for k,v in list(cd.items()):
             t=_parse_dt(v)
@@ -13196,7 +13357,10 @@ def api_cater_done():
 def api_cater_unmark():
     oid=str((request.get_json(silent=True) or {}).get("id") or "").strip()
     with data_lock:
-        man=dict(db.get("cater_manual") or {}); man.pop(oid,None); db["cater_manual"]=man; save_data(db)
+        man=dict(db.get("cater_manual") or {}); man.pop(oid,None); db["cater_manual"]=man
+        for c,l in list((db.get("cater_links") or {}).items()):
+            if oid in (c,l.get("main")): _cater_split(c)
+        save_data(db)
     try: _cater_manual_refresh(db.get("square_config",{}) or {},force=True); _orders_refresh(db.get("square_config",{}) or {})
     except Exception as e: print("cater_unmark refresh:",str(e)[:120])
     return jsonify({"ok":True})
