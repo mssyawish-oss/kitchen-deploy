@@ -2433,7 +2433,9 @@ def square_poll_loop():
             except Exception as e: print(f"sales-poll:{e}")
         else:
             square_status["configured"]=False
-        time.sleep(3)   # how fast a KDS-bump shows on the orders board; 3s is snappy without risking Square rate limits
+        # 13 Dec 2026: Square webhook (sq-webhook/relay.py -> /api/sq_poke) wakes this loop at once; with no poke it is the same 3 s poll as before.
+        if _SQ_POKE.wait(3):   # how fast a KDS-bump shows on the orders board; 3s is snappy without risking Square rate limits
+            time.sleep(0.4); _SQ_POKE.clear()   # short pause: lets a burst of events for one order land as one fetch
 
 app=Flask(__name__)
 # ---- speed (3 Dec): gzip page + JSON for the tablets, and keep the constant polling out of the log ----
@@ -13421,6 +13423,28 @@ def api_clocked_on():
         except Exception: pass
     return jsonify({"names":names,"source":"square" if ok else "square-unreachable"})
 
+_SQ_POKE=threading.Event(); _SQ_POKE_STAT={"n":0,"last":0,"type":"","again":False,"fetch_ms":None,"err":""}; _SQ_FAST_LOCK=threading.Lock()
+def _sq_fast_fetch():
+    """Fast path for the Burger cook strip: refresh the raw open-order list right now (two Square searches). One at a time; pokes that land meanwhile cause one more pass."""
+    if not _SQ_FAST_LOCK.acquire(blocking=False): _SQ_POKE_STAT["again"]=True; return
+    try:
+        for _i in range(5):
+            _SQ_POKE_STAT["again"]=False; time.sleep(0.3); t=time.time()
+            try: _kds_fetch(db.get("square_config",{}) or {}); _SQ_POKE_STAT["fetch_ms"]=int((time.time()-t)*1000); _SQ_POKE_STAT["err"]=""
+            except Exception as e: _SQ_POKE_STAT["err"]=str(e)[:80]
+            if not _SQ_POKE_STAT["again"]: break
+    finally: _SQ_FAST_LOCK.release()
+@app.route("/api/sq_poke",methods=["POST"])
+def api_sq_poke():
+    """Called by the Square webhook relay on this PC (signature already checked there): fetch orders now instead of at the next poll."""
+    if request.remote_addr not in ("127.0.0.1","::1"): return jsonify({"ok":False,"err":"local only"}),403
+    d=request.get_json(silent=True) or {}
+    _SQ_POKE_STAT.update(n=_SQ_POKE_STAT["n"]+1,last=time.time(),type=str(d.get("type") or "")[:60]); _SQ_POKE.set()
+    threading.Thread(target=_sq_fast_fetch,daemon=True).start()
+    return jsonify({"ok":True})
+@app.route("/api/sq_poke_status")
+def api_sq_poke_status():
+    return jsonify({"pokes":_SQ_POKE_STAT["n"],"last_age_s":(int(time.time()-_SQ_POKE_STAT["last"]) if _SQ_POKE_STAT["last"] else None),"last_type":_SQ_POKE_STAT["type"],"fetch_ms":_SQ_POKE_STAT["fetch_ms"],"err":_SQ_POKE_STAT["err"]})
 @app.route("/webhook/square",methods=["POST"])
 def square_webhook():
     # Acknowledged so Square stops retrying; busy/quiet state is driven by square_poll_loop.
