@@ -9610,9 +9610,10 @@ function caterDone(id,done,btn){if(btn){btn.disabled=true;btn.textContent='…';
 function renderOrdersPage(){
   const grid=document.getElementById('orders-grid'),empty=document.getElementById('orders-empty'),cnt=document.getElementById('orders-count');if(!grid)return;
   const cids=new Set((_ordersData.cater||[]).map(o=>o.id));
-  // Orders booked on an earlier day show under Catering too, whatever is in them (Marcel 4 Dec 2026)
+  // Booked-ahead orders off the regular menu show under Catering only when over $300 (Marcel 13 Dec 2026). Orders from the
+  // catering site are already in _ordersData.cater: that site sells its own copies of the items, which is how the server knows.
   const _day=x=>{const d=new Date(x);d.setHours(0,0,0,0);return d.getTime();};
-  const pre=(_ordersData.board||[]).filter(o=>!cids.has(o.id)&&o.sched&&o.due&&o.created&&_day(o.due)>_day(o.created));
+  const pre=(_ordersData.board||[]).filter(o=>!cids.has(o.id)&&o.sched&&o.due&&o.created&&_day(o.due)>_day(o.created)&&(o.total||0)>300);
   const pids=new Set(pre.map(o=>o.id)),cater=(_ordersData.cater||[]).concat(pre);
   const store=(_ordersData.board||[]).filter(o=>!cids.has(o.id)),cfg=(_ordersData.cfg||{});
   let list;
