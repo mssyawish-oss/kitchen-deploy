@@ -2484,7 +2484,7 @@ def _gzip_resp(resp):
     return resp
 _QUIET_PATHS=("/temps","/api/orders","/api/order_status","/api/product_jobs","/api/data","/api/display_status",
               "/api/products_offline","/api/version","/api/dev_seen","/api/ck_status",
-              "/api/gemini_health","/api/selfupdate_status","/api/cam/","/static/","/api/pos_img","/api/order_log","/api/order_cart")
+              "/api/gemini_health","/api/selfupdate_status","/api/howto","/api/cam/","/static/","/api/pos_img","/api/order_log","/api/order_cart")
 class _QuietPoll(_logging.Filter):
     def filter(self,rec):
         try:
@@ -13032,6 +13032,12 @@ def api_cook_bump():
 @app.route("/api/cook_strip")
 def api_cook_strip():
     return jsonify(_cook_strip_payload())
+# -- HOW TO bubble (15 Dec 2026, Marcel): one chart bubble for every KDS; he switches each chart group ON / LOCKED / OFF per screen on /howto.
+#    Routes live in howto_bp.py (arrives with the same self-update); charts + settings live outside the repo in BrunosServer/how-to. --
+try:
+    from howto_bp import howto_bp as _howto_bp
+    app.register_blueprint(_howto_bp)
+except Exception as _howto_err: print("howto: not loaded -",_howto_err)
 @app.route("/fried")
 def fried_page():
     if request.args.get("old"): return Response(FRIED_PAGE,mimetype="text/html")
