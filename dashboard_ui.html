@@ -8101,8 +8101,8 @@ function renderRotLive(rot){
   const staleHtml='';
   const asks=rot.asks||[];
   // camera second opinion (local watcher, shadow only): rows it saw come out today + the last one's time
-  const _cl=rot.local||{};const camLine=_cl.on?`<div class="rl-foot-src" title="${_mEsc(_cl.pat||'')}">Camera ${_cl.rows||0} ${(_cl.rows||0)===1?'row':'rows'}${_cl.last?(' · '+_pullFmtClock(_cl.last)):''}</div>`:'';
-  const sig=[avail,rot.sold_today,rot.square,alvl,nCook,rot.levels,rot.cam,rot.mode,_lastPull,stale,Math.round(_rate*10),asks.map(a=>a.id).join(','),_cl.on,_cl.rows,_cl.last].join('|');
+  const _cl=rot.local||{};const camLine=_cl.blind?`<div class="rl-foot-src" style="color:var(--red);">Camera blind</div>`:_cl.on?`<div class="rl-foot-src" title="${_mEsc(_cl.pat||'')}">Camera ${_cl.rows||0} ${(_cl.rows||0)===1?'row':'rows'}${_cl.last?(' · '+_pullFmtClock(_cl.last)):''}</div>`:'';
+  const sig=[avail,rot.sold_today,rot.square,alvl,nCook,rot.levels,rot.cam,rot.mode,_lastPull,stale,Math.round(_rate*10),asks.map(a=>a.id).join(','),_cl.on,_cl.blind,_cl.rows,_cl.last].join('|');
   if(sig===_rotSig)return;_rotSig=sig;
   const modePill='';   // owner: dropped the "probe count" pill — counting mode lives in Settings
   const cookHtml='';   // owner: dropped the "N rows cooking" pill

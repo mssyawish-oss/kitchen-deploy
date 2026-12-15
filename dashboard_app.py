@@ -1034,16 +1034,16 @@ def _shadow_credit(pid,name,kind):
             db["shadow_credit_log"]=log[-120:]; save_data(db)
     except Exception: pass
 def _rot_asks(): return [a for a in (db.get("rot_asks") or []) if isinstance(a,dict) and (time.time()*1000-a.get("ts",0))<4*3600*1000]   # unanswered for 4 h → gone
-def _rot_ask_add(kind,reason,pid=None,name="",yes="Add 4",no="No"):
+def _rot_ask_add(kind,reason,pid=None,name="",yes="Add 4",no="No",pull_ts=None):
     # One open question at a time per probe (and one for "below zero"); answered on the stock card.
     # kind "pull"/"negative": yes = add a row.  kind "verify": the row is ALREADY counted; yes = keep, no = take it back.
     bpr=_rot_cfg().get("bpr",4) or 4
     try:
         with data_lock:
             asks=_rot_asks()
-            if any(a.get("kind")==kind and a.get("probe")==pid for a in asks): db["rot_asks"]=asks; save_data(db); return
+            if any(a.get("kind")==kind and a.get("probe")==pid and a.get("pull_ts")==pull_ts for a in asks): db["rot_asks"]=asks; save_data(db); return
             asks.append({"id":"%s_%s_%d"%(kind,pid or 0,int(time.time())),"ts":int(time.time()*1000),"kind":kind,
-                         "probe":pid,"name":name,"birds":bpr,"reason":reason,"yes":yes,"no":no})
+                         "probe":pid,"name":name,"birds":bpr,"reason":reason,"yes":yes,"no":no,"pull_ts":pull_ts})
             db["rot_asks"]=asks[-6:]; save_data(db)
     except Exception as e: print("rot_ask_add:",e)
 def _rot_ask_answer(aid,yes):
@@ -1054,7 +1054,7 @@ def _rot_ask_answer(aid,yes):
     kind=hit.get("kind"); bpr=hit.get("birds",4)
     if kind=="verify":
         if yes: _pull_note(hit.get("probe"),"kept","%s: kept"%hit.get("name"))
-        else: _pull_undo(hit.get("probe"),hit.get("name"),"taken back on the card")
+        else: _pull_undo(hit.get("probe"),hit.get("name"),"taken back on the card",hit.get("pull_ts"))
         return
     if yes:
         rot_put_on(1,batch=(kind!="pull"))      # a probe pull already started its use-by timer
@@ -1068,23 +1068,25 @@ def _pull_note(pid,kind,note):
                 "avail_after":round(ROT_LIVE.get("available",0),2),"note":str(note)[:60]})
             db["pull_log"]=log[-300:]; save_data(db)
     except Exception: pass
-def _pull_undo(pid,name,why):
+def _pull_undo(pid,name,why,pull_ts=None):
     # Take a probe credit back: -birds_per_row, the pull-log row shows 0 birds, the credit trail says why.
+    # pull_ts (ms) = the credit being questioned. On 9 Dec 2026 an answer given 40 min late took back the probe's NEWEST
+    # pull instead of the one it asked about, so the exact pull is matched by time and can only be taken back once.
     bpr=_rot_cfg().get("bpr",4) or 4
+    now=time.time()*1000
+    def near(ts): return abs(ts-pull_ts)<=20000 if pull_ts else (now-ts)<15*60*1000
+    def pick(rows,ok,ms):
+        c=[e for e in rows if isinstance(e,dict) and ok(e) and near(e.get("ts",0)*ms)]
+        return (min(c,key=lambda e:abs(e.get("ts",0)*ms-pull_ts)) if pull_ts else c[-1]) if c else None
+    with data_lock:
+        hit=pick(db.get("pull_log",[]) or [],lambda e:e.get("kind") in (None,"pull") and e.get("probe")==pid,1)
+        if hit is not None and hit.get("counted") is False: return          # already taken back
+        if hit is not None: hit["counted"]=False; hit["birds"]=0
+        cr=pick(db.get("rotcam_credit_log",[]) or [],lambda e:e.get("source")=="probe" and str(e.get("id","")).startswith("probe_%s_"%pid) and e.get("credited"),1000)
+        if cr is not None: cr["credited"]=False; cr["reason"]=(cr.get("reason","")+" → taken back: "+why)[:200]
+        save_data(db)
     rot_adjust(-bpr); st=rot_state()
     _log_stock("undo",-bpr,st["available"],note="%s: %s"%(name,why))
-    try:
-        with data_lock:
-            log=db.get("pull_log",[]) or []
-            for e in reversed(log):
-                if e.get("kind") in (None,"pull") and e.get("probe")==pid and (time.time()*1000-e.get("ts",0))<15*60*1000:
-                    e["counted"]=False; e["birds"]=0; break
-            cl=db.get("rotcam_credit_log",[]) or []
-            for e in reversed(cl):
-                if e.get("source")=="probe" and e.get("id","").startswith("probe_%d_"%pid) and e.get("credited"):
-                    e["credited"]=False; e["reason"]=(e.get("reason","")+" → taken back: "+why)[:200]; break
-            db["pull_log"]=log; db["rotcam_credit_log"]=cl; save_data(db)
-    except Exception: pass
 
 # ── PULL VERIFY (6 Dec 2026) ─────────────────────────────────────────────────────────────────────────────
 # The stock credit stays as fast as it is (Marcel: "I don't want the stock count to take any longer"). What is
@@ -1097,6 +1099,9 @@ def _pull_undo(pid,name,why):
 #            Same rows → "same". No camera / blocked → None.
 #   DECISION  reseat+same → take the 4 back automatically.   reseat+None, unsure+same → ask Keep / Take back.
 #             anything with "fewer", "away", or unsure+None → keep (what the dash does today).
+#   15 Dec 2026: a probe can credit up to ~5 min AFTER the row left, so "2 min before the credit" was already too late
+#   and 6 of 7 questions were about real pulls. BEFORE is now the last clear look before the oven door opened, and if the
+#   local watcher saw a row leave on that visit nothing is asked and nothing is taken back.
 # The camera never adds stock on its own; it only confirms or questions what the probes saw.
 _ROTBUF=[]; _ROTBUF_LOCK=threading.Lock()
 def _pv_cfg():
@@ -1121,13 +1126,12 @@ def _rotbuf_at(t):
     with _ROTBUF_LOCK: fr=[f for f in _ROTBUF if f[0]<=t]
     return fr[-1][1] if fr else None
 # ── LOCAL ROTISSERIE WATCHER (camera only, no Gemini; SHADOW — logs and shows, never credits stock) ──────────────
-# Sees the oven through the recorder's channel-8 still every ~2 s. Door open = the two door knobs vanish from their
-# spot (template match); a body in front of the glass counts as "busy" too. Each spit slot is classed empty / raw /
-# cooked (loaded head: Gemini-taught 6 Dec 2026; cooked head: re-taught 9 Dec 2026 from the rows' own clock, a row is
-# raw for its first 15 min and cooked after 70) and the steel tray below "has cooked birds" — small logistic models in
-# static/rotcam_local_model.json. Every visit to the oven takes a snapshot of the rows going in; once the picture is
-# steady again, pulls = rows gone (and, once rotcam_config.local_swaps is on, rows that turned from surely-cooked to
-# surely-raw; until then those are logged as swap_hint only), with the tray as the fallback when nothing else moved. Events go to db['rotcam_local_log'] + a 768-px shot; the rotisserie card shows one line.
+# Sees the oven through the recorder's channel-8 still every 10 s. VISIT RULE (15 Dec 2026, replaces row flicker + steel tray,
+# which gave up to 3 false pulls for every 3 real ones): a visit = a door leaf open (either knob gone) or a body in the way. The rows
+# in the last clear minute BEFORE are compared with the first clear minute AFTER (rows gone, browned rows turned pale, how
+# long the door was open) and one small logistic model says "a row left" or not. Taught on 41 pulls checked by eye (7, 8,
+# 14 Dec); weights under "visit" in static/rotcam_local_model.json. One visit counts one row. Visits go to
+# db['rotcam_visit_log'] + daily_logs/rotcam + a before|after shot; the rotisserie card shows one line.
 try:
     import numpy as np; from PIL import Image as _PILImage
 except Exception: np=None   # the watcher just stays off without numpy
@@ -1154,103 +1158,103 @@ def _rl_gray(im,b,size=None):
     return np.asarray(c,dtype=np.float32)
 def _rl_ncc(a,t):
     a=a-a.mean(); t=t-t.mean(); d=np.sqrt((a*a).sum()*(t*t).sum())+1e-6; return float((a*t).sum()/d)
+def _rl_colour(im):
+    """Share of browned / pale chicken pixels in each of the 6 rows -> (6,2)."""
+    a=np.asarray(im.crop((170,0,430,320)),np.float32)/255; r=[]
+    for y0,y1 in RL_SLOTS:
+        c=a[y0:y1]; v=c.max(-1); mn=c.min(-1); sat=(v-mn)/np.maximum(v,1e-3); w=(v>.28)&(c[...,0]>=c[...,1])&(c[...,1]>=c[...,2]-.02)
+        r.append((float((w&(sat>.45)).mean()),float((w&(sat<=.45)).mean())))
+    return np.array(r)
 class _RotLocal:
-    """Feed 768x512 RGB frames with wall-clock time; collects pull/load events. Never touches stock.
-    Door = knobs vanish. Each visit (door frames < EP_GAP apart) gets a snapshot of the rows going in; after the door
-    closes and the picture is steady, pulls = max(rows gone, rows that turned from cooked to raw) - already counted,
-    with the steel tray (cooked birds set down under the oven) as the fallback when nothing else moved."""
-    T_DOOR = 0.35; EP_GAP = 150; DOOR_WINDOW = 240; TRAY_WINDOW = 180; T_DARK = 0.24; T_MOTION = 22.0
-    L_ON = 0.7; L_OFF = 0.3; C_ON = 0.65; C_OFF = 0.3; C_PRE = 0.75; QUIET_N = 3; TRAY_ON = 0.8; TRAY_OFF = 0.3; EMA = 0.2
-    def __init__(self, model, swaps=False):
-        self.swaps = bool(swaps)                                        # count cooked->raw swaps as pulls? (off until the cooked head is taught on a week of days)
-        m = model; self.mu = np.array(m["mu"], np.float32); self.sd = np.array(m["sd"], np.float32)
-        self.wL = np.array(m["wL"]); self.bL = float(m["bL"]); self.wT = np.array(m["wT"]); self.bT = float(m["bT"])
-        self.wC2 = np.array(m["wC2"]); self.bC2 = float(m["bC2"])          # cooked head: features + slot one-hot
-        self.t1 = np.array(m["t1"], np.float32); self.t2 = np.array(m["t2"], np.float32)
-        self.prev = None; self.last_door = 0.0; self.last_busy = -1e9; self.run_door = False; self.ep_start = 0.0; self.ep_pulls = 0; self.ep_tray = 0; self.pre = None
-        self.ld = np.zeros(6, bool); self.ck = np.zeros(6, bool); self.ema = np.zeros(6); self.hist = [[] for _ in range(6)]; self.ck_off = np.zeros(6)
-        self.win = []; self.twin = []; self.cwin = []; self.tray = None; self.state = None; self.ep_min = 0; self.ep_hint = False
-        self.events = []; self.last = {}; self.frames = 0; self.door_frames = 0
-    def classify(self, im):
-        F = _rl_feats(im); X = (F - self.mu) / self.sd; Xr = X[:6]
-        pL = 1 / (1 + np.exp(-(Xr @ self.wL + self.bL)))
-        pC = 1 / (1 + np.exp(-(Xr @ self.wC2 + self.bC2)))
-        pT = 1 / (1 + np.exp(-(X[6] @ self.wT + self.bT)))
-        return pL, pC, float(pT)
-    def pattern(self): return "".join(("C" if self.ck[k] else "R") if self.ld[k] else "E" for k in range(6))
-    def _emit(self, t, kind, n, why, before="", after=""):
-        e = {"ts": int(t * 1000), "kind": kind, "n": n, "why": why, "before": before, "after": after, "door_ago": int(t - self.last_door) if self.last_door else None}
-        self.events.append(e); self.events = self.events[-200:]; return e
-    def step(self, im, t=None):
-        t = t or time.time(); self.frames += 1; ev = []
-        n1 = _rl_ncc(_rl_gray(im, RL_KNOB1), self.t1); n2 = _rl_ncc(_rl_gray(im, RL_KNOB2), self.t2); door = max(n1, n2) < self.T_DOOR
-        ov = _rl_gray(im, RL_OVEN, (45, 39))
-        if self.prev is None: self.prev = ov
-        mo = float(np.abs(ov - self.prev).mean()); self.prev = ov
-        dark = float((np.asarray(im.crop(RL_OVEN), dtype=np.float32).max(-1) < 40).mean())
-        blocked = mo > self.T_MOTION or dark > self.T_DARK
-        busy = door or blocked
-        if busy and t - self.last_busy > self.EP_GAP:                  # a new visit: remember what went in (a body can hide the knobs before the door shows)
-            self.ep_start = t; self.ep_pulls = 0; self.ep_hint = False; self.run_door = False
-            self.pre = (self.ld.copy(), self.ck.copy(), self.pattern(), self.ema.copy()); self.ep_min = int(self.ld.sum())
-        if busy: self.last_busy = t
-        if door: self.last_door = t; self.door_frames += 1; self.run_door = True
-        info = {"t": t, "door": door, "blocked": blocked, "ncc": round(max(n1, n2), 2), "dark": round(dark, 3), "motion": round(mo, 1)}
-        if door or blocked:
-            self.win = []; self.twin = []; self.cwin = []; self.last = info; return ev
-        pL, pC, pT = self.classify(im)
-        for k in range(6):                                              # loaded / empty with hysteresis
-            if not self.ld[k] and pL[k] > self.L_ON: self.ld[k] = True; self.hist[k] = []
-            elif self.ld[k] and pL[k] < self.L_OFF: self.ld[k] = False; self.ck[k] = False; self.hist[k] = []
-            if self.ld[k]:
-                self.hist[k] = (self.hist[k] + [float(pC[k])])[-5:]; self.ema[k] = float(np.median(self.hist[k]))
-                if not self.ck[k] and self.ema[k] > self.C_ON and len(self.hist[k]) >= 3: self.ck[k] = True
-                elif self.ck[k] and self.ema[k] < self.C_OFF: self.ck[k] = False; self.ck_off[k] = t
-        pat = self.pattern(); info["pat"] = pat; info["tray"] = round(pT, 2); info["pl"] = [round(float(x), 2) for x in pL]; info["pc"] = [round(float(x), 2) for x in pC]
-        door_recent = self.run_door and (t - self.last_busy) <= self.DOOR_WINDOW
-        tl = True if pT > self.TRAY_ON else (False if pT < self.TRAY_OFF else None)
-        if tl is not None:
-            self.twin.append(tl); self.twin = self.twin[-2:]
-            if len(self.twin) == 2 and len(set(self.twin)) == 1:
-                tr = self.twin[0]
-                if self.tray is None: self.tray = tr
-                elif tr != self.tray:
-                    self.tray = tr
-                    if tr and (t - self.last_door) <= self.TRAY_WINDOW and self.ep_pulls == 0:
-                        self.ep_pulls += 1; ev.append(self._emit(t, "pull", 1, "tray", self.state or "", pat))
-        cnt = int(self.ld.sum()); self.cwin.append(cnt); self.cwin = self.cwin[-2:]
-        if door_recent and len(self.cwin) == 2 and self.cwin[0] == self.cwin[1]: self.ep_min = min(self.ep_min, cnt)
-        self.win.append(pat); self.win = self.win[-self.QUIET_N:]
-        if len(self.win) == self.QUIET_N and len(set(self.win)) == 1:
-            if self.state is None: self.state = pat
-            nb = sum(c != "E" for c in self.state); na = sum(c != "E" for c in pat)
-            if door_recent and self.pre is not None:
-                pl, pk, ppat, pe = self.pre
-                gone = max(0, int(pl.sum()) - self.ep_min)
-                # a slot that stayed loaded but went from surely cooked to surely raw, and has read raw for 40 s+ = that row was swapped
-                # (the top slot sits in the heater glare and is left out; the check waits 30 s after the last busy frame)
-                c2r = sum(1 for k in range(1, 6) if pl[k] and self.ld[k] and pe[k] >= self.C_PRE and not self.ck[k]
-                          and self.ck_off[k] >= self.ep_start and t - self.ck_off[k] >= 40 and t - self.last_busy >= 30)
-                total = min(3, max(gone, c2r if self.swaps else 0)); n = total - self.ep_pulls
-                if n > 0:
-                    self.ep_pulls += n; ev.append(self._emit(t, "pull", n, "rows" if gone >= c2r else "swap", ppat, pat))
-                if c2r > gone and not self.swaps and not self.ep_hint:            # shadow of the shadow: log what the swap rule would have said
-                    self.ep_hint = True; ev.append(self._emit(t, "swap_hint", c2r - gone, "cooked->raw", ppat, pat))
-                if na > nb: ev.append(self._emit(t, "load", na - nb, "rows", self.state, pat))
-            elif pat != self.state:
-                if na < nb: ev.append(self._emit(t, "drop_nodoor", nb - na, "rows", self.state, pat))
-                elif na > nb: ev.append(self._emit(t, "load", na - nb, "rows", self.state, pat))
-            self.state = pat
-        self.last = info; return ev
-ROTLOCAL={"on":False,"err":"","last_ts":0,"pat":"","door":False,"blocked":False,"tray":0.0,"frames":0,"ms":0}
+    """Feed 768x512 RGB frames with wall-clock time; returns one event per finished visit to the oven. Never touches stock."""
+    T_KNOB=0.35; T_DARK=0.24; T_MOTION=22.0          # knob hidden / view dark / something moving in front
+    GAP=40; SAMPLE=9.0; N_PRE=6; N_POST=7; P_PULL=0.5; LOST=180
+    def __init__(self,model):
+        m=model; self.mu=np.array(m["mu"],np.float32); self.sd=np.array(m["sd"],np.float32)
+        self.wL=np.array(m["wL"]); self.bL=float(m["bL"]); self.wT=np.array(m["wT"]); self.bT=float(m["bT"])
+        self.wC2=np.array(m["wC2"]); self.bC2=float(m["bC2"])
+        self.t1=np.array(m["t1"],np.float32); self.t2=np.array(m["t2"],np.float32)
+        v=m["visit"]; self.vm=(np.array(v["mu"]),np.array(v["sd"]),np.array(v["w"]))
+        self.prev=None; self.prev_t=0.0; self.last_t=None; self.clear=[]; self.v=None; self.frames=0; self.last_clear=None; self.last={}
+    def classify(self,im):
+        X=(_rl_feats(im)-self.mu)/self.sd; Xr=X[:6]
+        pL=1/(1+np.exp(-(Xr@self.wL+self.bL))); pC=1/(1+np.exp(-(Xr@self.wC2+self.bC2))); pT=1/(1+np.exp(-(X[6]@self.wT+self.bT)))
+        return pL,pC,float(pT)
+    def _feats(self,v,post):
+        med=lambda S,k: np.median([s[k] for s in S],0)
+        b,a=med(v["pre"],0),med(post,0); cb,ca=med(v["pre"],1),med(post,1); br=lambda c:c[:,0]/(c.sum(1)+.05); Bb,Ba=br(cb),br(ca)
+        both=(b>.5)&(a>.5); both[0]=False; d=v["door"]/10.0
+        x=np.array([min(d,12)/12.,np.log1p(d)/3,float(b[1:5].sum()-a[1:5].sum()),(float(np.mean((Bb-Ba)[both])) if both.any() else 0.)*5,
+                    float((b*Bb)[1:].sum()-(a*Ba)[1:].sum()),float(b[0]-a[0])])
+        return x,b,a
+    def _judge(self,v,post):
+        med=lambda S,k: np.median([s[k] for s in S],0)
+        x,b,a=self._feats(v,post); mu,sd,w=self.vm; p=float(1/(1+np.exp(-(np.r_[(x-mu)/sd,1.0]@w))))
+        if v["door"]<10 or not (b>.5).any(): p=0.0                  # the door never really opened, or there was nothing in the oven to take
+        pat=lambda S,q:"".join(("C" if c>.5 else "R") if l>.5 else "E" for l,c in zip(q,med(S,2)))
+        return {"ts":int(v["t1"]*1000),"t0":int(v["t0"]*1000),"kind":"pull" if p>self.P_PULL else "visit","n":1,"p":round(p,2),"door":int(v["door"]),
+                "before":pat(v["pre"],b),"after":pat(post,a),"_im":(v["pre"][-1][3],post[-1][3])}
+    def _finish(self):
+        v,self.v=self.v,None
+        return [self._judge(v,self.clear[:self.N_POST])] if v and v["pre"] and self.clear else []
+    def step(self,im,t=None):
+        t=t or time.time(); self.frames+=1; ev=[]
+        if self.last_t is not None and t-self.last_t>self.LOST: self.clear=[]; self.v=None; self.prev=None; self.last_clear=t   # camera was away: start fresh
+        dt=min(10.0,t-self.last_t) if self.last_t is not None else 0.0; self.last_t=t
+        if self.last_clear is None: self.last_clear=t
+        n1=_rl_ncc(_rl_gray(im,RL_KNOB1),self.t1); n2=_rl_ncc(_rl_gray(im,RL_KNOB2),self.t2)
+        ov=_rl_gray(im,RL_OVEN,(45,39)); mo=0.0 if self.prev is None else float(np.abs(ov-self.prev).mean()); self.prev=ov
+        dark=float((np.asarray(im.crop(RL_OVEN),dtype=np.float32).max(-1)<40).mean())
+        leaf=min(n1,n2)<self.T_KNOB; blocked=mo>=self.T_MOTION or dark>=self.T_DARK
+        info={"t":t,"door":leaf,"shut_out":max(n1,n2)<self.T_KNOB,"blocked":blocked,"ncc":round(max(n1,n2),2),"dark":round(dark,3),"motion":round(mo,1)}
+        if leaf or blocked:
+            if self.v and t-self.v["t1"]<=self.GAP: self.v["t1"]=t
+            else: ev+=self._finish(); self.v={"t0":t,"t1":t,"door":0.0,"pre":self.clear[-self.N_PRE:]}
+            if leaf: self.v["door"]+=dt
+            self.clear=[]
+        else:
+            self.last_clear=t
+            if not self.clear or t-self.clear[-1][4]>=self.SAMPLE:
+                pL,pC,pT=self.classify(im); self.clear=(self.clear+[(pL,_rl_colour(im),pC,im.resize((384,256)),t)])[-12:]
+                info["pat"]="".join(("C" if pC[k]>.5 else "R") if pL[k]>.5 else "E" for k in range(6))
+                if self.v and len(self.clear)>=self.N_POST: ev+=self._finish()
+        if "pat" not in info: info["pat"]=self.last.get("pat","")
+        self.last=info; return ev
+ROTLOCAL={"on":False,"err":"","last_ts":0,"pat":"","door":False,"blocked":False,"blind":False,"frames":0,"ms":0}
+_RL_VISITS=[]                                                        # finished visits, newest last (survive an engine reset)
 _RL_ENGINE=None; _RL_LOCK=threading.Lock()
 _RL_SHOTS=os.path.join(os.path.dirname(os.path.abspath(__file__)),"rotcam_local_shots")
 def _rl_model():
     p=os.path.join(os.path.dirname(os.path.abspath(__file__)),"static","rotcam_local_model.json")
     with open(p,encoding="utf-8") as fh: return json.load(fh)
 def _rl_active():
-    cfg=_rotcam_cfg(); now=datetime.now().strftime("%H:%M")
-    return (cfg.get("active_start") or "09:30")<=now<=(cfg.get("active_end") or "20:30")
+    cfg=_rotcam_cfg(); now=datetime.now().strftime("%H:%M")            # its own hours: the first row can be out before 9:30, the last after 8:30
+    return (cfg.get("local_start") or "06:00")<=now<=(cfg.get("local_end") or "22:00")
+RL_BLIND_SECS=2400                                                   # good view: never more than 30 min between locks on the test days
+def _rl_oven_on():
+    if _oven_c() is not None: return True
+    with probe_lock: return any(v is not None and v>=50 for v in probe_temps.values())
+def _rl_blind(now=None):
+    """True when the oven is on but the watcher has had no usable look at it for 15 min (camera moved, covered or offline)."""
+    now=now or time.time()
+    if not ROTLOCAL.get("t_on") or not _rl_oven_on(): return False
+    if now-(ROTLOCAL.get("last_ts") or 0)/1000>900 and now-ROTLOCAL["t_on"]>900: return True     # no picture from the camera for 15 min
+    return now-ROTLOCAL["t_on"]>=RL_BLIND_SECS and sum(1 for t in _RL_LOCKS if t>now-RL_BLIND_SECS)<2
+def _rl_healthy(): return bool(ROTLOCAL.get("on")) and time.time()*1000-(ROTLOCAL.get("last_ts") or 0)<60000 and not _rl_blind()
+def _rl_visit_open():
+    e=_RL_ENGINE; return bool(e and e.v) and _rl_healthy()
+def _rl_left(t0,back=420):
+    """Did a row leave on a visit around the probe credit at t0? True / False / None = cannot say (visit still going, or blind)."""
+    with _RL_LOCK: vs=list(_RL_VISITS); e=_RL_ENGINE; cur=dict(e.v) if e and e.v else None
+    if any(v["kind"]=="pull" and v["ts"]/1000>=t0-back and v["t0"]/1000<=t0+60 for v in vs): return True
+    if not _rl_healthy() or (cur and cur["t0"]<=t0+60): return None
+    return False
+def _rl_before(t0,back=420):
+    """When to look for the BEFORE picture: just before the door opened for this pull; 2 min before the credit if no visit was seen."""
+    with _RL_LOCK:
+        e=_RL_ENGINE; vs=[(v["t0"]/1000,v["ts"]/1000,v["door"]) for v in _RL_VISITS]+([(e.v["t0"],e.v["t1"],e.v["door"])] if e and e.v else [])
+    st=[a for a,b,d in vs if d>=10 and b>=t0-back and a<=t0]
+    return min(st+[t0-108])-12
 def _rl_frame(cam):
     # one 768x512 RGB frame from the recorder still (draft-mode JPEG decode keeps the 6 MP still cheap)
     from PIL import Image; import io
@@ -1263,71 +1267,85 @@ def _rl_frame(cam):
     return im,""
 _RL_OFF=[0,0,0.0]                                                    # picture shift (dx,dy) found from the door knobs + when last searched
 _RL_TPL=None
-def _rl_align(im,force=False):
-    # find the two door knobs in a raw 768x512 frame; if the camera was knocked, shift every crop with them
+_RL_LOCKS=[]                                                         # times the door knobs were firmly found (blind check)
+def _rl_nmap(g,t,x0,y0,R):
+    h,w=t.shape; sub=g[y0-R:y0+R+h,x0-R:x0+R+w]; W=np.lib.stride_tricks.sliding_window_view(sub,(h,w)); W=W-W.mean((2,3),keepdims=True); t=t-t.mean()
+    return (W*t).sum((2,3))/(np.sqrt((W*W).sum((2,3))*(t*t).sum())+1e-6)
+def _rl_align(im,force=False,now=None):
+    """Find the two door knobs within 40 px of where they belong in a raw 768x512 frame. Returns how many px the crops moved.
+    A firm find (>=0.62, never reached anywhere else on the test days) or a fair one right where they already were counts
+    as a LOCK: with the oven on, under 2 locks in 40 min means the camera is no longer looking at the oven."""
     global _RL_TPL
     if _RL_TPL is None: m=_rl_model(); _RL_TPL=(np.asarray(m["t1"],np.float32),np.asarray(m["t2"],np.float32))
-    g=np.asarray(im.convert("L"),np.float32); R=24; best=(-2.0,0,0); cur=-2.0
-    def sc(dx,dy):
-        v=[]
-        for (x0,y0,x1,y1),t in ((RL_KNOB1,_RL_TPL[0]),(RL_KNOB2,_RL_TPL[1])):
-            if y0+dy<0 or x0+dx<0 or y1+dy>512 or x1+dx>768: return -2.0
-            v.append(_rl_ncc(g[y0+dy:y1+dy,x0+dx:x1+dx],t))
-        return min(v)
-    for dy in range(-R,R+1):
-        for dx in range(-R,R+1):
-            v=sc(dx,dy)
-            if v>best[0]: best=(v,dx,dy)
-    cur=sc(_RL_OFF[0],_RL_OFF[1]); _RL_OFF[2]=time.time()
-    if best[0]>=0.55 and (best[1],best[2])!=(_RL_OFF[0],_RL_OFF[1]) and best[0]-cur>=0.15:
-        _RL_OFF[0],_RL_OFF[1]=best[1],best[2]; print("rotcam_local: camera shifted, crops moved by",best[1],best[2],"score",round(best[0],2)); return True
-    return False
-def _rl_log(ev,im):
+    R=40; g=np.pad(np.asarray(im.convert("L"),np.float32),R,mode="edge")
+    sc=np.minimum(_rl_nmap(g,_RL_TPL[0],RL_KNOB1[0]+R,RL_KNOB1[1]+R,R),_rl_nmap(g,_RL_TPL[1],RL_KNOB2[0]+R,RL_KNOB2[1]+R,R))
+    iy,ix=np.unravel_index(int(sc.argmax()),sc.shape); best=float(sc[iy,ix]); bx,by=int(ix)-R,int(iy)-R
+    cur=float(sc[_RL_OFF[1]+R,_RL_OFF[0]+R]) if abs(_RL_OFF[0])<=R and abs(_RL_OFF[1])<=R else -2.0; _RL_OFF[2]=time.time()
+    near=abs(bx-_RL_OFF[0])<=2 and abs(by-_RL_OFF[1])<=2
+    if best>=0.62 or (best>=0.42 and near):
+        _RL_LOCKS.append(now or time.time()); del _RL_LOCKS[:-20]
+    if best>=0.62 and (bx,by)!=(_RL_OFF[0],_RL_OFF[1]) and best-cur>=0.1:
+        mv=max(abs(bx-_RL_OFF[0]),abs(by-_RL_OFF[1])); _RL_OFF[0],_RL_OFF[1]=bx,by
+        if mv>=5: print("rotcam_local: camera shifted, crops moved by",bx,by,"score",round(best,2))
+        return mv
+    return 0
+def _rl_log(ev):
+    ims=ev.pop("_im",None)
+    if ev["door"]<10: return                                          # someone walked past; nothing opened
     try:
-        os.makedirs(_RL_SHOTS,exist_ok=True); name="%d.jpg"%ev["ts"]; im.save(os.path.join(_RL_SHOTS,name),"JPEG",quality=60)
-        ev=dict(ev); ev["shot"]=name
-        old=sorted(f for f in os.listdir(_RL_SHOTS) if f.endswith(".jpg"))
-        for f in old[:-300]:
+        os.makedirs(_RL_SHOTS,exist_ok=True); name="%d.jpg"%ev["ts"]
+        sh=_PILImage.new("RGB",(768,256)); sh.paste(ims[0],(0,0)); sh.paste(ims[1],(384,0)); sh.save(os.path.join(_RL_SHOTS,name),"JPEG",quality=70); ev["shot"]=name
+        for f in sorted(f for f in os.listdir(_RL_SHOTS) if f.endswith(".jpg"))[:-600]:
             try: os.remove(os.path.join(_RL_SHOTS,f))
             except OSError: pass
-    except Exception as e: ev=dict(ev); ev["shot"]=""; ev["shot_err"]=str(e)[:60]
+    except Exception as e: ev["shot"]=""; ev["shot_err"]=str(e)[:60]
     with data_lock:
-        log=list(db.get("rotcam_local_log",[]) or []); log.append(ev); db["rotcam_local_log"]=log[-400:]; save_data(db)
-    print("rotcam-local:",ev["kind"],"x%d"%ev["n"],ev["why"],ev["before"],"->",ev["after"])
+        log=list(db.get("rotcam_visit_log",[]) or []); log.append(ev); db["rotcam_visit_log"]=log[-400:]; save_data(db)
+    _archive("rotcam",[ev])                                           # kept for good, so the camera and the probes can be compared over weeks
+    print("rotcam-local:",ev["kind"],ev["p"],"door",ev["door"],ev["before"],"->",ev["after"])
 def rotcam_local_loop():
     global _RL_ENGINE
     time.sleep(25)
     while True:
         try:
-            if not _rl_active(): ROTLOCAL["on"]=False; time.sleep(60); continue
+            if not _rl_active(): ROTLOCAL.update(on=False,blind=False,t_on=0); _RL_ENGINE=None; del _RL_LOCKS[:]; time.sleep(60); continue
             cam=_cam_by_id(str(settings.get("rot_cam_id") or "dca23f9f"))
             if not cam: ROTLOCAL.update(on=False,err="no rotisserie camera"); time.sleep(60); continue
-            if _RL_ENGINE is None: _RL_ENGINE=_RotLocal(_rl_model(),swaps=bool(_rotcam_cfg().get("local_swaps")))
-            due=60 if ROTLOCAL.get("door") else 600
-            if time.time()-_RL_OFF[2]>due:
+            if _RL_ENGINE is None: _RL_ENGINE=_RotLocal(_rl_model())
+            if not ROTLOCAL.get("t_on"): ROTLOCAL["t_on"]=time.time()
+            ROTLOCAL["blind"]=_rl_blind()
+            if time.time()-_RL_OFF[2]>60:                                 # look for the knobs once a minute (~80 ms)
                 dx0,dy0=_RL_OFF[0],_RL_OFF[1]; _RL_OFF[0]=_RL_OFF[1]=0; raw,_e=_rl_frame(cam); _RL_OFF[0],_RL_OFF[1]=dx0,dy0
-                if raw is not None and _rl_align(raw): _RL_ENGINE=_RotLocal(_rl_model(),swaps=bool(_rotcam_cfg().get("local_swaps")))
+                if raw is not None and _rl_align(raw)>=5: _RL_ENGINE=_RotLocal(_rl_model())   # a 1-2 px jiggle keeps the visit in progress
                 _RL_OFF[2]=time.time()
             t0=time.time(); im,err=_rl_frame(cam)
             if im is None: ROTLOCAL.update(on=True,err=err[:80]); time.sleep(6); continue
-            with _RL_LOCK: evs=_RL_ENGINE.step(im,time.time()); last=dict(_RL_ENGINE.last)
+            with _RL_LOCK:
+                evs=_RL_ENGINE.step(im,time.time()); last=dict(_RL_ENGINE.last)
+                _RL_VISITS.extend({k:v for k,v in ev.items() if k!="_im"} for ev in evs); del _RL_VISITS[:-40]
             ROTLOCAL.update(on=True,err="",shift=[_RL_OFF[0],_RL_OFF[1]],last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
-                            tray=last.get("tray",0.0),frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
-            for ev in evs: _rl_log(ev,im)
-            time.sleep(max(0.5,2.0-(time.time()-t0)))
+                            frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
+            for ev in evs: _rl_log(ev)
+            time.sleep(max(0.5,10.0-(time.time()-t0)))                    # one look every 10 s: what the visit rule was taught and tested on
         except Exception as e:
             ROTLOCAL.update(err=str(e)[:80]); print("rotcam_local_loop:",e); time.sleep(15)
 def _rl_today():
     # today's camera-seen pulls (rows) and the last one's time — the card's one line
     d0=datetime.now().replace(hour=0,minute=0,second=0,microsecond=0).timestamp()*1000
-    ev=[e for e in (db.get("rotcam_local_log",[]) or []) if e.get("kind")=="pull" and e.get("ts",0)>=d0]
-    return {"rows":sum(int(e.get("n",1)) for e in ev),"last":(ev[-1]["ts"] if ev else 0),"on":ROTLOCAL["on"],"err":ROTLOCAL["err"],"pat":ROTLOCAL["pat"]}
+    ev=[e for e in (db.get("rotcam_visit_log",[]) or []) if e.get("kind")=="pull" and e.get("ts",0)>=d0]
+    return {"rows":len(ev),"last":(ev[-1]["ts"] if ev else 0),"on":ROTLOCAL["on"],"blind":bool(ROTLOCAL.get("blind")),"err":ROTLOCAL["err"],"pat":ROTLOCAL["pat"]}
 _PV_PROMPT=("Two photos of the same 6-row rotisserie oven, BEFORE and AFTER, about three minutes apart. "
     "Rows are counted from the top. A loaded row holds whole chickens on a spit; an empty row shows only the bare rack. "
     "Answer with JSON only, every value a bare integer or true/false (no lists): {\"before\":<number of loaded rows in BEFORE>,\"after\":<number of loaded rows in AFTER>,"
     "\"top_changed\":<true if the chickens in the top loaded row of AFTER are not the same birds as the top loaded row of BEFORE (paler, less cooked, or a different row moved up), else false>,"
     "\"blocked\":<true if either view is blocked by a person or door>}")
-_PV_WHY={}
+class _PVWhy(threading.local):
+    # why the camera said what it said, one per running check (two pulls checked at once used to swap reasons)
+    last=""
+    def get(self,k,d=None): return getattr(self,k,d)
+    def __setitem__(self,k,v): setattr(self,k,v)
+    def __getitem__(self,k): return getattr(self,k,"")
+_PV_WHY=_PVWhy()
 def _nvr_playback_frame(cam,t,span=8,maxw=800):
     # One JPEG from the recorder's PLAYBACK at wall-clock time t (Dahua loadfile.cgi + ffmpeg, keyframe only).
     # Used by pull-verify when the live snapshot buffer has nothing: the 6MP rotisserie still is slow and
@@ -1423,8 +1441,8 @@ def _pv_run(pid,name,peak,t0,read,now=time.time,sleep=time.sleep,before=None,gra
     return probe,cam,_pv_decide(probe,cam),hi
 def _pull_verify(pid,name,peak,t0):
     if not _pv_cfg()["on"] or _rot_mode()!="probe": return
-    c=_pv_cfg(); cam=_cam_by_id(c["cam"]); before=_rotbuf_at(t0-120) if cam else None
-    if cam and not before: before,_w=_nvr_playback_frame(cam,t0-120)     # live buffer empty -> recorder playback
+    c=_pv_cfg(); cam=_cam_by_id(c["cam"]); tb=_rl_before(t0); before=_rotbuf_at(tb) if cam else None
+    if cam and not before: before,_w=_nvr_playback_frame(cam,tb)         # live buffer empty -> recorder playback
     def read():
         with probe_lock: return probe_temps.get(pid)
     def grab():
@@ -1433,13 +1451,18 @@ def _pull_verify(pid,name,peak,t0):
         return jpeg or _rotbuf_at(time.time())
     try: probe,camr,decision,hi=_pv_run(pid,name,peak,t0,read,before=before,grab=grab if cam else None,camera=_pv_camera if cam else None)
     except Exception as e: print("pull_verify:",e); return
+    left=None
+    if decision!="keep":                                                  # about to question a credit: did the local watcher see a row leave?
+        left=_rl_left(t0); t_end=time.time()+240
+        while left is None and _rl_visit_open() and time.time()<t_end: time.sleep(5); left=_rl_left(t0)   # someone is still at the oven
+        if left: decision="keep"
     why="probe back to %s° (was %s°), camera: %s"%(hi,peak,camr or "no check")
-    if decision=="undo": _pull_undo(pid,name,"re-seated — "+why)
-    elif decision=="ask": _rot_ask_add("verify","%s re-seated?"%name,pid,name,yes="Keep 4",no="Take back 4")
+    if decision=="undo": _pull_undo(pid,name,"re-seated — "+why,int(t0*1000))
+    elif decision=="ask": _rot_ask_add("verify","%s %s re-seated?"%(name,datetime.fromtimestamp(t0).strftime("%I:%M").lstrip("0")),pid,name,yes="Keep 4",no="Take back 4",pull_ts=int(t0*1000))
     try:
         with data_lock:
             log=list(db.get("pull_verify_log",[]) or []); log.append({"ts":int(time.time()),"probe":pid,"name":name,"peak":peak,
-                "hi":hi,"probe_says":probe,"camera":camr,"cam_why":_PV_WHY.get("last",""),"decision":decision})
+                "hi":hi,"probe_says":probe,"camera":camr,"cam_why":_PV_WHY.get("last",""),"local_left":left,"before_ago":int(t0-tb),"pull_ts":int(t0*1000),"decision":decision})
             db["pull_verify_log"]=log[-100:]; save_data(db)
     except Exception: pass
 def _probe_credit_stock(pid,name,temp,peak=None):
@@ -4239,7 +4262,7 @@ def api_comp_send():
 
 @app.route("/api/rotcam_local")
 def api_rotcam_local():
-    return jsonify({"ok":True,"status":ROTLOCAL,"today":_rl_today(),"log":(db.get("rotcam_local_log",[]) or [])[-120:]})
+    return jsonify({"ok":True,"status":ROTLOCAL,"today":_rl_today(),"log":(db.get("rotcam_visit_log",[]) or [])[-120:]})
 @app.route("/api/rotcam_local_shot/<name>")
 def api_rotcam_local_shot(name):
     if not re.fullmatch(r"\d+\.jpg",name or ""): return jsonify({"ok":False}),404
@@ -11129,7 +11152,7 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
 # Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
 # ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
 # screen that still holds an old copy can't post it back over the server's newer one.
-_DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log",
+_DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log","rotcam_visit_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
             "cook_guide","cater_manual","cater_edits","cater_links","order_cart"))
