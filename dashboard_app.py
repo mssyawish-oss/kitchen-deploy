@@ -12995,7 +12995,7 @@ def _cook_order(o):
 _COOK_COLOR={"grill":"#F59E0B","fryer":"#60A5FA"}
 _COOK_MAX_MIN=90                       # safety net: an order never stays on the strip longer than this
 def _cook_state():
-    st=db.setdefault("cook_strip_state",{}); st.setdefault("bumped",{}); return st
+    st=db.setdefault("cook_strip_state",{}); st.setdefault("bumped",{}); st.setdefault("passed",{}); return st
 def _cook_strip_scale():
     """Size of the Burger KDS bubble (Cook Strip app 1.1+). Change cook_strip_scale.txt to resize it, no restart needed."""
     try:
@@ -13007,6 +13007,7 @@ def _cook_strip_payload():
     """Burger KDS cook strip: proteins on orders still showing on the Burger KDS (bumped there = gone)."""
     now=time.time(); now_ms=now*1000; st=_cook_state()
     for k in [k for k,v in st["bumped"].items() if now-v>6*3600]: st["bumped"].pop(k,None)
+    for k in [k for k,v in list(st["passed"].items()) if now-v>6*3600]: st["passed"].pop(k,None)
     # Pass bump slips, used for TILL orders only: ticket name -> when the Pass cleared it. (15 Dec 2026: every order used to be
     # matched to these slips by name alone. Two kiosk orders were both called "James"; the Pass cleared the Mac & Cheese one and
     # the Big Bruno on the other stopped counting while it was still on the Burger screen. One or two burger orders a day share a name.)
@@ -13022,7 +13023,7 @@ def _cook_strip_payload():
     tot={}; n_open=0; open_list=[]
     for o in (_KDS_RAW.get("orders") or []):
         oid=o.get("id")
-        if not oid or oid in st["bumped"] or not o.get("fulfillments"): continue
+        if not oid or oid in st["bumped"] or oid in st["passed"] or not o.get("fulfillments"): continue
         src=((o.get("source") or {}).get("name") or "").strip()
         if src.lower() in hide: continue
         ff=[(f.get("state") or "").upper() for f in o.get("fulfillments") or []]
@@ -13048,7 +13049,8 @@ def _cook_strip_payload():
         for f in o.get("fulfillments") or []:
             rec=rec or (f.get("pickup_details") or {}).get("recipient") or (f.get("delivery_details") or {}).get("recipient") or {}
         name=(tname.lstrip('#') or rec.get("display_name") or "").strip()
-        if ispos and name and pass_bumped.get(name.lower(),0)>=created.timestamp(): continue   # till order: its Pass slip was printed after it was rung up
+        if ispos and name and pass_bumped.get(name.lower(),0)>=created.timestamp():   # till order: its Pass slip was printed after it was rung up
+            st["passed"][oid]=now; continue    # remember it by order id: the Pass slip list forgets after 60 min, this bar keeps orders 90 min
         c={}
         for li in o.get("line_items") or []:
             mods=[(m.get("name"),m.get("quantity") or 1) for m in li.get("modifiers") or [] if m.get("name")]
