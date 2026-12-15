@@ -13007,7 +13007,17 @@ def _cook_strip_payload():
     """Burger KDS cook strip: proteins on orders still showing on the Burger KDS (bumped there = gone)."""
     now=time.time(); now_ms=now*1000; st=_cook_state()
     for k in [k for k,v in st["bumped"].items() if now-v>6*3600]: st["bumped"].pop(k,None)
-    pass_bumped={str(b.get("name","")).strip().lstrip('#').lower() for b in (KDS_SCREEN.get("bumped") or {}).values()}
+    # Pass bump slips, used for TILL orders only: ticket name -> when the Pass cleared it. (15 Dec 2026: every order used to be
+    # matched to these slips by name alone. Two kiosk orders were both called "James"; the Pass cleared the Mac & Cheese one and
+    # the Big Bruno on the other stopped counting while it was still on the Burger screen. One or two burger orders a day share a name.)
+    pass_bumped={}
+    for b in list((KDS_SCREEN.get("bumped") or {}).values()):         # list(): other threads add slips while we read
+        if not isinstance(b,dict): continue
+        if re.match(r"(kiosk|square online|uber|doordash|menulog|deliveroo)",str(b.get("source") or "").strip().lower()): continue   # not a till slip
+        k=str(b.get("name","")).strip().lstrip('#').lower()
+        try: t=float(b.get("ts") or 0)
+        except (TypeError,ValueError,OverflowError): t=0
+        if k: pass_bumped[k]=max(pass_bumped.get(k,0),t)
     hide={x.strip().lower() for x in (db.get("orders_hide_sources") or ["Payment Links"]) if str(x).strip()}
     tot={}; n_open=0; open_list=[]
     for o in (_KDS_RAW.get("orders") or []):
@@ -13027,13 +13037,18 @@ def _cook_strip_payload():
                 if d and (due is None or d<due): due=d
         start=(due.timestamp()-15*60) if due else created.timestamp()
         if now<start or now-start>_COOK_MAX_MIN*60: continue          # pre-order not due yet / safety net
-        if src.lower()!="point of sale" and ff and all(x in ("COMPLETED","CANCELED","CANCELLED","FAILED") for x in ff): continue
+        ispos=src.lower()=="point of sale"
+        # Safety net - already cleared at the Pass (for when the Burger bump slip is missed).
+        # Kiosk / online / delivery apps: Square marks THAT order PREPARED when the Pass clears it - exact, per order, and the
+        # same rule the /fryer and /fried boards use. Till orders are COMPLETED the moment they are paid, so Square cannot
+        # tell us; for those the Pass bump slip decides, a few lines down.
+        if not ispos and ff and all(x in ("PREPARED","COMPLETED","CANCELED","CANCELLED","FAILED") for x in ff): continue
         tname=(o.get("ticket_name") or "").strip()
         rec={}
         for f in o.get("fulfillments") or []:
             rec=rec or (f.get("pickup_details") or {}).get("recipient") or (f.get("delivery_details") or {}).get("recipient") or {}
         name=(tname.lstrip('#') or rec.get("display_name") or "").strip()
-        if name and name.lower() in pass_bumped: continue              # safety net: already cleared at the Pass
+        if ispos and name and pass_bumped.get(name.lower(),0)>=created.timestamp(): continue   # till order: its Pass slip was printed after it was rung up
         c={}
         for li in o.get("line_items") or []:
             mods=[(m.get("name"),m.get("quantity") or 1) for m in li.get("modifiers") or [] if m.get("name")]
