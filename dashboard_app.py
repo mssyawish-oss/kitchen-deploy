@@ -11124,6 +11124,11 @@ def get_db():
     safe["rotcam_public"]["bench_user"]=rc.get("bench_user","")   # username is not secret — show it so it can be verified
     safe["rotcam_public"]["bench_has_pass"]=bool((rc.get("bench_pass") or "").strip() or (rc.get("bench_rtsp_url") or "").strip())
     safe["rotcam_has_key"]=bool((rc.get("gemini_key") or "").strip())
+    # 18 Dec security check: these four were still shipped whole, so anyone on the shop Wi-Fi could read the
+    # Square token, the Gmail app password, the Dialpad key and the label relay key from /api/data.
+    for _k,_f in _SECRET_FIELDS.items():
+        if isinstance(snap.get(_k),dict):
+            safe[_k]={k:v for k,v in snap[_k].items() if k!=_f}|{"has_"+_f:bool(str(snap[_k].get(_f) or "").strip())}
     try: safe["backend_update_pending"]=os.path.exists(PENDING_FILE)
     except Exception: safe["backend_update_pending"]=False
     try:                                       # deploy-pipeline health, so a stalled auto-deploy is visible on screen
@@ -11156,6 +11161,7 @@ _DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_l
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
             "cook_guide","cater_manual","cater_edits","cater_links","order_cart"))
+_SECRET_FIELDS={"square_config":"access_token","email_config":"smtp_pass","dialpad":"api_key","label_printer":"relay_key"}   # section -> secret field never shipped to screens
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
 def api_pin_verify():
@@ -11194,6 +11200,15 @@ def update_db():
     for k in _SERVER_KEYS:
         if k in payload: payload.pop(k); dropped.append(k)   # server-owned: never take a client's copy
     for k in _DATA_SKIP: payload.pop(k,None)   # never sent to screens → any copy a screen has is stale
+    with data_lock:
+        for _k,_f in _SECRET_FIELDS.items():   # screens never hold these secrets → a blank or missing one means "keep the saved one"
+            if isinstance(payload.get(_k),dict):
+                row=dict(payload[_k]); row.pop("has_"+_f,None)
+                if not str(row.get(_f) or "").strip():
+                    old=(db.get(_k) or {}).get(_f) if isinstance(db.get(_k),dict) else None
+                    if old: row[_f]=old
+                    else: row.pop(_f,None)
+                payload[_k]=row
     with data_lock:
         if isinstance(payload.get("staff"),list):
             # merge PIN state: browser rows never carry hashes, so keep what we have; a plaintext 'pin'
