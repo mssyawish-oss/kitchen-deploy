@@ -125,7 +125,7 @@ timer_triggers={1:False,2:False,3:False,4:False}
 
 # ── shared batch timers (state lives in db so every device sees the same countdown) ──
 _MIN_TIMERS=4     # the four fixed slots (one per probe — trigger_timer_start indexes these directly)
-_MAX_TIMERS=12    # sanity cap so a runaway loop can't grow the board forever
+_MAX_TIMERS=24    # sanity cap so a runaway loop can't grow the board forever (was 12; 18 Dec 2026 a busy day filled all 12)
 def _default_timers():
     s=settings["use_by_minutes"]*60
     return [{"id":i,"label":"Batch %d"%(i+1),"total":s,"remaining":s,"running":False,"end_at":None,"expired":False} for i in range(_MIN_TIMERS)]
@@ -133,6 +133,11 @@ def _default_timers():
 if not isinstance(db.get("timers"),list) or len(db.get("timers") or [])<_MIN_TIMERS:
     db["timers"]=_default_timers(); save_data(db)
 
+def _batch_next_seq():
+    """Today's batch number: 1, 2 … 13, 14. Separate from the slot, because slots get reused."""
+    day=time.strftime("%Y-%m-%d"); sq=db.get("batch_seq") or {}
+    n=(sq.get("n",0) if sq.get("day")==day else 0)+1; db["batch_seq"]={"day":day,"n":n}
+    return n
 def _batch_auto_start(temp=None):
     """A batch landed on the bench (probed pull OR manual + Cooked row) → start the next free
     batch timer so the dash grows its batch row automatically."""
@@ -145,14 +150,23 @@ def _batch_auto_start(temp=None):
             # Every slot busy. Five rows inside one 2h use-by window is a normal big night, and the
             # old code silently dropped the batch — grow the board instead. Extras collapse again
             # from the tail as they're ended (see api_timer).
-            if len(tl)>=_MAX_TIMERS: return
-            s=settings["use_by_minutes"]*60
-            tl.append({"id":len(tl),"label":"Batch %d"%(len(tl)+1),"total":s,"remaining":s,
-                       "running":False,"end_at":None,"expired":False})
-            db["timers"]=tl; slot=len(tl)-1
+            if len(tl)>=_MAX_TIMERS:
+                # Board full. This used to DROP the new batch (18 Dec 2026: 12 batches ran out, nobody tapped
+                # Stop alarm, every newer batch went missing). The newest batch always wins: the oldest
+                # finished one goes to today's done list and its slot is reused.
+                old=[i for i,t in enumerate(tl) if t.get("expired")]
+                if not old: return
+                slot=min(old,key=lambda i:(tl[i].get("started_at") or 0))
+                _batch_log_add(tl[slot],tl[slot].get("expired_at") or now,True)
+            else:
+                s=settings["use_by_minutes"]*60
+                tl.append({"id":len(tl),"label":"Batch %d"%(len(tl)+1),"total":s,"remaining":s,
+                           "running":False,"end_at":None,"expired":False})
+                db["timers"]=tl; slot=len(tl)-1
         t=tl[slot]; rem=int(t.get("total") or 7200)
+        n=_batch_next_seq()
         t.update({"running":True,"expired":False,"remaining":rem,"end_at":now+rem,
-                  "started_at":now,"start_temp":temp,"id":slot})
+                  "started_at":now,"start_temp":temp,"id":slot,"seq":n})
         save_data(db)
 
 def _recent_pull_temp():
@@ -174,7 +188,7 @@ def _batch_log_add(t,now,expired):
     try:
         lt=time.localtime(now); day=time.strftime("%Y-%m-%d",lt)
         log=[e for e in (db.get("batch_day_log") or []) if e.get("day")==day]
-        log.append({"day":day,"n":(t.get("id",0) or 0)+1,"label":t.get("label") or "",
+        log.append({"day":day,"n":t.get("seq") or ((t.get("id",0) or 0)+1),"label":t.get("label") or "",
                     "started_at":t.get("started_at"),"ended_at":now,
                     "temp":t.get("start_temp"),"expired":bool(expired)})
         db["batch_day_log"]=log[-60:]
@@ -210,7 +224,7 @@ def timers_snapshot():
                     if lt.tm_hour>=21 or ea<today0:
                         if t.get("started_at"): _batch_log_add(t,ea or now,True)
                         t.update({"expired":False,"remaining":t.get("total",5400),"end_at":None,"expired_at":None,
-                                  "started_at":None,"start_temp":None})
+                                  "started_at":None,"start_temp":None,"seq":None})
                         changed=True
                 out.append(dict(t))
         if changed: save_data(db)
@@ -11060,7 +11074,7 @@ def api_timer():
             fresh=not (0<cur<t["total"])                      # a resume keeps the original start stamps
             t.update({"running":True,"expired":False,"remaining":rem,"end_at":now+rem})
             if fresh or not t.get("started_at"):
-                t["started_at"]=now; t["start_temp"]=_recent_pull_temp(); t["id"]=i
+                t["started_at"]=now; t["start_temp"]=_recent_pull_temp(); t["id"]=i; t["seq"]=_batch_next_seq()
         elif action=="pause":
             t.update({"running":False,"end_at":None,"remaining":cur})
         elif action=="adjust":
@@ -11070,7 +11084,7 @@ def api_timer():
         elif action in ("end","confirm"):
             if t.get("started_at"): t["id"]=i; _batch_log_add(t,now,bool(t.get("expired")))
             t.update({"running":False,"expired":False,"end_at":None,"remaining":t["total"],
-                      "started_at":None,"start_temp":None})
+                      "started_at":None,"start_temp":None,"seq":None})
             # collapse grown slots from the TAIL only — popping a middle one would renumber the
             # batches still counting down on the wall.
             tl=db["timers"]

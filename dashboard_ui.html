@@ -246,9 +246,9 @@ body.style-v2.view-wall #rot-live .rl-actions button{height:42px;min-width:0;wid
    up under the 4 probe cards (same gap 14px). The "Start a batch" bar is a sibling ABOVE the grid. */
 body.style-v2.view-wall #page-probes .pb-sec #timers-grid.brows{
   display:grid;   /* row flow (default): fill ACROSS the top first, then wrap down */
-  grid-template-rows:repeat(4,minmax(0,1fr));
+  grid-template-rows:repeat(var(--batch-rows,8),minmax(0,1fr));
   grid-template-columns:repeat(var(--batch-cols,4),minmax(0,1fr));
-  gap:14px;max-height:none;align-items:stretch;align-content:stretch;overflow:hidden;}
+  gap:8px 14px;max-height:none;align-items:stretch;align-content:stretch;overflow:hidden;}
 body.style-v2.view-wall #timers-grid .brow{margin:0;height:auto;min-height:0;overflow:hidden;align-items:center;}
 body.style-v2.view-wall #timers-grid .brow .binfo{min-width:0;}
 body.style-v2.view-wall #timers-grid .brow .binfo b,
@@ -1043,6 +1043,18 @@ body.hide-fried #rl-fry{display:none!important;}   /* Settings → hide the frie
 .brow .bbtn{flex-shrink:0;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:var(--r-sm);padding:7px 13px;font-size:var(--fs-sm);font-weight:700;cursor:pointer;}
 .brow .bbtn.go{background:#16a34a;border-color:#16a34a;color:#fff;}
 .brow .bbtn.stopal{background:var(--red);border-color:var(--red);color:#fff;}
+/* MINI batch card (18 Dec 2026): one line - number, time out, time left, one button */
+.brow.bmini{gap:10px;padding:0 6px 0 8px;min-height:38px;border-left-width:4px;}
+.brow.bmini .bnum{min-width:30px;text-align:center;padding:2px 6px;font-size:16px;}
+.brow.bmini .bout{flex:1;min-width:0;font-size:16px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;}
+.brow.bmini .bclock{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.brow.bmini .bup{font-size:15px;font-weight:800;color:#fff;letter-spacing:.04em;white-space:nowrap;}
+.brow.bmini.alarm .bclock{display:none;}
+.brow.bmini.alarm{background:color-mix(in srgb,var(--red) 30%,var(--surface2));border-color:var(--red);}
+.brow.bmini .bbtn{padding:4px 12px;font-size:15px;min-height:30px;}
+.brow.bmini.done{opacity:.5;border-left-color:var(--border2);}
+.brow.bmini.done .bnum{background:var(--border2);color:var(--muted);}
+.brow.bmini.done .bclock{font-size:14px;font-weight:600;color:var(--muted);}
 .brow.startrow{border-style:dashed;border-left-width:1px;}
 
 .probe-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:11px;justify-content:flex-start;box-shadow:var(--shadow);}
@@ -6271,29 +6283,25 @@ function renderTimers(){
   const rows=[];
   active.sort((a,b)=>(b.started_at||0)-(a.started_at||0)).forEach(t=>{
     const id=timers.indexOf(t);
-    const meta=[t.expired?'<b style="color:var(--red);">TIME UP</b>':(t.running?null:'paused'),
-                t.started_at?('Started '+_tm(t.started_at)):null,
-                (t.start_temp!=null)?(t.start_temp.toFixed(1)+'&deg; at pull'):null].filter(Boolean).join(' &middot; ');
-    rows.push(`<div class="brow ${t.expired?'alarm':''}" id="tc${id}" style="--bacc:${AC[id%4]};">
-      <span class="bnum">${id+1}</span>
-      <div class="binfo"><b>${_mEsc(t.batch||('Batch '+(id+1)))}</b><span>${meta}</span></div>
+    // MINI CARD (Marcel 18 Dec 2026: half the size, simpler): batch number · time it came out · time left · ONE button
+    const n=t.seq||(id+1);
+    rows.push(`<div class="brow bmini ${t.expired?'alarm':(t.running?'':'paused')}" id="tc${id}" style="--bacc:${AC[(n-1)%4]};">
+      <span class="bnum">${n}</span>
+      <span class="bout">${t.started_at?_tm(t.started_at):''}</span>
+      ${t.expired?'<span class="bup">TIME UP</span>':''}
       <span class="bclock"><span class="timer-display" id="td${id}" style="font-size:inherit;color:inherit;">${fmt(t.remaining)}</span></span>
-      ${t.expired?`<button class="bbtn stopal" onclick="confirmT(${id})">Stop alarm</button>`
-        :(t.running?'':`<button class="bbtn" onclick="startT(${id})">&#9658; Resume</button>`)}
-      <button class="bbtn" onclick="endT(${id})">&#9632; End</button>
+      ${t.expired?`<button class="bbtn stopal" onclick="confirmT(${id})">Stop</button>`
+        :(t.running?`<button class="bbtn" onclick="endT(${id})">End</button>`
+        :`<button class="bbtn" onclick="startT(${id})">&#9658;</button><button class="bbtn" onclick="endT(${id})">End</button>`)}
     </div>`);
   });
   (window._batchLog||[]).slice().reverse().forEach(e=>{
-    const meta=[e.started_at?(_tm(e.started_at)+' &ndash; '+_tm(e.ended_at)):_tm(e.ended_at),
-                (e.temp!=null)?(Number(e.temp).toFixed(1)+'&deg; at pull'):null,
-                e.expired?'ran full time':null].filter(Boolean).join(' &middot; ');
-    rows.push(`<div class="brow done"><span class="bnum" style="background:var(--border2);color:var(--muted);">${e.n}</span>
-      <div class="binfo"><b>${_mEsc(e.label||('Batch '+e.n))}</b><span>${meta}</span></div>
-      <span class="bclock">done</span></div>`);
+    rows.push(`<div class="brow bmini done"><span class="bnum">${e.n}</span>
+      <span class="bout">${e.started_at?_tm(e.started_at):''}</span><span class="bclock">done</span></div>`);
   });
   grid.innerHTML=rows.join('');
-  // 4 rows tall by default; every 4 more cards adds a column (5th, 6th…). Cards shrink to fit.
-  grid.style.setProperty('--batch-cols', Math.max(4, Math.ceil(rows.length/4)));
+  // half-height cards (Marcel 18 Dec 2026): 4 across, 8 rows tall by default; more rows only past 32 cards
+  grid.style.setProperty('--batch-cols',4);grid.style.setProperty('--batch-rows',Math.max(8,Math.ceil(rows.length/4)));
   _fitPad();   // batch count changed the content height → re-balance the vertical fit
 }
 function startT(id){const t=timers[id];if(t.remaining<=0&&!t.expired)return;t.running=true;t.expired=false;renderTimers();postTimer(id,'start');}
