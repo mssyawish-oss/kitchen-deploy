@@ -11153,14 +11153,14 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
               # appData save kept pushing a STALE copy over it — twice on 7 Aug this flipped the
               # printer off relay mode and silently broke label printing mid-service.
               "label_printer",
-              "foodwatch_log","cater_fired","cater_seen","cater_manual","cater_edits","cater_links","order_cart")   # written by the food watcher only; a tablet's stale copy must never put old history back
+              "foodwatch_log","cater_fired","cater_seen","cater_manual","cater_edits","cater_links","order_cart","who_log")   # written by the food watcher only; a tablet's stale copy must never put old history back
 # Logs/caches no screen reads from /api/data (each has its own endpoint, or is server-only). They made up
 # ~40% of the 1.2 MB every kitchen screen downloaded every 10 s (3 Dec speed-up). Not shipped any more, and a
 # screen that still holds an old copy can't post it back over the server's newer one.
 _DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log","rotcam_visit_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
-            "cook_guide","cater_manual","cater_edits","cater_links","order_cart"))
+            "cook_guide","cater_manual","cater_edits","cater_links","order_cart","who_log"))
 _SECRET_FIELDS={"square_config":"access_token","email_config":"smtp_pass","dialpad":"api_key","label_printer":"relay_key"}   # section -> secret field never shipped to screens
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
@@ -11182,7 +11182,120 @@ def api_pin_verify():
         if anyrole: return jsonify({"ok":False,"error":"Needs "+" / ".join(roles)+" access","role":anyrole.get("role")})
         return jsonify({"ok":False,"error":"Incorrect PIN"})
     _PIN_TRIES.pop(ip,None)
-    return jsonify({"ok":True,"name":st.get("name") or "Staff","role":str(st.get("role") or ""),"id":st.get("id")})
+    out={"ok":True,"name":st.get("name") or "Staff","role":str(st.get("role") or ""),"id":st.get("id")}
+    if d.get("phone"): out.update({"token":_who_issue(st),"hours":_WHO_HOURS})   # phone sign-in: remember who for 12 h
+    return jsonify(out)
+
+# ── PHONE SIGN-IN (Marcel 18 Dec 2026: "use a PIN to open the app version of the dash so I know who does
+# what, like place orders"). A phone signs in with its staff PIN and gets a token for 12 hours; every POST
+# it makes carries the token (X-Who header), and the server writes "who did what" to who_log. The shop's
+# wall screens and tablets never sign in and are not affected. Tokens live in their own file, never in
+# kitchen_data.json, so they never reach /api/data or a backup copy.
+_WHO_FILE=os.path.join(BASE_DIR,"who_tokens.json")
+_WHO_HOURS=12
+_who_lock=threading.Lock()
+def _who_load():
+    try:
+        with open(_WHO_FILE,encoding="utf-8") as f: t=json.load(f)
+        return t if isinstance(t,dict) else {}
+    except Exception: return {}
+_WHO_TOKENS=_who_load()
+def _who_save():
+    try:
+        tmp=_WHO_FILE+".tmp"
+        with open(tmp,"w",encoding="utf-8") as f: json.dump(_WHO_TOKENS,f)
+        os.replace(tmp,_WHO_FILE)
+    except Exception as e: print("who save:",e)
+def _who_issue(st):
+    tok=_secrets.token_urlsafe(24); now=time.time()
+    with _who_lock:
+        for k in [k for k,v in _WHO_TOKENS.items() if (v.get("exp") or 0)<now]: _WHO_TOKENS.pop(k,None)
+        _WHO_TOKENS[tok]={"name":str(st.get("name") or "Staff")[:40],"id":st.get("id"),"role":str(st.get("role") or ""),"exp":now+_WHO_HOURS*3600}
+        _who_save()
+    return tok
+def _who_now():
+    """The signed-in phone user for this request, or None (wall screens, tablets, expired token)."""
+    try:
+        v=_WHO_TOKENS.get(request.headers.get("X-Who") or "")
+        return v if v and (v.get("exp") or 0)>time.time() else None
+    except Exception: return None
+@app.route("/api/who_me")
+def api_who_me():
+    w=_who_now()
+    return jsonify({"ok":bool(w),"name":(w or {}).get("name",""),"exp":int(((w or {}).get("exp") or 0)*1000)})
+@app.route("/api/who_signout",methods=["POST"])
+def api_who_signout():
+    tok=request.headers.get("X-Who") or ""
+    with _who_lock:
+        if _WHO_TOKENS.pop(tok,None) is not None: _who_save()
+    return jsonify({"ok":True})
+# what each action is called in the "Who did what" list (anything not listed is left out: polls, acks, tests)
+_WHO_PATHS={"/api/product_disable":"Turned item off","/api/product_enable":"Turned item on",
+    "/api/comp_send":"Sent comp voucher","/api/comp_resend":"Re-sent comp voucher","/api/comp_remove":"Removed comp voucher",
+    "/api/print_labels":"Printed labels","/api/sauce_label_print":"Printed sauce labels","/api/drygoods_print":"Printed dry goods label",
+    "/api/cater_label_print":"Printed catering labels","/api/recipe_tag_print":"Printed recipe tag","/api/ck_print":"Printed chicken slip",
+    "/api/print_order":"Printed order","/api/cater_mark":"Marked catering order","/api/cater_unmark":"Unmarked catering order",
+    "/api/cater_edit":"Edited catering order","/api/cater_done":"Catering order done","/api/cater_link":"Combined catering orders",
+    "/api/order_mark":"Marked order","/api/kds_bump":"Bumped order","/api/rot_put_on":"Put chickens on","/api/rot_adjust":"Changed chicken count",
+    "/api/rot_reset":"Reset chicken count","/api/fry_put_on":"Put fried on","/api/fry_adjust":"Changed fried count","/api/fry_reset":"Reset fried count",
+    "/api/log_drop":"Logged a drop","/api/roster_send":"Sent roster","/api/alarm_settings":"Changed alarm settings",
+    "/api/features":"Changed settings","/api/import_square_team":"Imported staff from Square","/api/drygoods_delete":"Deleted dry goods label",
+    "/api/timer":"Set a timer","/api/order_cart":"Changed order cart"}
+_WHO_KEYS={"packdown_checks":"Checklist job","packdown_log":"","jobs_done":"Prep job done","prep_today":"Prep list","prep_scheduled":"Prep list",
+    "prep_presets":"Prep presets","prep_saved_lists":"Prep lists","stock_on_hand":"Stock count","suppliers":"Suppliers","products":"Products",
+    "recipes":"Recipes","staff":"Staff list","labour":"Labour","service_done":"Service check","batches":"Batches","prodoff_never":"Items settings",
+    "prodoff_mutes":"Items settings","sales_target":"Sales target"}
+def _who_what():
+    p=request.path
+    if p=="/api/data":
+        b=request.get_json(silent=True) or {}
+        lab=[]
+        for k in b:
+            x=_WHO_KEYS.get(k)
+            if x and x not in lab: lab.append(x)
+        return ("Changed "+", ".join(lab)) if lab else ""
+    lab=_WHO_PATHS.get(p)
+    if not lab: return ""
+    b=request.get_json(silent=True) or {}
+    det=""
+    if isinstance(b,dict):
+        for f in ("supplier","name","customer","item","title"):
+            v=b.get(f)
+            if isinstance(v,str) and v.strip(): det=v.strip()[:60]; break
+    return lab+((" - "+det) if det else "")
+@app.after_request
+def _who_after(resp):
+    try:
+        if request.method!="POST" or resp.status_code>=400: return resp
+        w=_who_now()
+        if not w: return resp
+        what=_who_what()
+        if not what: return resp
+        now=int(time.time()*1000)
+        with data_lock:
+            log=list(db.get("who_log") or [])
+            last=log[-1] if log else {}
+            if last.get("who")==w["name"] and last.get("what")==what and now-(last.get("ts") or 0)<60000:
+                last["ts"]=now   # same thing again within a minute (a count being typed in): one line, not twenty
+            else:
+                log.append({"ts":now,"who":w["name"],"what":what})
+            db["who_log"]=log[-3000:]; save_data(db)
+    except Exception as e: print("who log:",str(e)[:120])
+    return resp
+@app.route("/api/who_log")
+def api_who_log():
+    day=(request.args.get("date") or datetime.now().strftime("%Y-%m-%d"))[:10]
+    out=[]
+    for e in (db.get("who_log") or []):
+        try:
+            t=datetime.fromtimestamp((e.get("ts") or 0)/1000)
+            if t.strftime("%Y-%m-%d")==day: out.append({"ts":e.get("ts"),"at":t.strftime("%H:%M"),"who":e.get("who"),"what":e.get("what")})
+        except Exception: pass
+    for o in (db.get("order_log") or []):   # orders sent from any screen, with the name if a phone sent it
+        if o.get("date")==day and o.get("by"):   # one line per supplier (send_orders itself is not logged above)
+            out.append({"ts":o.get("ts"),"at":datetime.fromtimestamp(o["ts"]/1000).strftime("%H:%M"),"who":o["by"],"what":"Sent supplier order - "+str(o.get("supplier") or "")})
+    out.sort(key=lambda x:x.get("ts") or 0,reverse=True)
+    return jsonify({"ok":True,"date":day,"rows":out})
 
 @app.route("/api/data",methods=["POST"])
 def update_db():
@@ -14137,6 +14250,7 @@ def _order_log_add(sup,items,days_str):
     ent={"id":"ord_%d"%int(time.time()*1000),"ts":int(time.time()*1000),
          "date":datetime.now().strftime("%Y-%m-%d"),"at":datetime.now().strftime("%a %d %b %Y, %H:%M"),
          "supplier_id":sup.get("id"),"supplier":sup.get("name"),"run":days_str or "",
+         "by":((_who_now() or {}).get("name") or ""),   # who sent it, when a signed-in phone did (18 Dec 2026)
          "items":[{"code":i.get("code",""),"name":i.get("name",""),"qty":i.get("qty"),"unit":i.get("unit","")} for i in items]}
     try:
         with data_lock:

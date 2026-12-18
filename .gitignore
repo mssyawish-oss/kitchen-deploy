@@ -15,3 +15,5 @@ task_photos/
 daily_logs/
 rotcam_local_shots/
 kds_bumped.json
+who_tokens.json
+who_tokens.json.tmp

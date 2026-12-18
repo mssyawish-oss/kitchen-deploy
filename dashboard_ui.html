@@ -2335,6 +2335,18 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 @keyframes poprog{0%{margin-left:-40%}100%{margin-left:100%}}
 .po-prog-fill.det{animation:none;margin-left:0;transition:width .18s ease;}   /* real progress: width set live */
 .po-prog.tall{height:10px;}
+/* phone sign-in (Marcel 18 Dec 2026): who is using this phone + Sign out, on the phone home screen */
+#ph-who{display:none;}
+@media(max-width:520px){
+  body.ph-signed #ph-who{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:10px 14px;border-radius:16px;background:#1c1c1e;font-family:var(--font-body);}
+  #ph-who .pw-av{width:34px;height:34px;border-radius:50%;background:#2c2c2e;color:#fb9b24;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;}
+  #ph-who .pw-n{flex:1;min-width:0;font-size:16px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #ph-who button{border:none;border-radius:12px;background:rgba(118,118,128,.24);color:#fff;font-size:14px;font-weight:600;padding:8px 14px;font-family:var(--font-body);}
+}
+#who-log-list .wl-row{display:flex;gap:10px;padding:9px 2px;border-bottom:1px solid var(--border);font-size:var(--fs-sm);}
+#who-log-list .wl-t{color:var(--muted);width:62px;flex-shrink:0;}
+#who-log-list .wl-w{font-weight:700;width:96px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#who-log-list .wl-x{flex:1;min-width:0;}
 </style>
 </head>
 <body>
@@ -2377,6 +2389,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="side-nav" id="side-nav">
       <button class="side-item" onclick="closeSidebar();toggleTheme()"><span class="side-ic" id="side-theme-ic"></span><span>Theme</span></button>
       <button class="side-item" onclick="closeSidebar();openNotesModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span>Shift Notes</span><span id="notes-badge"></span></button>
+      <button class="side-item" onclick="closeSidebar();openWhoLog()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5h6M16 10h6M18 15h4"/></svg></span><span>Who did what</span></button>
       <button class="side-item" onclick="closeSidebar();openSettingsModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg></span><span>Settings</span></button>
       <button class="side-item" onclick="closeSidebar();toggleFullscreen()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></span><span>Fullscreen</span></button>
     </div>
@@ -2721,6 +2734,13 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 </div>
 
 <!-- PIN confirm modal -->
+<div class="modal-overlay" id="who-log-modal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header"><div class="modal-title">Who did what</div><button class="modal-close" onclick="closeModal('who-log-modal')">Close</button></div>
+    <input type="date" id="who-log-date" class="input" style="margin-bottom:10px;" onchange="loadWhoLog()">
+    <div id="who-log-list" style="max-height:60vh;overflow-y:auto;"></div>
+  </div>
+</div>
 <div class="modal-overlay" id="pin-confirm-modal">
   <div class="modal" style="max-width:300px;text-align:center;">
     <div class="modal-title" style="margin-bottom:6px;" id="pin-confirm-title">Enter PIN</div>
@@ -5388,6 +5408,17 @@ function _toast(msg){let t=document.getElementById('toast');if(!t){t=document.cr
 function toggleFullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else document.exitFullscreen();}
 
 let pinBuf='';
+// ── PHONE SIGN-IN (Marcel 18 Dec 2026): on a phone the dash opens on the PIN pad; the PIN signs that person in for
+// 12 h and everything the phone saves carries their name (server: who_log). Wall screens / tablets / kiosks: unchanged.
+(function(){const _of=window.fetch;window.fetch=function(u,o){try{const t=localStorage.getItem('whoTok');
+  if(t&&typeof u==='string'&&(u.charAt(0)==='/'||u.indexOf(location.origin)===0)){o=Object.assign({},o||{});const h=new Headers(o.headers||{});h.set('X-Who',t);o.headers=h;}}catch(e){}
+  return _of.call(this,u,o);};})();
+function _phGateOn(){try{return window.matchMedia('(max-width:520px)').matches&&!localStorage.getItem('kioskPage')&&!/[?&]kiosk=/.test(location.search);}catch(e){return false;}}
+function _phWho(){try{const t=localStorage.getItem('whoTok'),x=+localStorage.getItem('whoExp')||0;return (t&&x>Date.now())?{name:localStorage.getItem('whoName')||'',exp:x}:null;}catch(e){return null;}}
+function _phWhoClear(){try{['whoTok','whoName','whoExp'].forEach(k=>localStorage.removeItem(k));}catch(e){}document.body.classList.remove('ph-signed');}
+function _phWhoShow(){const w=_phWho();document.body.classList.toggle('ph-signed',!!w);const b=document.getElementById('ph-home');if(b)b._sig='';}
+function _phSignOut(){const t=localStorage.getItem('whoTok');if(t)fetch('/api/who_signout',{method:'POST'}).catch(()=>{});setTimeout(function(){_phWhoClear();lockApp();},150);}
+setInterval(function(){if(_phGateOn()&&document.body.classList.contains('ph-signed')&&!_phWho()){_phWhoClear();lockApp();}},30000);   // 12 h are up → back to the PIN pad
 // PINs never reach the browser any more (they were shipped to every screen in /api/data — anyone on
 // the shop WiFi could read the lot). All checks go to the server, which holds only salted hashes.
 function _pinVerify(pin,roles){return fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,roles:roles||null})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'}));}
@@ -5398,7 +5429,10 @@ function pinClear(){pinBuf='';updatePinDots();}
 function _renderDots(elId,len){const el=document.getElementById(elId);if(!el)return;const n=Math.max(4,len);let h='';for(let i=0;i<n;i++)h+='<span class="pin-dot'+(i<len?' filled':'')+'"></span>';el.innerHTML=h;}
 function updatePinDots(){_renderDots('pin-dots',pinBuf.length);}
 function checkPin(){clearTimeout(_pinAutoT);const buf=pinBuf;if(buf.length<4)return;
-  _pinVerify(buf).then(d=>{if(d&&d.ok){pinBuf='';updatePinDots();openDashboard();return;}
+  const _ph=_phGateOn();
+  (_ph?fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:buf,phone:true})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'})):_pinVerify(buf)).then(d=>{if(d&&d.ok){
+    if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();}
+    pinBuf='';updatePinDots();openDashboard();return;}
     document.getElementById('pin-error').textContent=(d&&d.error)||'Incorrect PIN';pinBuf='';updatePinDots();setTimeout(()=>document.getElementById('pin-error').textContent='',2000);});}
 // ── DEVICE VIEWS: one codebase, three layouts. Bookmark ?view=wall (21" kitchen screen),
 // ?view=pad (iPad — probes + checklist) or ?view=phone (checking in). The choice sticks on that
@@ -5448,7 +5482,7 @@ function _initStyle(){
 try{_initStyle();}catch(e){}
 function openDashboard(){pinBuf='';updatePinDots();document.getElementById('lock-screen').classList.add('hidden');document.getElementById('app-shell').style.display='flex';document.querySelectorAll('.nav-btn').forEach(btn=>btn.classList.remove('hidden'));const sb=document.getElementById('settings-btn');if(sb)sb.style.display='';clearLockBanners();updateNotesBadge();if(!window.matchMedia('(max-width:600px)').matches)document.getElementById('app-shell').classList.add('nosidebar');   // start collapsed → menu is PIN-protected from load (open it via the ☰, which asks for a Manager/Admin PIN)
 const _hp=(typeof _viewHome==='function')?_viewHome():'probes';navTo(_hp,document.querySelector('.nav-btn[data-page="'+_hp+'"]'));}
-function lockApp(){document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));lockAlerts=[];sectionUnlockedAt={};document.getElementById('lock-screen').classList.remove('hidden');document.getElementById('app-shell').style.display='none';pinBuf='';updatePinDots();renderLockBanners();}
+function lockApp(){if(_phGateOn()&&_phWho()){_phSignOut();return;}document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));lockAlerts=[];sectionUnlockedAt={};document.getElementById('lock-screen').classList.remove('hidden');document.getElementById('app-shell').style.display='none';pinBuf='';updatePinDots();renderLockBanners();}
 // ── KIOSK: lock a dedicated tablet to ONE page. Open e.g.  <server>/?kiosk=checklist  (or temp/prep/stock…). Persists on this device until exited. ──
 function _kioskResolve(v){v=(v||'').toLowerCase().trim();const map={checklist:'packdown',packdown:'packdown',temp:'probes',probes:'probes',prep:'jobs',jobs:'jobs',stock:'stock',recipes:'recipes',sales:'sales',team:'team',cameras:'cameras'};return map[v]||null;}
 function _kioskPage(){try{const u=new URLSearchParams(location.search);if(u.has('kiosk')){const v=(u.get('kiosk')||'').toLowerCase();if(v==='off'||v==='exit'||v==='none'){localStorage.removeItem('kioskPage');return null;}const pg=_kioskResolve(v);if(pg){localStorage.setItem('kioskPage',pg);return pg;}}const _kp=localStorage.getItem('kioskPage');return (_kp&&document.getElementById('page-'+_kp))?_kp:null;}catch(e){return null;}}
@@ -5458,7 +5492,8 @@ function _kioskTitleTap(){if(!document.body.classList.contains('kiosk'))return;_
 
 // ── lock-screen alert banners (only while signed out) + auto sign-out after inactivity ──
 let lockAlerts=[];
-function renderLockBanners(){const el=document.getElementById('lock-banners');if(!el)return;el.innerHTML=lockAlerts.map(a=>`<div class="lock-banner"><span class="lb-icon">${a.icon||'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'}</span><div style="flex:1;min-width:0;"><div class="lb-title">${a.title}</div>${a.sub?`<div class="lb-sub">${a.sub}</div>`:''}</div></div>`).join('');}
+function renderLockBanners(){const el=document.getElementById('lock-banners');if(!el)return;if(_phGateOn()){el.innerHTML='';return;}   // phone sign-in: nothing may cover the PIN pad
+el.innerHTML=lockAlerts.map(a=>`<div class="lock-banner"><span class="lb-icon">${a.icon||'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'}</span><div style="flex:1;min-width:0;"><div class="lb-title">${a.title}</div>${a.sub?`<div class="lb-sub">${a.sub}</div>`:''}</div></div>`).join('');}
 function lockVisible(){const el=document.getElementById('lock-screen');return el&&!el.classList.contains('hidden');}
 function showLockBanner(title,sub,icon){if(!lockVisible())return;const k=(title||'')+'|'+(sub||'');if(lockAlerts.some(a=>a.k===k))return;lockAlerts.push({k,title:title||'Alert',sub:sub||'',icon:icon||''});if(lockAlerts.length>6)lockAlerts.shift();renderLockBanners();}
 function clearLockBanners(){lockAlerts=[];renderLockBanners();}
@@ -5564,9 +5599,10 @@ function _phHomeRender(){
     return {pg:(b.getAttribute('data-page')||'').replace(/[^a-z]/g,''),svg:sv?sv.outerHTML.replace('class="nav-svg"',''):'',label:_PH_LBL[lb]||lb,badge:on?((bd.textContent||'').trim()||'!'):''};});
   const nEl=document.querySelector('#rl-bbq .rl-hero-num');
   const num=nEl?nEl.textContent.trim():'';
-  const sig=JSON.stringify([rows.map(r=>[r.label,r.badge]),num]);if(sig===box._sig)return;box._sig=sig;
+  const sig=JSON.stringify([rows.map(r=>[r.label,r.badge]),num,(_phWho()||{}).name||'']);if(sig===box._sig)return;box._sig=sig;
   const stat=num?('<button id="ph-stat" onclick="_phGoPage(\'probes\')"><div><div class="ps-n">'+_mEsc(num)+'</div><div class="ps-l">CHICKENS AVAILABLE</div></div><svg class="ps-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>'):'';
-  box.innerHTML=stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+'</div>';
+  const _w=_phWho();const who=_w?('<div id="ph-who"><div class="pw-av">'+_mEsc((_w.name||'?').trim().charAt(0).toUpperCase())+'</div><div class="pw-n">'+_mEsc(_w.name||'')+'</div><button onclick="_phSignOut()">Sign out</button></div>'):'';
+  box.innerHTML=who+stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+'</div>';
 }
 function _phGo(i){const b=(window._phBtns||[])[i];if(!b)return;if(/navTo\(/.test(b.getAttribute('onclick')||''))phHome(false);b.click();_phTitleSync();}
 // Back arrow (phone): inside a section's sub-screen (e.g. a supplier's order list) it goes back one step; otherwise to Home.
@@ -5627,6 +5663,11 @@ function testNewCamera(){const b=_newcamBody();const s=document.getElementById('
 function deleteCamera(id){const name=((appData.cameras_public||[]).find(x=>x.id===id)||{}).name||'';_askConfirm('Delete camera "'+name+'"?','',function(){fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:id})}).then(r=>r.json()).then(()=>{loadAppData().then(renderCamsList);});},'Delete');}
 function tick(){const t=_t12(new Date(),true);const el=document.getElementById('clock');if(el)el.textContent=t;const sc=document.getElementById('side-clock');if(sc)sc.textContent=new Date().toLocaleDateString('en-AU',{weekday:'short',day:'2-digit',month:'short'})+'  '+_t12(new Date());}
 setInterval(tick,1000);tick();
+function openWhoLog(){const d=document.getElementById('who-log-date');if(d&&!d.value){const n=new Date();d.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}openModal('who-log-modal');loadWhoLog();}
+function loadWhoLog(){const el=document.getElementById('who-log-list');const day=document.getElementById('who-log-date').value;el.textContent='Loading…';
+  fetch('/api/who_log?date='+encodeURIComponent(day)).then(r=>r.json()).then(d=>{const rows=(d&&d.rows)||[];
+    el.innerHTML=rows.length?rows.map(x=>'<div class="wl-row"><span class="wl-t">'+_t12(x.at||'')+'</span><span class="wl-w">'+_mEsc(x.who||'')+'</span><span class="wl-x">'+_mEsc(x.what||'')+'</span></div>').join(''):'<div style="color:var(--muted);padding:12px 2px;">Nothing yet</div>';
+  }).catch(()=>{el.textContent='Could not load.';});}
 function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');
   // a new build was deployed while a modal was open → apply it now that nothing is being interacted with
@@ -10858,7 +10899,8 @@ async function init(){
   try{applyTheme(localStorage.getItem('theme')||'dark');}catch(e){}
   await loadAppData();
   if(appData.ui&&appData.ui.theme)applyTheme(appData.ui.theme);   // shared theme wins once data loads
-  openDashboard();
+  if(_phGateOn()&&!_phWho()){_phWhoClear();lockApp();}else{openDashboard();_phWhoShow();}
+  if(_phGateOn()&&_phWho())fetch('/api/who_me').then(r=>r.json()).then(d=>{if(!d||!d.ok){_phWhoClear();lockApp();}}).catch(()=>{});   // server forgot the token → sign in again
   _applyHiddenNav();
   const _kp=_kioskPage();if(_kp){document.body.classList.add('kiosk');navTo(_kp);}   // dedicated single-page tablet
   renderProbes();renderTimers();
