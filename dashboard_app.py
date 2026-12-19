@@ -11185,6 +11185,7 @@ _DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_l
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
             "cook_guide","cater_manual","cater_edits","cater_links","order_cart","who_log",
             "training_lists","training_people","training_ticks","training_team_cache","training_used_ids","training_log"))
+_SERVER_KEYS=tuple(_SERVER_KEYS)+("role_pages",)   # only /api/role_pages (Admin PIN) may change it
 _SECRET_FIELDS={"square_config":"access_token","email_config":"smtp_pass","dialpad":"api_key","label_printer":"relay_key"}   # section -> secret field never shipped to screens
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
@@ -11247,8 +11248,8 @@ def _who_now():
 def api_who_me():
     w=_who_now()
     return jsonify({"ok":bool(w),"name":(w or {}).get("name",""),"exp":int(((w or {}).get("exp") or 0)*1000),
-                    "role":(w or {}).get("role",""),
-                    "training":bool(w and w.get("id") in _TR_ALLOW)})
+                    "role":_who_role(w),
+                    "training":_tr_ok()})
 @app.route("/api/who_signout",methods=["POST"])
 def api_who_signout():
     tok=request.headers.get("X-Who") or ""
@@ -13770,9 +13771,40 @@ _TR_ROLES=["admin","manager"]
 # Marcel 19 Dec at go-live: "I only want it visible in my phone". Only a phone signed in (phone PIN sign-in,
 # X-Who token) as one of these staff records can read or change training; every other screen gets 403.
 _TR_ALLOW={"staff_marcel_admin"}
+# WHAT EACH ROLE SEES (Marcel 19 Dec): db['role_pages'] = {role: {page: True=hidden / False=shown}}. Admin sees all.
+# Only an Admin PIN may change it (managers can open Settings but not this). Screens read it via /api/data.
+_RP_DEFAULT_HIDE={"training":("cashier","kitchen"),"settings":("cashier","kitchen"),"books":("cashier","kitchen")}
+def _rp_hidden(role,page):
+    role=str(role or "")
+    if role=="admin": return False
+    v=((db.get("role_pages") or {}).get(role) or {}).get(page)
+    if v is None: return role in _RP_DEFAULT_HIDE.get(page,())
+    return bool(v)
+def _who_role(w):
+    """Current role of the signed-in phone user (a role changed in Settings applies at once)."""
+    if not w: return ""
+    for st in (db.get("staff") or []):
+        if isinstance(st,dict) and st.get("id") and st.get("id")==w.get("id"): return str(st.get("role") or "")
+    return str(w.get("role") or "")
+@app.route("/api/role_pages",methods=["POST"])
+def api_role_pages():
+    d=request.get_json(silent=True) or {}
+    who=_pin_owner(d.get("pin"),["admin"])
+    if not who: return jsonify({"ok":False,"error":"Needs an Admin PIN"}),403
+    rp=d.get("role_pages")
+    if not isinstance(rp,dict): return jsonify({"ok":False,"error":"bad data"}),400
+    clean={}
+    for r in ("cashier","kitchen","manager"):
+        m=rp.get(r) or {}
+        if isinstance(m,dict): clean[r]={str(k)[:24]:bool(v) for k,v in list(m.items())[:60]}
+    with data_lock:
+        db["role_pages"]=clean
+        save_data(db)
+    return jsonify({"ok":True,"role_pages":clean})
 def _tr_ok():
     w=_who_now()
-    return bool(w and w.get("id") in _TR_ALLOW)
+    if not w: return False
+    return w.get("id") in _TR_ALLOW or not _rp_hidden(_who_role(w),"training")
 _tr_team={"at":0,"list":[]}
 def _tr_lists():
     tl=db.get("training_lists")

@@ -2594,9 +2594,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     <div class="side-logo"><div class="brand-logo"></div></div>
     <div class="side-nav" id="side-nav">
       <button class="side-item" onclick="closeSidebar();toggleTheme()"><span class="side-ic" id="side-theme-ic"></span><span>Theme</span></button>
-      <button class="side-item" onclick="closeSidebar();openNotesModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span>Shift Notes</span><span id="notes-badge"></span></button>
-      <button class="side-item" onclick="closeSidebar();openWhoLog()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5h6M16 10h6M18 15h4"/></svg></span><span>Who did what</span></button>
-      <button class="side-item" onclick="closeSidebar();openSettingsModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg></span><span>Settings</span></button>
+      <button class="side-item" data-rp="notes" onclick="closeSidebar();openNotesModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span>Shift Notes</span><span id="notes-badge"></span></button>
+      <button class="side-item" data-rp="wholog" onclick="closeSidebar();openWhoLog()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5h6M16 10h6M18 15h4"/></svg></span><span>Who did what</span></button>
+      <button class="side-item" data-rp="settings" onclick="closeSidebar();openSettingsModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg></span><span>Settings</span></button>
       <button class="side-item" onclick="closeSidebar();toggleFullscreen()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></span><span>Fullscreen</span></button>
     </div>
     <div class="side-foot">
@@ -4180,23 +4180,34 @@ function _devEntry(name){return ((appData.device_prefs||{})[name])||{};}
 // screen always has somewhere safe to land.
 const _HIDEABLE=[['jobs','Prep / Tasks'],['packdown','Checklist'],['service','Routines'],['recipes','Recipes'],['stock','Stock'],['orders','Orders'],['comp','Comp'],['sales','Sales'],['team','Team'],['cameras','Cameras']];
 function _devHiddenPages(name){const e=_devEntry(name||devName());const h=(e&&e.hide)||{};if(name)return h;
-  const r=_phRole();if(!r||r==='admin')return h;const rp=((appData.role_pages||{})[r])||{};const out=Object.assign({},h);
-  Object.keys(rp).forEach(k=>{if(rp[k])out[k]=true;});return out;}
+  const r=_phRole();if(!r||r==='admin')return h;const out=Object.assign({},h);
+  _rpAllKeys().forEach(k=>{if(_rpHidden(r,k))out[k]=true;});return out;}
 // what each role sees (Marcel 19 Dec): appData.role_pages={cashier:{page:true=hidden},kitchen:{},manager:{}}. Only a phone
 // signed in with a PIN knows its role; wall screens and tablets are not signed in and keep their own per-screen setting.
 function _phRole(){try{if(!(typeof _phGateOn==='function'&&_phGateOn())||!_phWho())return '';return localStorage.getItem('whoRole')||'';}catch(e){return '';}}
 const _RP_ROLES=[['cashier','Cashier'],['kitchen','Kitchen'],['manager','Manager'],['admin','Admin']];
 function _rpPages(){return [...document.querySelectorAll('#bottom-nav .nav-btn[data-page]')].filter(b=>b.id!=='nav-prodoff').map(b=>{const sp=b.querySelector('span');const lb=sp?sp.textContent:b.dataset.page;return [b.dataset.page,(typeof _PH_LBL!=='undefined'&&_PH_LBL[lb])||lb];}).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);}
-function renderRolePages(){const el=document.getElementById('role-pages');if(!el)return;const rp=appData.role_pages||{};
-  el.innerHTML='<table class="rp-tbl"><tr><th></th>'+_RP_ROLES.map(r=>'<th>'+r[1]+'</th>').join('')+'</tr>'+_rpPages().map(([pg,lb])=>'<tr><td>'+_mEsc(lb)+'</td>'+_RP_ROLES.map(([r])=>{
-    if(r==='admin')return '<td><button class="rp-c on fix" disabled>✓</button></td>';const on=!((rp[r]||{})[pg]);
+const _RP_EXTRA=[['training','Training'],['settings','Settings'],['books','Weekly Books'],['notes','Shift Notes'],['wholog','Who did what']];
+const _RP_DEFAULT_HIDE={training:['cashier','kitchen'],settings:['cashier','kitchen'],books:['cashier','kitchen']};   // same as the server
+function _rpHidden(r,pg){if(r==='admin')return false;const v=(((appData.role_pages||{})[r])||{})[pg];if(v===undefined||v===null)return (_RP_DEFAULT_HIDE[pg]||[]).includes(r);return !!v;}
+function _rpAllKeys(){return _rpPages().map(x=>x[0]).concat(_RP_EXTRA.map(x=>x[0]));}
+function renderRolePages(){const el=document.getElementById('role-pages');if(!el)return;
+  el.innerHTML='<table class="rp-tbl"><tr><th></th>'+_RP_ROLES.map(r=>'<th>'+r[1]+'</th>').join('')+'</tr>'+_rpPages().concat(_RP_EXTRA).map(([pg,lb])=>'<tr><td>'+_mEsc(lb)+'</td>'+_RP_ROLES.map(([r])=>{
+    if(r==='admin')return '<td><button class="rp-c on fix" disabled>✓</button></td>';const on=!_rpHidden(r,pg);
     return '<td><button class="rp-c'+(on?' on':'')+'" onclick="_rpToggle(\''+r+'\',\''+pg+'\')">✓</button></td>';}).join('')+'</tr>').join('')+'</table>';}
-function _rpToggle(r,pg){appData.role_pages=appData.role_pages||{};const m=appData.role_pages[r]=appData.role_pages[r]||{};if(m[pg])delete m[pg];else m[pg]=true;saveKeys(['role_pages']);renderRolePages();}
+// Only an Admin may change this (Marcel 19 Dec: managers could untick boxes). The server checks the Admin PIN too.
+let _rpPin='',_rpPinAt=0;
+function _rpToggle(r,pg){const go=function(pin){const all=JSON.parse(JSON.stringify(appData.role_pages||{}));const m=all[r]=all[r]||{};m[pg]=!_rpHidden(r,pg);
+    fetch('/api/role_pages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,role_pages:all})}).then(x=>x.json()).then(d=>{
+      if(!d||!d.ok){_rpPin='';if(typeof _toast==='function')_toast((d&&d.error)||'Not saved');return;}appData.role_pages=d.role_pages;renderRolePages();_applyHiddenNav();}).catch(()=>{if(typeof _toast==='function')_toast('Not saved');});};
+  if(_rpPin&&Date.now()-_rpPinAt<300000){go(_rpPin);return;}
+  requirePin('Admin PIN','Only an Admin can change what each role sees',function(u){_rpPin=(u&&u.pin)||'';_rpPinAt=Date.now();go(_rpPin);},['admin']);}
 function _isPageHidden(page){return !!_devHiddenPages()[page];}
 function _applyHiddenNav(){try{
   const h=_devHiddenPages();
   document.querySelectorAll('.nav-btn[data-page]').forEach(b=>{b.style.display=h[b.getAttribute('data-page')]?'none':'';});
   document.querySelectorAll('#side-nav .side-item[data-page]').forEach(b=>{b.style.display=h[b.dataset.page]?'none':'';});
+  document.querySelectorAll('.side-item[data-rp]').forEach(b=>{b.style.display=h[b.dataset.rp]?'none':'';});
   if(!document.body.classList.contains('kiosk')){                      // never yank a kiosk off its locked page
     const act=document.querySelector('.page.active'); if(act){const id=act.id.replace('page-','');if(h[id])navTo(_viewHome());}
   }
@@ -5815,7 +5826,7 @@ function toggleSidebar(){const s=document.getElementById('app-shell');const mobi
     _setSidebar(true);},SETTINGS_ROLES);}
 function closeSidebar(){document.getElementById('app-shell').classList.remove('drawer-open');}
 function buildSidebar(){const sn=document.getElementById('side-nav');if(!sn)return;const items=[...document.querySelectorAll('#bottom-nav .nav-btn')];
-  sn.innerHTML=items.map(b=>{const page=b.dataset.page;const label=b.querySelector('span')?b.querySelector('span').textContent:page;return `<button class="side-item ${b.classList.contains('active')?'active':''}" data-page="${page}" onclick="navTo('${page}')">${_sideSvg(page)}<span>${label}</span></button>`;}).join('')+`<button class="side-item" onclick="closeSidebar();openSettingsModal()"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg><span>Settings</span></button>`;}
+  sn.innerHTML=items.map(b=>{const page=b.dataset.page;const label=b.querySelector('span')?b.querySelector('span').textContent:page;return `<button class="side-item ${b.classList.contains('active')?'active':''}" data-page="${page}" onclick="navTo('${page}')">${_sideSvg(page)}<span>${label}</span></button>`;}).join('')+`<button class="side-item" data-rp="settings" onclick="closeSidebar();openSettingsModal()"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg><span>Settings</span></button>`;}
 // PHONE HOME (Marcel 10 Dec 2026): on a phone the dash opens on one fixed screen of big tiles (the bottom tabs),
 // tap one to open its page. Built from the real tab buttons, so hidden tabs, badges and PIN gates all carry over.
 // Only ever active under 520px wide: tablets and the 21 inch screens never see it.
@@ -6037,7 +6048,7 @@ function testNewCamera(){const b=_newcamBody();const s=document.getElementById('
 function deleteCamera(id){const name=((appData.cameras_public||[]).find(x=>x.id===id)||{}).name||'';_askConfirm('Delete camera "'+name+'"?','',function(){fetch('/api/cameras',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:id})}).then(r=>r.json()).then(()=>{loadAppData().then(renderCamsList);});},'Delete');}
 function tick(){const t=_t12(new Date(),true);const el=document.getElementById('clock');if(el)el.textContent=t;const sc=document.getElementById('side-clock');if(sc)sc.textContent=new Date().toLocaleDateString('en-AU',{weekday:'short',day:'2-digit',month:'short'})+'  '+_t12(new Date());}
 setInterval(tick,1000);tick();
-function openWhoLog(){const d=document.getElementById('who-log-date');if(d&&!d.value){const n=new Date();d.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}openModal('who-log-modal');loadWhoLog();}
+function openWhoLog(){if(_isPageHidden('wholog'))return;const d=document.getElementById('who-log-date');if(d&&!d.value){const n=new Date();d.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');}openModal('who-log-modal');loadWhoLog();}
 function loadWhoLog(){const el=document.getElementById('who-log-list');const day=document.getElementById('who-log-date').value;el.textContent='Loading…';
   fetch('/api/who_log?date='+encodeURIComponent(day)).then(r=>r.json()).then(d=>{const rows=(d&&d.rows)||[];
     el.innerHTML=rows.length?rows.map(x=>'<div class="wl-row"><span class="wl-t">'+_t12(x.at||'')+'</span><span class="wl-w">'+_mEsc(x.who||'')+'</span><span class="wl-x">'+_mEsc(x.what||'')+'</span></div>').join(''):'<div style="color:var(--muted);padding:12px 2px;">Nothing yet</div>';
@@ -10569,8 +10580,8 @@ function toggleSettingsSection(sec){if(_setCollapsed.has(sec))_setCollapsed.dele
   try{localStorage.setItem('setCollapsed_v2',JSON.stringify([..._setCollapsed]));}catch(e){}
   const modal=document.querySelector('#settings-modal .modal');if(modal){const h=[...modal.querySelectorAll('.sec-head')].find(x=>x.dataset.sec===sec);if(h)h.classList.toggle('collapsed',_setCollapsed.has(sec));}
   _applySettingsVis();}
-function openBooks(){closeSidebar();const go=()=>window.open('/books','_blank');if(gateUnlocked('books')){go();return;}requirePin('Manager PIN','Weekly Books needs a Manager or Admin PIN',()=>{sectionUnlockedAt['books']=Date.now();go();},SETTINGS_ROLES);}
-function openSettingsModal(){if(!gateUnlocked('settings')){requirePin('Manager PIN','Settings needs a Manager or Admin PIN',u=>{sectionUnlockedAt['settings']=Date.now();_openSettingsModal();},SETTINGS_ROLES);return;}_openSettingsModal();}
+function openBooks(){closeSidebar();if(_isPageHidden('books'))return;const go=()=>window.open('/books','_blank');if(gateUnlocked('books')){go();return;}requirePin('Manager PIN','Weekly Books needs a Manager or Admin PIN',()=>{sectionUnlockedAt['books']=Date.now();go();},SETTINGS_ROLES);}
+function openSettingsModal(){if(_isPageHidden('settings'))return;if(!gateUnlocked('settings')){requirePin('Manager PIN','Settings needs a Manager or Admin PIN',u=>{sectionUnlockedAt['settings']=Date.now();_openSettingsModal();},SETTINGS_ROLES);return;}_openSettingsModal();}
 function applyFriedVis(){document.body.classList.toggle('hide-fried',appData.fried_enabled===false);}
 function saveFriedVis(on){appData.fried_enabled=!!on;applyFriedVis();fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fried_enabled:!!on})}).catch(()=>{});}
 function fillFeatures(){const set=(id,v)=>{const e=document.getElementById(id);if(e)e.checked=(v!==false);};set('ft-stock-prompt',appData.stock_prompt_enabled);set('ft-fried',appData.fried_enabled);const _sph=document.getElementById('ft-stock-prompt-hrs');if(_sph)_sph.value=String(appData.stock_prompt_hours||1);const s=document.getElementById('ft-status');if(s)s.textContent='';if(typeof renderAlarmCenter==='function')renderAlarmCenter();}
@@ -11238,7 +11249,7 @@ function _labourHTML(L){
 }
 function fmtNoteTime(iso){try{return _dt12(new Date(iso));}catch(e){return '';}}
 function updateNotesBadge(){const b=document.getElementById('notes-badge');if(!b)return;const n=(appData.handover_notes||[]).length;b.textContent=n;b.className=n>0?'show':'';}
-function openNotesModal(){document.getElementById('note-text').value='';document.getElementById('note-who').value='';renderNotes();openModal('notes-modal');}
+function openNotesModal(){if(_isPageHidden('notes'))return;document.getElementById('note-text').value='';document.getElementById('note-who').value='';renderNotes();openModal('notes-modal');}
 function renderNotes(){const notes=(appData.handover_notes||[]).slice().reverse();document.getElementById('notes-list').innerHTML=notes.map(n=>`<div class="note-card"><div class="note-text">${esc(n.text)}<div class="note-meta">${n.who?esc(n.who)+' · ':''}${n.time?fmtNoteTime(n.time):''}</div></div><button class="btn btn-danger" style="padding:3px 8px;font-size:var(--fs-sm);" onclick="deleteNote('${n.id}')">&#10005;</button></div>`).join('')||'<div style="color:var(--muted);font-size:var(--fs-md);text-align:center;padding:14px;">No notes right now.</div>';}
 function addNote(){const text=document.getElementById('note-text').value.trim();if(!text)return;const who=document.getElementById('note-who').value.trim();appData.handover_notes=appData.handover_notes||[];appData.handover_notes.push({id:'note_'+Date.now(),text,who,time:new Date().toISOString()});appData.handover_notes=appData.handover_notes.slice(-50);saveAppData();document.getElementById('note-text').value='';document.getElementById('note-who').value='';renderNotes();updateNotesBadge();}
 function deleteNote(id){appData.handover_notes=(appData.handover_notes||[]).filter(n=>n.id!==id);saveAppData();renderNotes();updateNotesBadge();}
