@@ -2445,6 +2445,14 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 }
 /* phone PIN pad, iOS style (Marcel 19 Dec): round keys that light on touch, ring dots, shake on a wrong PIN, spinner while signing in; chicken art hidden. Phones only. */
 #ph-load{display:none;}
+/* role access grid (Marcel 19 Dec) */
+.rp-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-md);}
+.rp-tbl th{font-size:var(--fs-sm);color:var(--muted);font-weight:700;padding:6px 4px;text-align:center;}
+.rp-tbl th:first-child,.rp-tbl td:first-child{text-align:left;}
+.rp-tbl td{padding:7px 4px;border-top:1px solid var(--border);text-align:center;}
+.rp-c{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--border2);background:transparent;color:transparent;font-size:17px;font-weight:800;cursor:pointer;}
+.rp-c.on{background:#30d158;border-color:#30d158;color:#000;}
+.rp-c.fix{opacity:.45;cursor:default;}
 @media(max-width:520px){
   #lock-screen{background:#000;gap:14px;}
   #lock-screen .lock-illu{display:none!important;}
@@ -3286,6 +3294,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     </div>
     <button class="btn btn-primary mt-8" id="btn-add-staff" style="width:100%;" onclick="addStaff()">+ Add staff</button>
     <div class="divider"></div>
+    <div class="section-title">Staff — what each role sees</div>
+    <div id="role-pages"></div>
+    <div class="divider"></div>
     <div class="section-title">Text shifts to staff</div>
     
     <div class="row" style="gap:8px;align-items:end;flex-wrap:wrap;">
@@ -4100,7 +4111,19 @@ function _devEntry(name){return ((appData.device_prefs||{})[name])||{};}
 // THAT screen — the task keeps running everywhere else. 'probes' (Temp/home) is never hideable so a
 // screen always has somewhere safe to land.
 const _HIDEABLE=[['jobs','Prep / Tasks'],['packdown','Checklist'],['service','Routines'],['recipes','Recipes'],['stock','Stock'],['orders','Orders'],['comp','Comp'],['sales','Sales'],['team','Team'],['cameras','Cameras']];
-function _devHiddenPages(name){const e=_devEntry(name||devName());return (e&&e.hide)||{};}
+function _devHiddenPages(name){const e=_devEntry(name||devName());const h=(e&&e.hide)||{};if(name)return h;
+  const r=_phRole();if(!r||r==='admin')return h;const rp=((appData.role_pages||{})[r])||{};const out=Object.assign({},h);
+  Object.keys(rp).forEach(k=>{if(rp[k])out[k]=true;});return out;}
+// what each role sees (Marcel 19 Dec): appData.role_pages={cashier:{page:true=hidden},kitchen:{},manager:{}}. Only a phone
+// signed in with a PIN knows its role; wall screens and tablets are not signed in and keep their own per-screen setting.
+function _phRole(){try{if(!(typeof _phGateOn==='function'&&_phGateOn())||!_phWho())return '';return localStorage.getItem('whoRole')||'';}catch(e){return '';}}
+const _RP_ROLES=[['cashier','Cashier'],['kitchen','Kitchen'],['manager','Manager'],['admin','Admin']];
+function _rpPages(){return [...document.querySelectorAll('#bottom-nav .nav-btn[data-page]')].filter(b=>b.id!=='nav-prodoff').map(b=>{const sp=b.querySelector('span');const lb=sp?sp.textContent:b.dataset.page;return [b.dataset.page,(typeof _PH_LBL!=='undefined'&&_PH_LBL[lb])||lb];}).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);}
+function renderRolePages(){const el=document.getElementById('role-pages');if(!el)return;const rp=appData.role_pages||{};
+  el.innerHTML='<table class="rp-tbl"><tr><th></th>'+_RP_ROLES.map(r=>'<th>'+r[1]+'</th>').join('')+'</tr>'+_rpPages().map(([pg,lb])=>'<tr><td>'+_mEsc(lb)+'</td>'+_RP_ROLES.map(([r])=>{
+    if(r==='admin')return '<td><button class="rp-c on fix" disabled>✓</button></td>';const on=!((rp[r]||{})[pg]);
+    return '<td><button class="rp-c'+(on?' on':'')+'" onclick="_rpToggle(\''+r+'\',\''+pg+'\')">✓</button></td>';}).join('')+'</tr>').join('')+'</table>';}
+function _rpToggle(r,pg){appData.role_pages=appData.role_pages||{};const m=appData.role_pages[r]=appData.role_pages[r]||{};if(m[pg])delete m[pg];else m[pg]=true;saveKeys(['role_pages']);renderRolePages();}
 function _isPageHidden(page){return !!_devHiddenPages()[page];}
 function _applyHiddenNav(){try{
   const h=_devHiddenPages();
@@ -5546,8 +5569,8 @@ let pinBuf='';
   return _of.call(this,u,o);};})();
 function _phGateOn(){try{return window.matchMedia('(max-width:520px)').matches&&!localStorage.getItem('kioskPage')&&!/[?&]kiosk=/.test(location.search);}catch(e){return false;}}
 function _phWho(){try{const t=localStorage.getItem('whoTok'),x=+localStorage.getItem('whoExp')||0;return (t&&x>Date.now())?{name:localStorage.getItem('whoName')||'',exp:x}:null;}catch(e){return null;}}
-function _phWhoClear(){try{['whoTok','whoName','whoExp','whoTr'].forEach(k=>localStorage.removeItem(k));}catch(e){}document.body.classList.remove('ph-signed');}
-function _phWhoShow(){const w=_phWho();document.body.classList.toggle('ph-signed',!!w);const b=document.getElementById('ph-home');if(b)b._sig='';}
+function _phWhoClear(){try{['whoTok','whoName','whoExp','whoTr','whoRole'].forEach(k=>localStorage.removeItem(k));}catch(e){}document.body.classList.remove('ph-signed');try{_applyHiddenNav();}catch(e){}}
+function _phWhoShow(){try{_applyHiddenNav();}catch(e){}const w=_phWho();document.body.classList.toggle('ph-signed',!!w);const b=document.getElementById('ph-home');if(b)b._sig='';}
 function _phSignOut(){const t=localStorage.getItem('whoTok');if(t)fetch('/api/who_signout',{method:'POST'}).catch(()=>{});setTimeout(function(){_phWhoClear();lockApp();},150);}
 setInterval(function(){if(_phGateOn()&&document.body.classList.contains('ph-signed')&&!_phWho()){_phWhoClear();lockApp();}},30000);   // 12 h are up → back to the PIN pad
 // PINs never reach the browser any more (they were shipped to every screen in /api/data — anyone on
@@ -5572,7 +5595,7 @@ function _phLoad(on){document.body.classList.toggle('ph-loading',!!on&&_phPin())
 function checkPin(){clearTimeout(_pinAutoT);const buf=pinBuf;if(buf.length<4)return;
   const _ph=_phGateOn();_phLoad(true);
   (_ph?fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:buf,phone:true})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'})):_pinVerify(buf)).then(d=>{if(d&&d.ok){
-    if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();_trCheck();}
+    if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoRole',d.role||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();_trCheck();}
     pinBuf='';updatePinDots();openDashboard();setTimeout(function(){_phLoad(false);},700);return;}
     _phLoad(false);if(_phPin()){const pd=document.getElementById('pin-dots');pd.classList.remove('shake');void pd.offsetWidth;pd.classList.add('shake');try{if(navigator.vibrate)navigator.vibrate([40,40,40]);}catch(x){}}
     document.getElementById('pin-error').textContent=(d&&d.error)||'Incorrect PIN';pinBuf='';updatePinDots();setTimeout(()=>document.getElementById('pin-error').textContent='',2000);});}
@@ -10626,7 +10649,7 @@ function _dedupeStaff(){
   if(out.length===arr.length)return false;
   appData.staff=out;return true;
 }
-function renderStaffAdmin(){if(_dedupeStaff())saveKeys(['staff']);document.getElementById('staff-list-admin').innerHTML=(appData.staff||[]).map((s,i)=>`<div class="staff-row"><span class="staff-name">${_mEsc(s.name||'')}</span><span class="tag tag-amber staff-role">${_mEsc(s.role||'')}</span><span class="staff-pin">${(s.has_pin||s.pin)?'PIN &#9679;&#9679;&#9679;&#9679; set':'<span style="color:var(--amber);">no PIN</span>'}</span><button class="btn staff-edit" onclick="editStaff(${i})">Edit</button><button class="btn btn-danger staff-del" onclick="removeStaff(${i})">&#10005;</button></div>`).join('')||'';}
+function renderStaffAdmin(){try{renderRolePages();}catch(e){}if(_dedupeStaff())saveKeys(['staff']);document.getElementById('staff-list-admin').innerHTML=(appData.staff||[]).map((s,i)=>`<div class="staff-row"><span class="staff-name">${_mEsc(s.name||'')}</span><span class="tag tag-amber staff-role">${_mEsc(s.role||'')}</span><span class="staff-pin">${(s.has_pin||s.pin)?'PIN &#9679;&#9679;&#9679;&#9679; set':'<span style="color:var(--amber);">no PIN</span>'}</span><button class="btn staff-edit" onclick="editStaff(${i})">Edit</button><button class="btn btn-danger staff-del" onclick="removeStaff(${i})">&#10005;</button></div>`).join('')||'';}
 function _staffFormClear(){editingStaff=null;setBtn('btn-add-staff','+ Add staff');const g=id=>document.getElementById(id);if(g('new-staff-name'))g('new-staff-name').value='';if(g('new-staff-pin'))g('new-staff-pin').value='';if(g('new-staff-role'))g('new-staff-role').value='cashier';}
 function addStaff(){
   const name=document.getElementById('new-staff-name').value.trim();
@@ -11182,7 +11205,7 @@ async function init(){
   await loadAppData();
   if(appData.ui&&appData.ui.theme)applyTheme(appData.ui.theme);   // shared theme wins once data loads
   if(_phGateOn()&&!_phWho()){_phWhoClear();lockApp();}else{openDashboard();_phWhoShow();}
-  if(_phGateOn()&&_phWho())fetch('/api/who_me').then(r=>r.json()).then(d=>{if(!d||!d.ok){_phWhoClear();lockApp();return;}_trSet(!!d.training);}).catch(()=>{});   // server forgot the token → sign in again
+  if(_phGateOn()&&_phWho())fetch('/api/who_me').then(r=>r.json()).then(d=>{if(!d||!d.ok){_phWhoClear();lockApp();return;}try{if(d.role!==undefined&&localStorage.getItem('whoRole')!==d.role){localStorage.setItem('whoRole',d.role||'');_phWhoShow();}}catch(e){}_trSet(!!d.training);}).catch(()=>{});   // server forgot the token → sign in again
   _applyHiddenNav();
   const _kp=_kioskPage();if(_kp){document.body.classList.add('kiosk');navTo(_kp);}   // dedicated single-page tablet
   renderProbes();renderTimers();

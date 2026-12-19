@@ -11238,6 +11238,7 @@ def _who_now():
 def api_who_me():
     w=_who_now()
     return jsonify({"ok":bool(w),"name":(w or {}).get("name",""),"exp":int(((w or {}).get("exp") or 0)*1000),
+                    "role":(w or {}).get("role",""),
                     "training":bool(w and w.get("id") in _TR_ALLOW)})
 @app.route("/api/who_signout",methods=["POST"])
 def api_who_signout():
