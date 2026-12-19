@@ -1047,7 +1047,11 @@ def _shadow_credit(pid,name,kind):
                         "shadow_after":round(ROT_LIVE.get("shadow",0.0),2)})
             db["shadow_credit_log"]=log[-120:]; save_data(db)
     except Exception: pass
-def _rot_asks(): return [a for a in (db.get("rot_asks") or []) if isinstance(a,dict) and (time.time()*1000-a.get("ts",0))<4*3600*1000]   # unanswered for 4 h → gone
+def _rot_ask_live(a):
+    if a.get("kind") in ("verify","camrow"):                          # count questions stay on the card until answered or the day ends
+        return datetime.fromtimestamp(a.get("ts",0)/1000).date()==datetime.fromtimestamp(time.time()).date()
+    return (time.time()*1000-a.get("ts",0))<4*3600*1000               # unanswered for 4 h → gone
+def _rot_asks(): return [a for a in (db.get("rot_asks") or []) if isinstance(a,dict) and _rot_ask_live(a)]
 def _rot_ask_add(kind,reason,pid=None,name="",yes="Add 4",no="No",pull_ts=None):
     # One open question at a time per probe (and one for "below zero"); answered on the stock card.
     # kind "pull"/"negative": yes = add a row.  kind "verify": the row is ALREADY counted; yes = keep, no = take it back.
@@ -1069,6 +1073,11 @@ def _rot_ask_answer(aid,yes):
     if kind=="verify":
         if yes: _pull_note(hit.get("probe"),"kept","%s: kept"%hit.get("name"))
         else: _pull_undo(hit.get("probe"),hit.get("name"),"taken back on the card",hit.get("pull_ts"))
+        return
+    if kind=="camrow":                       # the camera saw a row come out that no probe counted
+        if yes:
+            rot_put_on(1,batch=True); st=rot_state(); _log_stock("row_add",bpr,st["available"],note="camera row confirmed")
+        else: _pull_note(None,"ask_no","camera: not a row")
         return
     if yes:
         rot_put_on(1,batch=(kind!="pull"))      # a probe pull already started its use-by timer
@@ -1262,6 +1271,22 @@ def _rl_cooked_before(t):
     """Has any probe reached cooked today before time t? No row can come out before the first chicken of the day is cooked."""
     day=datetime.fromtimestamp(t).strftime("%Y-%m-%d"); upto=datetime.fromtimestamp(t).isoformat()
     return any(isinstance(e,dict) and str(e.get("time","")).startswith(day) and str(e.get("time",""))<=upto for e in list(db.get("cook_log") or [])[-200:])
+def _rl_bench(before,after):
+    """How much more cooked-chicken colour is on the bench tray after the visit than before (0..1)."""
+    def f(im):
+        h=np.asarray(im.crop((45,150,235,210)).convert("HSV"),dtype=np.float32); H=h[...,0]*(360/255.); S=h[...,1]/255.; V=h[...,2]/255.
+        return float(((H>=8)&(H<=38)&(S>=.45)&(V>=.35)).mean())
+    return f(after)-f(before)
+_RL_ROWQ=[]                                                          # camera pulls waiting to see if a probe counts them
+RL_ROWQ_WAIT=1200; RL_BENCH_MIN=0.04
+def _rl_rowq_check(now=None):
+    """20 min after a camera pull with chicken put on the bench: if no probe counted a row, ask staff (never adds by itself)."""
+    now=now or time.time()
+    for ev in [e for e in _RL_ROWQ if now>=e["ts"]/1000+RL_ROWQ_WAIT]:
+        _RL_ROWQ.remove(ev); t0=ev["t0"]/1000; t1=ev["ts"]/1000
+        pl=list(db.get("pull_log") or [])
+        if any(isinstance(e,dict) and e.get("kind") in (None,"pull") and e.get("probe") and t0-120<=(e.get("ts") or 0)/1000<=t1+RL_ROWQ_WAIT for e in pl): continue
+        _rot_ask_add("camrow","Row out %s?"%datetime.fromtimestamp(t0).strftime("%I:%M").lstrip("0"),None,"Camera",yes="Add %d"%(_rot_cfg().get("bpr",4) or 4),no="No",pull_ts=ev["t0"])
 def _rl_left(t0,back=420):
     """Did a row leave on a visit around the probe credit at t0? True / False / None = cannot say (visit still going, or blind)."""
     with _RL_LOCK: vs=list(_RL_VISITS); e=_RL_ENGINE; cur=dict(e.v) if e and e.v else None
@@ -1347,7 +1372,13 @@ def rotcam_local_loop():
                 _RL_VISITS.extend({k:v for k,v in ev.items() if k!="_im"} for ev in evs); del _RL_VISITS[:-40]
             ROTLOCAL.update(on=True,err="",shift=[_RL_OFF[0],_RL_OFF[1]],last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
                             frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
-            for ev in evs: _rl_log(ev)
+            for ev in evs:
+                try:
+                    if ev.get("_im"): ev["bench"]=round(_rl_bench(*ev["_im"]),3)
+                except Exception: pass
+                if ev["kind"]=="pull" and ev.get("bench",0)>RL_BENCH_MIN and _rotcam_cfg().get("local_rowq",True): _RL_ROWQ.append({"t0":ev["t0"],"ts":ev["ts"]})
+                _rl_log(ev)
+            _rl_rowq_check()
             time.sleep(max(0.5,10.0-(time.time()-t0)))                    # one look every 10 s: what the visit rule was taught and tested on
         except Exception as e:
             ROTLOCAL.update(err=str(e)[:80]); print("rotcam_local_loop:",e); time.sleep(15)
