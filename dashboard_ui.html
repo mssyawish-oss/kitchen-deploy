@@ -2380,6 +2380,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
   .tr-chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:10px;background:rgba(118,118,128,.24);color:rgba(235,235,245,.8);}
   .tr-chip.ok{background:rgba(48,209,88,.18);color:#30d158;}
+  .tr-chip.none{background:none;padding-left:0;color:rgba(235,235,245,.35);font-weight:500;}
   .tr-chev{width:9px;height:15px;color:rgba(235,235,245,.3);flex-shrink:0;}
   .tr-h{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:rgba(235,235,245,.6);margin:18px 4px 8px;}
   .tr-h:first-child{margin-top:4px;}
@@ -2406,7 +2407,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-tb.sh.on{background:rgba(48,209,88,.18);border-color:transparent;color:#30d158;}
   .tr-tb.sh.on small{color:rgba(48,209,88,.8);}
   .tr-tb:disabled{opacity:.3;}
-  .tr-nb{flex:0 0 48px;border-radius:12px;background:rgba(118,118,128,.24);border:none;color:rgba(235,235,245,.7);display:flex;align-items:center;justify-content:center;}
+  .tr-nb{flex:0 0 40px;border-radius:12px;background:none;border:none;color:rgba(235,235,245,.4);display:flex;align-items:center;justify-content:center;}
   .tr-nb.has{color:#fb9b24;}
   .tr-nb svg{width:21px;height:21px;}
   .tr-grid{overflow-x:auto;background:#1c1c1e;border-radius:16px;}
@@ -2416,8 +2417,10 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-tbl th:first-child,.tr-tbl td:first-child{position:sticky;left:0;z-index:1;background:#1c1c1e;text-align:left;padding:0 6px 0 12px;font-size:14px;font-weight:600;color:#fff;white-space:nowrap;width:24%;overflow:hidden;text-overflow:ellipsis;}
   .tr-tbl td button{width:100%;height:46px;padding:0;background:none;border:none;color:#fff;font:600 14px var(--font-body);}
   .tr-tbl td button.ok{color:#30d158;font-size:18px;}
-  .tr-tbl td button.zero{color:rgba(235,235,245,.45);}
+  .tr-tbl td button.zero{color:#ff9f0a;}
+  .tr-tbl td.tr-na{color:rgba(235,235,245,.18);font-size:18px;}
   .tr-btn{display:block;width:100%;min-height:48px;border-radius:12px;border:none;background:#1c1c1e;color:#fb9b24;font:600 16px var(--font-body);margin-bottom:14px;}
+  body.tr-busy #tr-body,body.tr-busy #tr-sheet .tr-sh{opacity:.55;pointer-events:none;}
   .tr-empty{color:rgba(235,235,245,.45);text-align:center;padding:26px 0;font-size:15px;}
   body.tr-sheet-on #tr-sheet{display:flex;position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.6);align-items:flex-end;}
   #tr-sheet .tr-sh{width:100%;box-sizing:border-box;background:#1c1c1e;border-radius:16px 16px 0 0;padding:18px 16px calc(var(--ph-safe-b) + 8px);max-height:88vh;overflow-y:auto;color:#fff;font-family:var(--font-body);}
@@ -5740,19 +5743,20 @@ function trOpen(){
     a=document.createElement('div');a.id='tr-app';a.innerHTML='<div id="tr-top"></div><div id="tr-body"></div>';sh.appendChild(a);
     const s=document.createElement('div');s.id='tr-sheet';s.onclick=e=>{if(e.target===s)_trSheetClose();};sh.appendChild(s);}
   document.body.classList.add('tr-on');TR.stack=[{v:'home'}];TR.q='';_trRender();_trLoad();}
-function trClose(){document.body.classList.remove('tr-on','tr-sheet-on');}
+function trClose(){document.body.classList.remove('tr-on','tr-sheet-on');TR.pin='';}
 function _trLoad(){fetch('/api/training').then(r=>r.json()).then(d=>{if(d&&d.ok){TR.d=d;_trRender();}}).catch(()=>{});}
 function _trGo(v){TR.stack.push(v);_trRender();const b=document.getElementById('tr-body');if(b)b.scrollTop=0;}
 function trBack(){if(document.body.classList.contains('tr-sheet-on')){_trSheetClose();return;}if(TR.stack.length>1){TR.stack.pop();_trRender();}else trClose();}
 function _trPin(cb){if(TR.pin&&Date.now()-TR.pinAt<600000){cb(TR.pin);return;}
   requirePin('Manager PIN','',u=>{TR.pin=u.pin;TR.pinAt=Date.now();cb(u.pin);},SETTINGS_ROLES);}
 function _trSave(body,done){_trPin(pin=>{
+  document.body.classList.add('tr-busy');
   fetch('/api/training_save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pin:pin},body))})
-  .then(r=>r.json()).then(d=>{
+  .then(r=>r.json()).then(d=>{document.body.classList.remove('tr-busy');
     if(!d||!d.ok){if(d&&/PIN/.test(d.error||''))TR.pin='';_toast((d&&d.error)||'Not saved');return;}
     TR.pinAt=Date.now();Object.assign(TR.d,{lists:d.lists,people:d.people,ticks:d.ticks});
     if(done)done();_trRender();})
-  .catch(()=>_toast('Not saved - no connection'));});}
+  .catch(()=>{document.body.classList.remove('tr-busy');_toast('Not saved - no connection');});});}
 function _trSheet(h){const s=document.getElementById('tr-sheet');s.innerHTML='<div class="tr-sh">'+h+'</div>';document.body.classList.add('tr-sheet-on');}
 function _trSheetClose(){document.body.classList.remove('tr-sheet-on');}
 function _trRender(){
@@ -5776,18 +5780,22 @@ function _trHome(){
   const team=TR.d.team||[];
   let h=team.length>12?'<input class="tr-in" id="tr-q" type="search" placeholder="Search" value="'+_mEsc(TR.q)+'" oninput="_trFilter(this.value)">':'';
   if(!team.length)return h+'<div class="tr-empty">No staff</div>';
-  h+='<div class="tr-group">'+team.map(t=>'<button class="tr-row" data-n="'+_mEsc(t.name.toLowerCase())+'" onclick="_trGo({v:\'person\',m:\''+t.id+'\'})"><div class="tr-av">'+_mEsc(t.name.trim().charAt(0).toUpperCase())+'</div><div class="tr-mid"><div class="tr-nm">'+_mEsc(t.name)+'</div>'+(_trSt(t.id).length?'<div class="tr-chips">'+_trChips(t.id)+'</div>':'')+'</div>'+_TR_CHEV+'</button>').join('')+'</div>';
+  h+='<div class="tr-group">'+team.map(t=>'<button class="tr-row" data-n="'+_mEsc(t.name.toLowerCase())+'" onclick="_trGo({v:\'person\',m:\''+t.id+'\'})"><div class="tr-av">'+_mEsc(t.name.trim().charAt(0).toUpperCase())+'</div><div class="tr-mid"><div class="tr-nm">'+_mEsc(t.name)+'</div>'+(_trSt(t.id).length?'<div class="tr-chips">'+_trChips(t.id)+'</div>':'<div class="tr-chips"><span class="tr-chip none">No stations</span></div>')+'</div>'+_TR_CHEV+'</button>').join('')+'</div>';
   return h;}
 function _trFilter(q){TR.q=q||'';const s=TR.q.trim().toLowerCase();document.querySelectorAll('#tr-body .tr-row[data-n]').forEach(r=>{r.style.display=!s||r.getAttribute('data-n').indexOf(s)>=0?'':'none';});}
 function _trProg(){
   const lists=_trLists();const team=(TR.d.team||[]).filter(t=>_trSt(t.id).length);
   if(!team.length)return '<div class="tr-empty">No stations assigned</div>';
   return '<div class="tr-grid"><table class="tr-tbl"><tr><th></th>'+lists.map(l=>'<th>'+_mEsc(l.id==='packing'?'Pack':_trS(l))+'</th>').join('')+'</tr>'+
-    team.map(t=>{const st=_trSt(t.id);const nm=t.name.trim().split(/\s+/);return '<tr><td>'+_mEsc(nm[0]+(nm[1]?' '+nm[1].charAt(0)+'.':''))+'</td>'+lists.map(l=>{if(st.indexOf(l.id)<0)return '<td></td>';const p=_trPct(t.id,l);
+    team.map(t=>{const st=_trSt(t.id);const nm=t.name.trim().split(/\s+/);return '<tr><td>'+_mEsc(nm[0]+(nm[1]?' '+nm[1].charAt(0)+'.':''))+'</td>'+lists.map(l=>{if(st.indexOf(l.id)<0)return '<td class="tr-na">·</td>';const p=_trPct(t.id,l);
       return '<td><button class="'+(p>=100?'ok':(p?'':'zero'))+'" onclick="_trGo({v:\'list\',m:\''+t.id+'\',l:\''+l.id+'\'})">'+(p>=100?'✓':p+'%')+'</button></td>';}).join('')+'</tr>';}).join('')+'</table></div>';}
 function _trPerson(mid){
   const st=_trSt(mid);let h='';
-  if(st.length){h+='<div class="tr-group">'+st.map(id=>{const l=_trList(id);if(!l)return '';const p=_trPct(mid,l),n=_trVis(l).length;
+  if(st.length){let tj=0,td=0,sc=0,last=0;st.forEach(id=>{const l=_trList(id);if(!l)return;const n=_trVis(l).length,d=_trDone(mid,l);tj+=n;td+=d;if(n&&d>=n)sc++;});
+    Object.values(((TR.d.ticks||{})[mid])||{}).forEach(r=>{['shown','can'].forEach(k=>{if(r&&r[k]&&r[k].at>last)last=r[k].at;});});
+    const tp=tj?Math.round(td*100/tj):0;
+    h+='<div class="tr-group tr-sum"><div style="display:flex;align-items:baseline;justify-content:space-between"><div class="tr-big'+(tp>=100?' ok':'')+'">'+tp+'%</div><div class="tr-sub">'+td+' of '+tj+' jobs · '+sc+' of '+st.length+' stations</div></div><div class="tr-bar'+(tp>=100?' ok':'')+'"><i style="width:'+tp+'%"></i></div>'+(last?'<div class="tr-sub" style="margin-top:8px">Last '+_mEsc(_trWhen({at:last}).split(' · ')[0])+'</div>':'')+'</div>';
+    h+='<div class="tr-group">'+st.map(id=>{const l=_trList(id);if(!l)return '';const p=_trPct(mid,l),n=_trVis(l).length;
     return '<button class="tr-row" onclick="_trGo({v:\'list\',m:\''+mid+'\',l:\''+id+'\'})"><div class="tr-mid"><div class="tr-nm">'+_mEsc(_trS(l))+'</div><div class="tr-sub">'+(p>=100?'Complete':_trDone(mid,l)+' of '+n)+'</div><div class="tr-bar'+(p>=100?' ok':'')+'"><i style="width:'+p+'%"></i></div></div><div class="tr-pct'+(p>=100?' ok':'')+'">'+(p>=100?'✓':p+'%')+'</div>'+_TR_CHEV+'</button>';}).join('')+'</div>';}
   else h+='<div class="tr-empty">No stations assigned</div>';
   return h+'<button class="tr-btn" onclick="_trAssign(\''+mid+'\')">Assign stations</button>';}
@@ -5815,7 +5823,7 @@ function _trStation(mid,l){
   return h;}
 function _trJob(jid){for(const l of (TR.d.lists||[]))for(const j of (l.jobs||[]))if(j.id===jid)return j;return null;}
 function _trTick(mid,jid,kind){const r=_trRec(mid,jid);const j=_trJob(jid)||{};
-  if(r[kind]){_trPin(()=>_trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">Untick '+(kind==='can'?'Can do it':'Shown')+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b dng" onclick="_trSave({action:\'tick\',member:\''+mid+'\',job:\''+jid+'\',kind:\''+kind+'\',on:false},_trSheetClose)">Untick</button></div>'));return;}
+  if(r[kind]){_trPin(()=>_trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">Untick '+(kind==='can'?'Can do it':(r.can?'Shown + Can do it':'Shown'))+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b dng" onclick="_trSave({action:\'tick\',member:\''+mid+'\',job:\''+jid+'\',kind:\''+kind+'\',on:false},_trSheetClose)">Untick</button></div>'));return;}
   _trSave({action:'tick',member:mid,job:jid,kind:kind,on:true});}
 function _trNote(mid,jid){_trPin(()=>{const r=_trRec(mid,jid);const j=_trJob(jid)||{};
   _trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">'+_mEsc(_trName(mid))+(r.note_at?' · '+_mEsc(_trWhen({at:r.note_at,by:r.note_by})):'')+'</div><textarea class="tr-in" id="tr-note-in" maxlength="500">'+_mEsc(r.note||'')+'</textarea><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="_trSave({action:\'note\',member:\''+mid+'\',job:\''+jid+'\',note:document.getElementById(\'tr-note-in\').value},_trSheetClose)">Save</button></div>');});}

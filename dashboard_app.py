@@ -11175,7 +11175,7 @@ _DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_l
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
             "cook_guide","cater_manual","cater_edits","cater_links","order_cart","who_log",
-            "training_lists","training_people","training_ticks","training_team_cache","training_used_ids"))
+            "training_lists","training_people","training_ticks","training_team_cache","training_used_ids","training_log"))
 _SECRET_FIELDS={"square_config":"access_token","email_config":"smtp_pass","dialpad":"api_key","label_printer":"relay_key"}   # section -> secret field never shipped to screens
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
@@ -13857,6 +13857,12 @@ def api_training_save():
                 lst["jobs"].append({"id":nid,"job":name,"detail":str(d.get("detail") or "").strip()[:600],"section":str(d.get("section") or "").strip()[:80],"hidden":False})
                 db["training_used_ids"]=sorted(used|{nid})
         else: return jsonify({"ok":False,"error":"Unknown action"}),400
+        ent={"ts":now,"by":by,"action":act}   # audit trail (ChatGPT review 19 Dec): every change, never shown on screen
+        for f in ("member","job","kind","on","stations","list","job_id","hidden","move"):
+            if f in d: ent[f]=d[f]
+        if act=="note": ent["note"]=str(d.get("note") or "")[:500]
+        if act=="job": ent.update({f:str(d.get(f))[:600] for f in ("job","detail","section") if f in d})
+        log=db.setdefault("training_log",[]); log.append(ent); db["training_log"]=log[-5000:]
         save_data(db)
     return jsonify({"ok":True,"by":by,"at":now,"lists":lists,"people":people,"ticks":ticks})
 
