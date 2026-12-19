@@ -1,0 +1,1005 @@
+{
+ "version": 1,
+ "lists": [
+  {
+   "id": "induction",
+   "name": "Induction (everyone)",
+   "area": "All",
+   "jobs": [
+    {
+     "job": "Welcome, the Bruno's story and the trial period",
+     "detail": "Juiciest rotisserie chickens in Melbourne, outstanding service. All employment starts with a 3-month trial.",
+     "id": "induction-01"
+    },
+    {
+     "job": "Pay",
+     "detail": "Fortnightly. Pay cycle Monday to Sunday over two weeks. Processed Tuesdays. Bank and super details given.",
+     "id": "induction-02"
+    },
+    {
+     "job": "Roster",
+     "detail": "Roster is in the Square Team app. Notifications turned on.",
+     "id": "induction-03"
+    },
+    {
+     "job": "Breaks",
+     "detail": "Under 4 hours: none. 4 hours or more: one paid 10-minute rest. 5 hours or more: add a 30-minute unpaid meal break. Not in the first or last hour. Supervisor decides when.",
+     "id": "induction-04"
+    },
+    {
+     "job": "Hygiene",
+     "detail": "Wash hands often. Apron on for food prep. Hair tied back, cap on all shift. Cuts covered. Phone away from food. Change gloves regularly.",
+     "id": "induction-05"
+    },
+    {
+     "job": "Uniform",
+     "detail": "Bruno's t-shirt and cap given. Full length pants, no shorts. Closed toe non-slip shoes. Washed after every shift.",
+     "id": "induction-06"
+    },
+    {
+     "job": "Food safety",
+     "detail": "Everyone is responsible. Problems go to the Food Safety Supervisor (Marcel).",
+     "id": "induction-07"
+    },
+    {
+     "job": "Sick? Stay home",
+     "detail": "Gastro, vomiting, diarrhoea, fever with sore throat: do not come in. Back 48 hours after symptoms stop.",
+     "id": "induction-08"
+    },
+    {
+     "job": "Turning up and being on time",
+     "detail": "Can not make a shift or running late: tell the manager as soon as possible. A no-show without telling us, or being late often, is a formal warning.",
+     "id": "induction-09"
+    },
+    {
+     "job": "Leave and roster changes",
+     "detail": "6 weeks' notice for extended time off. 3 weeks' notice for roster changes.",
+     "id": "induction-10"
+    },
+    {
+     "job": "Alcohol and drugs",
+     "detail": "Zero tolerance. Serious misconduct. Can mean dismissal without warning.",
+     "id": "induction-11"
+    },
+    {
+     "job": "Respect at work",
+     "detail": "No discrimination, sexual harassment or bullying. Report it to Marcel. Complaints kept confidential.",
+     "id": "induction-12"
+    },
+    {
+     "job": "Serious misconduct",
+     "detail": "Theft (includes mishandling cash and giving away product without approval), harassment or bullying, alcohol or drugs at work, misuse of confidential information.",
+     "id": "induction-13"
+    },
+    {
+     "job": "Health and safety",
+     "detail": "Report every hazard, injury and near miss to the manager. Serious injury: call 000 first.",
+     "id": "induction-14"
+    },
+    {
+     "job": "Staff discount and who to contact",
+     "detail": "50% discount when visiting outside of work hours. Contact is Marcel: number and email are on guide page 7.",
+     "id": "induction-15"
+    },
+    {
+     "job": "App downloaded and signed in",
+     "detail": "Square Team, from the invite Bruno's sent. Location and notifications allowed.",
+     "id": "induction-16"
+    },
+    {
+     "job": "Clock in",
+     "detail": "Home, then Clock in. At the start time, when ready to work. Not before.",
+     "id": "induction-17"
+    },
+    {
+     "job": "Start and end a break",
+     "detail": "Start Break when the break starts. End Break when back.",
+     "id": "induction-18"
+    },
+    {
+     "job": "Clock out",
+     "detail": "End Shift before leaving the shop.",
+     "id": "induction-19"
+    },
+    {
+     "job": "Find the roster and hours",
+     "detail": "Roster tab for shifts. Timecards tab for hours worked.",
+     "id": "induction-20"
+    },
+    {
+     "job": "The rules",
+     "detail": "Never clock in or out for someone else. Forgot? Tell the supervisor the same day.",
+     "id": "induction-21"
+    }
+   ],
+   "hidden": true
+  },
+  {
+   "id": "counter",
+   "name": "Counter and till",
+   "area": "Front",
+   "jobs": [
+    {
+     "job": "Greets every customer within 5 seconds",
+     "detail": "Then listens to the whole order and asks: eat in or takeaway?",
+     "id": "counter-01"
+    },
+    {
+     "job": "Follows the 7 steps on every order",
+     "detail": "Greet, listen, tap, offer one extra (like a drink), read the order back, total and payment, thank them.",
+     "id": "counter-02"
+    },
+    {
+     "job": "Finds items on every menu page",
+     "detail": "Chicken and packs, sides and snacks, burgers, salads and baked, drinks, dessert, kids meals. Uses Search if stuck.",
+     "id": "counter-03"
+    },
+    {
+     "job": "Daily specials",
+     "detail": "Only sold on their day. Monday, Tuesday, Wednesday, Sunday. None Thursday to Saturday.",
+     "id": "counter-04"
+    },
+    {
+     "job": "Sells a pack",
+     "detail": "Picks the chicken, picks 1 or 2 sides, taps Add, checks the summary, taps Done last.",
+     "id": "counter-05"
+    },
+    {
+     "job": "Sub and Modify",
+     "detail": "Sub swaps a choice (check the price after). Modify for options like no salt, or thigh or breast.",
+     "id": "counter-06"
+    },
+    {
+     "job": "Options that cost extra",
+     "detail": "Tells the customer the price before adding cheese, sauces, gravy or burger add-ons.",
+     "id": "counter-07"
+    },
+    {
+     "job": "Notes, and eat in or takeaway",
+     "detail": "A note only when there is no button (a note does not charge anything). Checks eat in or takeaway is set correctly.",
+     "id": "counter-08"
+    },
+    {
+     "job": "Fixes the bill",
+     "detail": "Swipe left and tap the bin to remove. Swipe right and tap Add for one more. If it has gone to the kitchen, gets the supervisor.",
+     "id": "counter-09"
+    },
+    {
+     "job": "Card payment",
+     "detail": "Says the total out loud. Waits until it says approved. Declined: asks for another way to pay.",
+     "id": "counter-10"
+    },
+    {
+     "job": "Cash payment",
+     "detail": "Taps Cash only when the cash is in hand. Types the amount given. Leaves the note on the till until the change is counted into the customer's hand.",
+     "id": "counter-11"
+    },
+    {
+     "job": "Split payment",
+     "detail": "Takes each part straight away. No new sale until the whole bill is paid.",
+     "id": "counter-12"
+    },
+    {
+     "job": "Receipts",
+     "detail": "Offers a receipt. Can find a sale in Transactions and send a New receipt.",
+     "id": "counter-13"
+    },
+    {
+     "job": "Marks an item sold out",
+     "detail": "Press and hold the item, Edit availability, Sold out, Save. Tells the supervisor.",
+     "id": "counter-14"
+    },
+    {
+     "job": "ALLERGIES AND COELIAC",
+     "detail": "Never says something is safe, even if the button says gluten free. Gets the supervisor to check with the kitchen. Must be 100% on this.",
+     "id": "counter-15"
+    },
+    {
+     "job": "Knows when to get a manager",
+     "detail": "Refunds (need a manager code), unhappy customer, allergy questions, payment problems, order already in the kitchen, till or reader not working.",
+     "id": "counter-16"
+    }
+   ]
+  },
+  {
+   "id": "packing",
+   "name": "Packing (chicken, salads, packaging)",
+   "area": "Front",
+   "jobs": [
+    {
+     "job": "Reads the chicken screen",
+     "detail": "Any order with chicken shows here. Starts top left and works across.",
+     "id": "packing-01"
+    },
+    {
+     "job": "Clears orders the right way",
+     "detail": "Clears on the screen, a ticket prints. No more than 5 or 6 at a time.",
+     "id": "packing-02"
+    },
+    {
+     "job": "Picks the correct box or bag",
+     "detail": "Uses the box chart on guide page 23 without help.",
+     "id": "packing-03"
+    },
+    {
+     "job": "Chicken on its own",
+     "detail": "Ticket goes on top of the box or bag. Then on the warming bench.",
+     "id": "packing-04"
+    },
+    {
+     "job": "Chicken with a side",
+     "detail": "Ticket goes in the box with the chicken. Passed to the salad section or fry section to be finished.",
+     "id": "packing-05"
+    },
+    {
+     "job": "Pack with chips AND a salad or baked dish",
+     "detail": "Salad or baked dish goes in first. Then to the fry section.",
+     "id": "packing-06"
+    },
+    {
+     "job": "Uses the chicken shears safely",
+     "detail": "Chicken breast side up.",
+     "id": "packing-07"
+    },
+    {
+     "job": "Cuts a 1/2 chicken",
+     "detail": "One straight cut down the middle, end to end.",
+     "id": "packing-08"
+    },
+    {
+     "job": "Cuts a 1/4 chicken",
+     "detail": "Cuts the half between the breast and the thigh.",
+     "id": "packing-09"
+    },
+    {
+     "job": "Thigh part or breast part",
+     "detail": "Checks the order before packing a 1/4. Breast part = breast and wing. Thigh part = thigh and drumstick.",
+     "id": "packing-10"
+    },
+    {
+     "job": "Cuts a whole chicken into 8",
+     "detail": "Both halves: breast, wing, thigh, drumstick.",
+     "id": "packing-11"
+    },
+    {
+     "job": "Names the 5 pieces",
+     "detail": "Drumstick, wing, thigh, rib, breast.",
+     "id": "packing-12"
+    },
+    {
+     "job": "Tells a thigh from a rib",
+     "detail": "Turns it over. Small rib bones = rib. No rib bones = thigh.",
+     "id": "packing-13"
+    },
+    {
+     "job": "Packs each order size correctly",
+     "detail": "1, 2, 3, 4, 5, 6 and 9 pieces. Uses the table on guide page 25. 5 pieces = 1 of each.",
+     "id": "packing-14"
+    },
+    {
+     "job": "Uses the right box",
+     "detail": "1 or 2 pieces: small white paper bag. 3: burger box. 4 to 6: large burger box. 9: family chip box.",
+     "id": "packing-15"
+    },
+    {
+     "job": "Reads the salad screen",
+     "detail": "No ticket prints here. Reads the order on the screen.",
+     "id": "packing-16"
+    },
+    {
+     "job": "Checks for notes",
+     "detail": "NO DRESSING or DRESSING ON THE SIDE.",
+     "id": "packing-17"
+    },
+    {
+     "job": "Serves from the back",
+     "detail": "Back of the salad towards the front. Does not pick toppings off the top.",
+     "id": "packing-18"
+    },
+    {
+     "job": "Right tub for the size",
+     "detail": "Small 280 ml, medium 480 ml, large 630 ml, family 1000 ml.",
+     "id": "packing-19"
+    },
+    {
+     "job": "Right number of dressing pumps",
+     "detail": "Small 1, medium 2, large 3, family 4. A side in a pack gets 1.",
+     "id": "packing-20"
+    },
+    {
+     "job": "Right dressing for each salad",
+     "detail": "Uses the dressing list on guide page 26. Dressing only if that salad has one.",
+     "id": "packing-21"
+    },
+    {
+     "job": "Closes the lid properly",
+     "detail": "No salad hanging out. If the lid will not close, there is too much in it.",
+     "id": "packing-22"
+    },
+    {
+     "job": "Clears the order when packed",
+     "detail": "So nobody packs it twice.",
+     "id": "packing-23"
+    },
+    {
+     "job": "Packs go to the right place",
+     "detail": "Back to the warming bench. If waiting on chips, to the fry station.",
+     "id": "packing-24"
+    },
+    {
+     "job": "Chocolate mousse",
+     "detail": "Swirl of whipped cream and a cherry on top.",
+     "id": "packing-25"
+    },
+    {
+     "job": "Keeps the section tidy",
+     "detail": "Wipes spills. Hot sides stay in the warmer until packed.",
+     "id": "packing-26"
+    },
+    {
+     "job": "Chicken",
+     "detail": "Whole, whole butterflied or 1/2 on its own: large foil chicken bag. 1/4 on its own: burger box.",
+     "id": "packing-27"
+    },
+    {
+     "job": "Burgers, tenders and wings",
+     "detail": "All burgers, 4 tenders, 6 hot wings: burger box. Kids meals: large burger box.",
+     "id": "packing-28"
+    },
+    {
+     "job": "Packs",
+     "detail": "1/4 or 2-piece pack with 1 side: 2-compartment box. Any pack with 2 sides, 1/2 packs and 3-piece packs: 3-compartment box.",
+     "id": "packing-29"
+    },
+    {
+     "job": "Chips, sweet potato chips and onion rings",
+     "detail": "Chip box in the matching size: small, medium, large, family.",
+     "id": "packing-30"
+    },
+    {
+     "job": "Salads and baked dishes",
+     "detail": "Tub in the matching size.",
+     "id": "packing-31"
+    },
+    {
+     "job": "Gravy and sauces",
+     "detail": "Medium gravy: medium tub. Family gravy: family tub. Sauce: 70 ml pot. Hot sauce: 35 ml pot.",
+     "id": "packing-32"
+    },
+    {
+     "job": "Snacks and rolls",
+     "detail": "Potato cake, dim sim: small white paper bag. Chicken rolls: white foil souvlaki bag. Uses the chart for the rest.",
+     "id": "packing-33"
+    },
+    {
+     "job": "Family Pack, Bruno's Pack, Burger Pack, family specials",
+     "detail": "Each item packed on its own.",
+     "id": "packing-34"
+    }
+   ]
+  },
+  {
+   "id": "fry",
+   "name": "Fry station",
+   "area": "Front",
+   "jobs": [
+    {
+     "job": "Reads the fry screen",
+     "detail": "Works like the other screens.",
+     "id": "fry-01"
+    },
+    {
+     "job": "Cooks only what the order needs",
+     "detail": "Sweet potato chips and onion rings measured with the portion tubs.",
+     "id": "fry-02"
+    },
+    {
+     "job": "Chip buttons",
+     "detail": "Small or a pack side: LEFT. Medium: LEFT, then top up from the spare basket. Large: RIGHT. Family: LEFT and RIGHT.",
+     "id": "fry-03"
+    },
+    {
+     "job": "Busy and not busy setting",
+     "detail": "Busy: change SMALL to LARGE on the dispenser screen. Not busy: back to normal.",
+     "id": "fry-04"
+    },
+    {
+     "job": "Fryer timer buttons",
+     "detail": "Presses the button with the item's name. The timer runs by itself.",
+     "id": "fry-05"
+    },
+    {
+     "job": "Right box for every item",
+     "detail": "Chip box in the same size. Popcorn chicken and nuggets: small chip box. Potato cake, dim sim: small white paper bag. Apple pie, banana fritters: burger box.",
+     "id": "fry-06"
+    },
+    {
+     "job": "Where it goes",
+     "detail": "To the warming bench. No ticket on fry items. A pack side is the same amount as a small.",
+     "id": "fry-07"
+    },
+    {
+     "job": "Chips cooked too soon",
+     "detail": "In their box under the heat lamp. 10 to 15 minutes at most.",
+     "id": "fry-08"
+    },
+    {
+     "job": "Salting",
+     "detail": "Not over-salted, not under-salted. Scrapes extra salt off the chip dump and scoop.",
+     "id": "fry-09"
+    },
+    {
+     "job": "Never does these",
+     "detail": "Portion chips or open bags over the fryer. Dump fresh chips on old chips. Reheat chips.",
+     "id": "fry-10"
+    },
+    {
+     "job": "Quiet times",
+     "detail": "8 orders or fewer: cook to order, no extra. Tops up the dispenser, salt, boxes and freezer.",
+     "id": "fry-11"
+    },
+    {
+     "job": "Filter",
+     "detail": "Does not start a filter cycle or change filter pads when busy.",
+     "id": "fry-12"
+    }
+   ]
+  },
+  {
+   "id": "pass",
+   "name": "The pass",
+   "area": "Front",
+   "jobs": [
+    {
+     "job": "THE ONE RULE",
+     "detail": "Every item is checked against the ticket before the bag is closed. One person packs, the same person checks. Never guesses.",
+     "id": "pass-01"
+    },
+    {
+     "job": "Takes orders in order",
+     "detail": "Oldest first.",
+     "id": "pass-02"
+    },
+    {
+     "job": "Prints the bag tags",
+     "detail": "Taps how many bags (1 to 4) on the BAGS strip. Taps DRINKS if there are drinks. Then Print.",
+     "id": "pass-03"
+    },
+    {
+     "job": "Collects the order",
+     "detail": "Touches each item and matches it to a line on the ticket, one line at a time.",
+     "id": "pass-04"
+    },
+    {
+     "job": "Waiting on an item",
+     "detail": "Asks the fry or salad station. Does not close the bag until it is there.",
+     "id": "pass-05"
+    },
+    {
+     "job": "Packs the bag",
+     "detail": "Smallest bag where everything sits flat and the top folds. Never hot on top of cold. Never squashes.",
+     "id": "pass-06"
+    },
+    {
+     "job": "Last check",
+     "detail": "Counts the items against the ticket again.",
+     "id": "pass-07"
+    },
+    {
+     "job": "Checks the extras",
+     "detail": "Sauces and gravy, drinks, sides in a pack, dressing notes, cutlery and napkins, the second bag.",
+     "id": "pass-08"
+    },
+    {
+     "job": "Closes and tags",
+     "detail": "Folds the top. Staples the tag on. One tag on every bag.",
+     "id": "pass-09"
+    },
+    {
+     "job": "Hands it over",
+     "detail": "Says the name on the tag. Hands the drinks over. Then clears the order off the screen.",
+     "id": "pass-10"
+    },
+    {
+     "job": "Drinks for delivery",
+     "detail": "Drinks stay out of the bag. DRINKS HELD BY DRIVER tag prints. Drinks handed to the driver.",
+     "id": "pass-11"
+    }
+   ]
+  },
+  {
+   "id": "grill",
+   "name": "Grill, burgers and clean down",
+   "area": "Back",
+   "jobs": [
+    {
+     "job": "Turn on and set up the grill",
+     "detail": "Setting and warm-up time: Marcel to fill in. [how-to missing]",
+     "section": "The grill",
+     "id": "grill-01"
+    },
+    {
+     "job": "Stock the burger station",
+     "detail": "Buns, sauces, cheese, lettuce, tomato, onion, pickles, slaw, boxes and wraps. Full before lunch and before dinner.",
+     "section": "The grill",
+     "id": "grill-02"
+    },
+    {
+     "job": "Read the burger screen",
+     "detail": "Oldest order first. Check the notes for no, extra and swaps. Tap BUILD to see the burger chart.",
+     "section": "The grill",
+     "id": "grill-03"
+    },
+    {
+     "job": "Cook a beef patty",
+     "detail": "Time each side, when the cheese goes on, how to check it is cooked: Marcel to fill in. [how-to missing]",
+     "section": "The grill",
+     "id": "grill-04"
+    },
+    {
+     "job": "Cook grilled chicken",
+     "detail": "Time, hot honey and cheese, how to check it is cooked: Marcel to fill in. [how-to missing]",
+     "section": "The grill",
+     "id": "grill-05"
+    },
+    {
+     "job": "Cook bacon",
+     "detail": "How we do it: Marcel to fill in. [how-to missing]",
+     "section": "The grill",
+     "id": "grill-06"
+    },
+    {
+     "job": "Cook the vegan patty",
+     "detail": "Keep it away from the meat. Time and where it is cooked: Marcel to fill in. [how-to missing]",
+     "section": "The grill",
+     "id": "grill-07"
+    },
+    {
+     "job": "Toast buns",
+     "detail": "Which buns and how long: Marcel to fill in. [how-to missing]",
+     "section": "The grill",
+     "id": "grill-08"
+    },
+    {
+     "job": "Allergy on an order",
+     "detail": "Stop and get the supervisor. Never guess.",
+     "section": "The grill",
+     "id": "grill-09"
+    },
+    {
+     "job": "6 Star Burger",
+     "detail": "Bottom up: bottom bun (5\" Martin's), ketchup + BBQ sauce, dill pickles, beef patty + cheese, beef patty + cheese, beef patty + cheese, streaky bacon, ketchup + BBQ sauce, top bun (5\" Martin's).",
+     "section": "Making burgers and rolls",
+     "id": "grill-10"
+    },
+    {
+     "job": "Classic Cheese Burger",
+     "detail": "Bottom up: bottom bun (4\" Martin's), ketchup + mustard, pickles, onion, beef patty + cheese, ketchup + mustard, top bun (4\" Martin's).",
+     "section": "Making burgers and rolls",
+     "id": "grill-11"
+    },
+    {
+     "job": "Bruno Burger",
+     "detail": "Bottom up: bottom bun (4\" Martin's), house sauce, pickles, tomato, onion, beef patty + cheese, lettuce, house sauce, top bun (4\" Martin's).",
+     "section": "Making burgers and rolls",
+     "id": "grill-12"
+    },
+    {
+     "job": "Double Bruno Burger",
+     "detail": "Bottom up: bottom bun (5\" Martin's), house sauce, pickles, tomato, onion, beef patty + cheese, beef patty + cheese, lettuce, house sauce, top bun (5\" Martin's).",
+     "section": "Making burgers and rolls",
+     "id": "grill-13"
+    },
+    {
+     "job": "Big Bruno Burger",
+     "detail": "Bottom up: bottom bun (5\" Martin's), house sauce, pickles, tomato, onion, beef patty + cheese, beef patty + cheese, bacon, lettuce, house sauce, top bun (5\" Martin's).",
+     "section": "Making burgers and rolls",
+     "id": "grill-14"
+    },
+    {
+     "job": "Bruno Slider",
+     "detail": "Bottom up: bottom bun (slider bun), tomato sauce, beef patty + cheese, tomato sauce, top bun (slider bun).",
+     "section": "Making burgers and rolls",
+     "id": "grill-15"
+    },
+    {
+     "job": "Fried Chicken Burger",
+     "detail": "Bottom up: bottom bun (4\" Martin's), house sauce, pickles, slaw, fried chicken + cheese, house sauce, top bun (4\" Martin's).",
+     "section": "Making burgers and rolls",
+     "id": "grill-16"
+    },
+    {
+     "job": "Grilled Chicken Burger",
+     "detail": "Bottom up: bottom bun (5\" Martin's, toasted), spicy aioli, bread & butter pickles, slaw, grilled chicken + hot honey + cheese, spicy aioli, top bun (5\" Martin's, toasted).",
+     "section": "Making burgers and rolls",
+     "id": "grill-17"
+    },
+    {
+     "job": "Bulldog Chicken Sandwich",
+     "detail": "Bottom up: bottom toast (thick cut), bulldog sauce, pickles, slaw, fried chicken + cheese, bacon, bulldog sauce, top toast (thick cut).",
+     "section": "Making burgers and rolls",
+     "id": "grill-18"
+    },
+    {
+     "job": "Vegan Burger (VE/GF)",
+     "detail": "Bottom up: bottom bun (vegan GF bun), house vegan sauce, pickles, tomato, onion, Beyond patty + vegan cheese, lettuce, house vegan sauce, top bun (vegan GF bun).",
+     "section": "Making burgers and rolls",
+     "id": "grill-19"
+    },
+    {
+     "job": "Slaw Chicken Roll",
+     "detail": "Bottom up: bottom roll (long hoagie), house sauce, slaw, pulled chicken, top roll (long hoagie).",
+     "section": "Making burgers and rolls",
+     "id": "grill-20"
+    },
+    {
+     "job": "Gravy Chicken Roll",
+     "detail": "Bottom up: bottom roll (long hoagie), pulled chicken, gravy, top roll (long hoagie).",
+     "section": "Making burgers and rolls",
+     "id": "grill-21"
+    },
+    {
+     "job": "Clean the grill",
+     "detail": "Follow the Clean the grill picture guide (15 steps). Taylor pad and holder only on the sheets.",
+     "section": "Clean down",
+     "id": "grill-22"
+    },
+    {
+     "job": "Put the burger station away",
+     "detail": "Wrap, label and date what is left. Into the fridge. Throw out anything past its date.",
+     "section": "Clean down",
+     "id": "grill-23"
+    },
+    {
+     "job": "Wipe the burger station",
+     "detail": "Benches, shelves, fridge doors, sauce bottles and the toaster.",
+     "section": "Clean down",
+     "id": "grill-24"
+    },
+    {
+     "job": "Filter the fried chicken fryer",
+     "detail": "Run a filter cycle.",
+     "section": "Clean down",
+     "id": "grill-25"
+    },
+    {
+     "job": "Turn off the grill and fryers",
+     "detail": "Grill, chips fryer, fried chicken fryer.",
+     "section": "Clean down",
+     "id": "grill-26"
+    },
+    {
+     "job": "Turn off both exhaust fans",
+     "detail": "After the grill and fryers are off.",
+     "section": "Clean down",
+     "id": "grill-27"
+    },
+    {
+     "job": "Dishwasher and lights off",
+     "detail": "Last thing before clocking off.",
+     "section": "Clean down",
+     "id": "grill-28"
+    },
+    {
+     "job": "Change the oil in all fryers",
+     "detail": "Every second Thursday. Waste oil drum comes inside the night before.",
+     "section": "Clean down",
+     "id": "grill-29"
+    }
+   ]
+  },
+  {
+   "id": "prep",
+   "name": "Prep, chicken and rotisserie",
+   "area": "Back",
+   "jobs": [
+    {
+     "job": "Read the prep list",
+     "detail": "On the kitchen screen, Prep tab. Tick each job when it is finished.",
+     "section": "Before any prep",
+     "id": "prep-01"
+    },
+    {
+     "job": "Label and date everything",
+     "detail": "Print the label from the kitchen screen. No label, it does not go in the fridge.",
+     "section": "Before any prep",
+     "id": "prep-02"
+    },
+    {
+     "job": "Oldest stock first",
+     "detail": "New stock goes behind the old stock.",
+     "section": "Before any prep",
+     "id": "prep-03"
+    },
+    {
+     "job": "Raw chicken stays apart",
+     "detail": "Chicken prep sink only. Wash hands, change gloves, clean the bench and knife before touching anything else.",
+     "section": "Before any prep",
+     "id": "prep-04"
+    },
+    {
+     "job": "Knife safety",
+     "detail": "Sharp knife, board that does not slip, never left in the sink.",
+     "section": "Before any prep",
+     "id": "prep-05"
+    },
+    {
+     "job": "Slice onion for burgers",
+     "detail": "Keeps 3 days. Thickness: Marcel to fill in. [how-to missing]",
+     "section": "Veg and cold prep",
+     "id": "prep-06"
+    },
+    {
+     "job": "Wash coral lettuce",
+     "detail": "1 box. Keeps 4 days. How we wash and dry it: Marcel to fill in. [how-to missing]",
+     "section": "Veg and cold prep",
+     "id": "prep-07"
+    },
+    {
+     "job": "Slice avocado",
+     "detail": "Keeps 3 days. How we slice and store it: Marcel to fill in. [how-to missing]",
+     "section": "Veg and cold prep",
+     "id": "prep-08"
+    },
+    {
+     "job": "Avocado lemon mixture",
+     "detail": "1 litre. Keeps 4 days. Recipe: Marcel to fill in. [how-to missing]",
+     "section": "Veg and cold prep",
+     "id": "prep-09"
+    },
+    {
+     "job": "Cut cucumber",
+     "detail": "Diced, for the salads.",
+     "section": "Veg and cold prep",
+     "id": "prep-10"
+    },
+    {
+     "job": "Cut cherry tomatoes",
+     "detail": "In half, for the salads.",
+     "section": "Veg and cold prep",
+     "id": "prep-11"
+    },
+    {
+     "job": "Relish mixture for house sauce",
+     "detail": "All the house sauce ingredients except the mayo: mustard, tomato sauce, relish, garlic, onion, vinegar, paprika.",
+     "section": "Sauces and dressings",
+     "id": "prep-12"
+    },
+    {
+     "job": "Mix house sauce",
+     "detail": "Split 15 kg mayo into 2 tubs. Pour the relish mixture over both. Mix until smooth. Makes 23 L. Keeps 10 days.",
+     "section": "Sauces and dressings",
+     "id": "prep-13"
+    },
+    {
+     "job": "Mix vegan house sauce",
+     "detail": "2 kg vegan mayo, 100 g relish mixture. Blend until smooth. Keeps 21 days.",
+     "section": "Sauces and dressings",
+     "id": "prep-14"
+    },
+    {
+     "job": "Spicy aioli",
+     "detail": "Keeps 21 days. Recipe: Marcel to fill in. [how-to missing]",
+     "section": "Sauces and dressings",
+     "id": "prep-15"
+    },
+    {
+     "job": "Mix honey mustard dressing",
+     "detail": "Blend lemon juice, Dijon, honey, garlic, salt and pepper. Pour the oil in slowly while blending. Makes 15 L. Keeps 10 days.",
+     "section": "Sauces and dressings",
+     "id": "prep-16"
+    },
+    {
+     "job": "Mix honey yoghurt dressing",
+     "detail": "Blend 5 L yoghurt, 1/4 tub honey, 1 tbsp cumin, 750 ml water. Keeps 7 days.",
+     "section": "Sauces and dressings",
+     "id": "prep-17"
+    },
+    {
+     "job": "Fill sauce containers",
+     "detail": "When it is not busy.",
+     "section": "Sauces and dressings",
+     "id": "prep-18"
+    },
+    {
+     "job": "Prep mac and cheese sauce",
+     "detail": "Mix 1 batch spice mix, 4 x 2 L milk, 4 x 1 kg cheese sauce.",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-19"
+    },
+    {
+     "job": "Portion and prep mac and cheese trays",
+     "detail": "Cook 6 bags of pasta, not too soft. Split into 4 trays. 3 L sauce on each. Mozzarella on top. Keeps 4 days.",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-20"
+    },
+    {
+     "job": "Prep bechamel",
+     "detail": "Melt 500 g spread. Mix in the scallop spice mix on low heat. Add 3 x 2 L milk and 2 x 1 kg cheese sauce. Stir until thick.",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-21"
+    },
+    {
+     "job": "Portion and prep scallop potato trays",
+     "detail": "Cook 1 bag of sliced potato until soft. Mix through the bechamel by hand. 4 trays. Bechamel and mozzarella on top. Keeps 5 days.",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-22"
+    },
+    {
+     "job": "Prep potato and pumpkin sauce mixture",
+     "detail": "Blend 3 L oil, 1 L peri sauce, 4 tbsp garlic. Enough for 8 trays.",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-23"
+    },
+    {
+     "job": "Portion and prep roast potato and pumpkin",
+     "detail": "Lined trays. 4 trays with 2 kg potato, 4 trays with 1 kg pumpkin and 1 kg carrot. 500 ml sauce on each. Roast until tender. Keeps 3 days.",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-24"
+    },
+    {
+     "job": "Roast butternut pumpkin",
+     "detail": "5 kg. Keeps 3 days. Oven setting and time: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-25"
+    },
+    {
+     "job": "Blanch broccoli",
+     "detail": "5 kg. Cool it straight away. Keeps 3 days. Time in the water: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-26"
+    },
+    {
+     "job": "Cook couscous",
+     "detail": "4 bags. Keeps 3 days. Water and time: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-27"
+    },
+    {
+     "job": "Cook farro and quinoa",
+     "detail": "3 bags farro, 1 bag quinoa. Keeps 3 days. Water and time: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-28"
+    },
+    {
+     "job": "Roast almonds",
+     "detail": "Oven setting and time: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-29"
+    },
+    {
+     "job": "Chocolate mousse",
+     "detail": "Makes 12. Keeps 7 days. Recipe: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-30"
+    },
+    {
+     "job": "Tiramisu",
+     "detail": "Keeps 7 days. Recipe: Marcel to fill in. [how-to missing]",
+     "section": "Cooked sides, grains and desserts",
+     "id": "prep-31"
+    },
+    {
+     "job": "Prep BBQ chicken stuffing mixture",
+     "detail": "Mix 2 containers of stuffing spice through each 10 kg bag of breadcrumbs.",
+     "section": "Chicken and meat prep",
+     "id": "prep-32"
+    },
+    {
+     "job": "Stuff BBQ chickens",
+     "detail": "Keeps 7 days. How much goes in each: Marcel to fill in. [how-to missing]",
+     "section": "Chicken and meat prep",
+     "id": "prep-33"
+    },
+    {
+     "job": "Skewer chickens",
+     "detail": "How we do it: Marcel to fill in. [how-to missing]",
+     "section": "Chicken and meat prep",
+     "id": "prep-34"
+    },
+    {
+     "job": "Prep butterfly chicken marinade",
+     "detail": "Blend 6 L peri sauce, 3 L lemon juice, 3 L oil and the pre-portioned spices. Enough for 40 chickens.",
+     "section": "Chicken and meat prep",
+     "id": "prep-35"
+    },
+    {
+     "job": "Marinate and portion butterfly chickens",
+     "detail": "Cut through the breast. Cover each one in marinade. Into a white tub. 5 boxes = 40 chickens.",
+     "section": "Chicken and meat prep",
+     "id": "prep-36"
+    },
+    {
+     "job": "Marinate grilled chicken patties",
+     "detail": "Blend 1 batch spice mix, 1 L oil, 1 cup lemon juice, 1/2 cup hot sauce. Coat the chicken. Keeps 5 days.",
+     "section": "Chicken and meat prep",
+     "id": "prep-37"
+    },
+    {
+     "job": "Portion pulled chicken",
+     "detail": "Weight of each portion: Marcel to fill in. [how-to missing]",
+     "section": "Chicken and meat prep",
+     "id": "prep-38"
+    },
+    {
+     "job": "Mix fried chicken flour mixture",
+     "detail": "2 tubs. Recipe: Marcel to fill in. [how-to missing]",
+     "section": "Chicken and meat prep",
+     "id": "prep-39"
+    },
+    {
+     "job": "Fried chicken: coat and cook",
+     "detail": "Wash and drain. Coat in flour, shake off the extra. Space the pieces in the basket. Pressure fryer, lid closed, start the timer.",
+     "section": "Chicken and meat prep",
+     "id": "prep-40"
+    },
+    {
+     "job": "Tenders, chicken fillet and wings",
+     "detail": "Tempura, shake. Flour, shake. Into the fryer, shake the basket so nothing sticks. Use the timer button.",
+     "section": "Chicken and meat prep",
+     "id": "prep-41"
+    },
+    {
+     "job": "Stuffing spice mix",
+     "detail": "Weigh from the recipe, mix, pack, label. 1 container per batch.",
+     "section": "Spice mixes and portioning",
+     "id": "prep-42"
+    },
+    {
+     "job": "BBQ chicken salt mix",
+     "detail": "3 x 280 ml salt, 1 x 280 ml garlic granules, 1 tbsp rosemary, 1 tbsp oregano. About 120 birds.",
+     "section": "Spice mixes and portioning",
+     "id": "prep-43"
+    },
+    {
+     "job": "Mac and cheese spice mix",
+     "detail": "200 g booster, 150 g garlic, 150 g onion, 50 g salt, 1 tbsp white pepper. 4 trays.",
+     "section": "Spice mixes and portioning",
+     "id": "prep-44"
+    },
+    {
+     "job": "Scallop potato spice mix",
+     "detail": "300 g flour, 30 g salt, 150 g booster, 120 g garlic, 120 g onion, 3/4 tbsp white pepper. 4 trays.",
+     "section": "Spice mixes and portioning",
+     "id": "prep-45"
+    },
+    {
+     "job": "Portion gravy",
+     "detail": "400 g and 800 g.",
+     "section": "Spice mixes and portioning",
+     "id": "prep-46"
+    },
+    {
+     "job": "Portion tempura",
+     "detail": "2 kg batches.",
+     "section": "Spice mixes and portioning",
+     "id": "prep-47"
+    },
+    {
+     "job": "Load the rotisserie",
+     "detail": "DRAFT: how many birds per spit, how to load and lock the spits: Marcel to fill in.",
+     "section": "Rotisserie",
+     "id": "prep-48"
+    },
+    {
+     "job": "Follow the Cook Guide on the dash",
+     "detail": "DRAFT: how many birds to cook and when, from the Temp screen.",
+     "section": "Rotisserie",
+     "id": "prep-49"
+    },
+    {
+     "job": "Check the cooked temperature",
+     "detail": "DRAFT: probe the thickest part; target temperature: Marcel to fill in.",
+     "section": "Rotisserie",
+     "id": "prep-50"
+    },
+    {
+     "job": "Pull chickens and record them",
+     "detail": "DRAFT: tap pull on the dash so the chicken count stays right.",
+     "section": "Rotisserie",
+     "id": "prep-51"
+    }
+   ]
+  }
+ ]
+}

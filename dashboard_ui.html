@@ -2354,6 +2354,89 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 @keyframes poprog{0%{margin-left:-40%}100%{margin-left:100%}}
 .po-prog-fill.det{animation:none;margin-left:0;transition:width .18s ease;}   /* real progress: width set live */
 .po-prog.tall{height:10px;}
+/* STAFF TRAINING (Marcel 19 Dec 2026): phone-only app, opened from its home tile; tablets + 21 inch never see it */
+#tr-app,#tr-sheet{display:none;}
+.ph-c-training{--c1:#ffd60a;--c2:#ca8a04;--cs:202,138,4;}
+@media(max-width:520px){
+  body .ph-c-training{--c1:#ffcc00;}
+  body.tr-on #tr-app{display:flex;flex-direction:column;position:fixed;inset:0;z-index:150;background:#000;color:#fff;font-family:var(--font-body);}
+  #tr-top{display:flex;align-items:center;gap:2px;min-height:52px;padding:env(safe-area-inset-top) 10px 0 4px;border-bottom:.5px solid rgba(84,84,88,.6);flex-shrink:0;background:rgba(18,18,20,.92);}
+  #tr-top .tr-bk{background:none;border:none;color:#fb9b24;display:flex;align-items:center;padding:8px 4px;}
+  #tr-top .tr-bk svg{width:27px;height:27px;}
+  #tr-top .tr-ti{flex:1;min-width:0;font-size:20px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #tr-top .tr-act{background:rgba(118,118,128,.24);border:none;color:#fb9b24;border-radius:16px;padding:7px 14px;font:600 15px var(--font-body);flex-shrink:0;}
+  #tr-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px calc(var(--ph-safe-b) + 16px);}
+  .tr-in{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border-radius:10px;background:rgba(118,118,128,.24);border:1px solid transparent;color:#fff;font:16px var(--font-body);margin:0 0 12px;outline:none;}
+  .tr-in:focus{border-color:#fb9b24;}
+  textarea.tr-in{min-height:96px;resize:vertical;line-height:1.35;}
+  .tr-group{background:#1c1c1e;border-radius:16px;overflow:hidden;margin-bottom:14px;}
+  .tr-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:none;border:none;border-bottom:.5px solid rgba(84,84,88,.6);color:#fff;text-align:left;font:inherit;}
+  .tr-row:last-child{border-bottom:none;}
+  .tr-row:active{background:#2c2c2e;}
+  .tr-av{width:36px;height:36px;border-radius:50%;background:#2c2c2e;color:#fb9b24;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0;}
+  .tr-mid{flex:1;min-width:0;}
+  .tr-nm{font-size:16px;font-weight:600;line-height:1.25;}
+  .tr-sub{font-size:13px;color:rgba(235,235,245,.6);margin-top:2px;}
+  .tr-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+  .tr-chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:10px;background:rgba(118,118,128,.24);color:rgba(235,235,245,.8);}
+  .tr-chip.ok{background:rgba(48,209,88,.18);color:#30d158;}
+  .tr-chev{width:9px;height:15px;color:rgba(235,235,245,.3);flex-shrink:0;}
+  .tr-h{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:rgba(235,235,245,.6);margin:18px 4px 8px;}
+  .tr-h:first-child{margin-top:4px;}
+  .tr-bar{height:6px;border-radius:3px;background:rgba(118,118,128,.3);overflow:hidden;margin-top:8px;}
+  .tr-bar>i{display:block;height:100%;background:#fb9b24;border-radius:3px;}
+  .tr-bar.ok>i{background:#30d158;}
+  .tr-pct{font-size:15px;font-weight:700;color:rgba(235,235,245,.6);flex-shrink:0;}
+  .tr-pct.ok{color:#30d158;}
+  .tr-sum{padding:14px;}
+  .tr-sum .tr-big{font-size:28px;font-weight:700;letter-spacing:-.02em;}
+  .tr-sum .tr-big.ok{color:#30d158;}
+  .tr-job{padding:13px 14px;border-bottom:.5px solid rgba(84,84,88,.6);}
+  .tr-job:last-child{border-bottom:none;}
+  .tr-job.off{opacity:.4;}
+  .tr-jn{font-size:16px;font-weight:700;line-height:1.3;}
+  .tr-jd{font-size:13px;color:rgba(235,235,245,.6);margin-top:3px;line-height:1.38;}
+  .tr-jd.miss{color:#ff453a;}
+  .tr-note{font-size:13px;color:#fb9b24;margin-top:8px;line-height:1.35;}
+  .tr-tk{display:flex;gap:8px;margin-top:10px;}
+  .tr-tb{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid rgba(118,118,128,.5);background:none;color:#fff;font:600 15px var(--font-body);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px;line-height:1.2;}
+  .tr-tb small{font-size:11px;font-weight:500;color:rgba(235,235,245,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+  .tr-tb.on{background:#30d158;border-color:#30d158;color:#04210d;}
+  .tr-tb.on small{color:rgba(4,33,13,.7);}
+  .tr-tb.sh.on{background:rgba(48,209,88,.18);border-color:transparent;color:#30d158;}
+  .tr-tb.sh.on small{color:rgba(48,209,88,.8);}
+  .tr-tb:disabled{opacity:.3;}
+  .tr-nb{flex:0 0 48px;border-radius:12px;background:rgba(118,118,128,.24);border:none;color:rgba(235,235,245,.7);display:flex;align-items:center;justify-content:center;}
+  .tr-nb.has{color:#fb9b24;}
+  .tr-nb svg{width:21px;height:21px;}
+  .tr-grid{overflow-x:auto;background:#1c1c1e;border-radius:16px;}
+  .tr-tbl{border-collapse:collapse;width:100%;table-layout:fixed;}
+  .tr-tbl th{font-size:11px;font-weight:600;color:rgba(235,235,245,.6);padding:11px 0;white-space:nowrap;overflow:hidden;text-align:center;}
+  .tr-tbl td{padding:0;border-top:.5px solid rgba(84,84,88,.6);text-align:center;}
+  .tr-tbl th:first-child,.tr-tbl td:first-child{position:sticky;left:0;z-index:1;background:#1c1c1e;text-align:left;padding:0 6px 0 12px;font-size:14px;font-weight:600;color:#fff;white-space:nowrap;width:24%;overflow:hidden;text-overflow:ellipsis;}
+  .tr-tbl td button{width:100%;height:46px;padding:0;background:none;border:none;color:#fff;font:600 14px var(--font-body);}
+  .tr-tbl td button.ok{color:#30d158;font-size:18px;}
+  .tr-tbl td button.zero{color:rgba(235,235,245,.45);}
+  .tr-btn{display:block;width:100%;min-height:48px;border-radius:12px;border:none;background:#1c1c1e;color:#fb9b24;font:600 16px var(--font-body);margin-bottom:14px;}
+  .tr-empty{color:rgba(235,235,245,.45);text-align:center;padding:26px 0;font-size:15px;}
+  body.tr-sheet-on #tr-sheet{display:flex;position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.6);align-items:flex-end;}
+  #tr-sheet .tr-sh{width:100%;box-sizing:border-box;background:#1c1c1e;border-radius:16px 16px 0 0;padding:18px 16px calc(var(--ph-safe-b) + 8px);max-height:88vh;overflow-y:auto;color:#fff;font-family:var(--font-body);}
+  #tr-sheet h3{font-size:17px;font-weight:700;margin:0 0 4px;line-height:1.3;}
+  #tr-sheet .tr-shs{font-size:13px;color:rgba(235,235,245,.6);margin:0 0 14px;}
+  .tr-lbl{font-size:13px;font-weight:600;color:rgba(235,235,245,.6);margin:0 4px 6px;}
+  .tr-btns{display:flex;gap:8px;margin-top:4px;}
+  .tr-b{flex:1;min-height:48px;border-radius:12px;border:none;background:rgba(118,118,128,.24);color:#fff;font:600 16px var(--font-body);}
+  .tr-b.pri{background:#fb9b24;color:#1a1000;font-weight:700;}
+  .tr-b.dng{background:rgba(255,69,58,.2);color:#ff453a;}
+  .tr-b:disabled{opacity:.3;}
+  .tr-sw{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:.5px solid rgba(84,84,88,.6);font-size:16px;}
+  .tr-sw:last-of-type{border-bottom:none;}
+  .tr-sw span{flex:1;}
+  .tr-tg{width:51px;height:31px;border-radius:16px;background:rgba(120,120,128,.32);position:relative;flex-shrink:0;border:none;padding:0;transition:background .2s;}
+  .tr-tg::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.25);}
+  .tr-tg.on{background:#30d158;}
+  .tr-tg.on::after{left:22px;}
+}
 /* phone sign-in (Marcel 18 Dec 2026): who is using this phone + Sign out, on the phone home screen */
 #ph-who{display:none;}
 @media(max-width:520px){
@@ -5621,8 +5704,9 @@ function _phHomeRender(){
   const sig=JSON.stringify([rows.map(r=>[r.label,r.badge]),num,(_phWho()||{}).name||'']);if(sig===box._sig)return;box._sig=sig;
   const stat=num?('<button id="ph-stat" onclick="_phGoPage(\'probes\')"><div><div class="ps-n">'+_mEsc(num)+'</div><div class="ps-l">CHICKENS AVAILABLE</div></div><svg class="ps-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>'):'';
   const _w=_phWho();const who=_w?('<div id="ph-who"><div class="pw-av">'+_mEsc((_w.name||'?').trim().charAt(0).toUpperCase())+'</div><div class="pw-n">'+_mEsc(_w.name||'')+'</div><button onclick="_phSignOut()">Sign out</button></div>'):'';
-  box.innerHTML=who+stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+'</div>';
+  box.innerHTML=who+stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+_PH_TRAIN+'</div>';
 }
+const _PH_TRAIN='<button class="ph-tile ph-c-training" onclick="trOpen()"><div class="ph-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9.5 12 4.5 2 9.5l10 5 10-5Z"/><path d="M6 11.5v5c0 1.4 2.7 3 6 3s6-1.6 6-3v-5"/><path d="M22 9.5v6"/></svg></div><span>Training</span></button>';
 function _phGo(i){const b=(window._phBtns||[])[i];if(!b)return;if(/navTo\(/.test(b.getAttribute('onclick')||''))phHome(false);b.click();_phTitleSync();}
 // Back arrow (phone): inside a section's sub-screen (e.g. a supplier's order list) it goes back one step; otherwise to Home.
 function phBack(){
@@ -5632,6 +5716,130 @@ function phBack(){
   if(b){b.click();return;}
   phHome(true);
 }
+// ── STAFF TRAINING (Marcel 19 Dec 2026, phone only). A tile on the phone home opens a full-screen app over the dash:
+// staff (from Square) → their stations → tick lists (Shown, then Can do it). Viewing is open; ticking, assigning
+// and editing need a manager/admin PIN, kept for 10 minutes. Data comes from /api/training, never /api/data.
+const TR={d:null,stack:[],pin:'',pinAt:0,q:''};
+const TR_SHORT={induction:'Induction',counter:'Counter',packing:'Packing',fry:'Fry',pass:'Pass',grill:'Grill',prep:'Prep'};
+const _TR_CHEV='<svg class="tr-chev" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7.5 7.5 1.5 13.5"/></svg>';
+const _TR_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+function _trS(l){return l?(TR_SHORT[l.id]||l.name):'';}
+function _trVis(l){return (l&&l.jobs||[]).filter(j=>!j.hidden);}
+function _trRec(mid,jid){return (((TR.d||{}).ticks||{})[mid]||{})[jid]||{};}
+function _trDone(mid,l){return _trVis(l).filter(j=>_trRec(mid,j.id).can).length;}
+function _trPct(mid,l){const n=_trVis(l).length;return n?Math.round(_trDone(mid,l)*100/n):0;}
+function _trLists(){return ((TR.d||{}).lists||[]).filter(l=>!l.hidden);}
+function _trSt(mid){return ((((TR.d||{}).people||{})[mid]||{}).stations||[]).filter(id=>{const l=_trList(id);return l&&!l.hidden;});}
+function _trList(id){return ((TR.d||{}).lists||[]).find(l=>l.id===id);}
+function _trName(mid){const t=((TR.d||{}).team||[]).find(x=>x.id===mid);return t?t.name:((((TR.d||{}).people||{})[mid]||{}).name_cache||'');}
+function _trWhen(t){if(!t||!t.at)return '';const d=new Date(t.at);return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' · '+String(t.by||'').split(' ')[0];}
+function _trMiss(j){return /\[how-to missing\]|DRAFT/i.test((j.detail||'')+' '+(j.job||''));}
+function trOpen(){
+  let a=document.getElementById('tr-app');
+  if(!a){const sh=document.getElementById('app-shell')||document.body;
+    a=document.createElement('div');a.id='tr-app';a.innerHTML='<div id="tr-top"></div><div id="tr-body"></div>';sh.appendChild(a);
+    const s=document.createElement('div');s.id='tr-sheet';s.onclick=e=>{if(e.target===s)_trSheetClose();};sh.appendChild(s);}
+  document.body.classList.add('tr-on');TR.stack=[{v:'home'}];TR.q='';_trRender();_trLoad();}
+function trClose(){document.body.classList.remove('tr-on','tr-sheet-on');}
+function _trLoad(){fetch('/api/training').then(r=>r.json()).then(d=>{if(d&&d.ok){TR.d=d;_trRender();}}).catch(()=>{});}
+function _trGo(v){TR.stack.push(v);_trRender();const b=document.getElementById('tr-body');if(b)b.scrollTop=0;}
+function trBack(){if(document.body.classList.contains('tr-sheet-on')){_trSheetClose();return;}if(TR.stack.length>1){TR.stack.pop();_trRender();}else trClose();}
+function _trPin(cb){if(TR.pin&&Date.now()-TR.pinAt<600000){cb(TR.pin);return;}
+  requirePin('Manager PIN','',u=>{TR.pin=u.pin;TR.pinAt=Date.now();cb(u.pin);},SETTINGS_ROLES);}
+function _trSave(body,done){_trPin(pin=>{
+  fetch('/api/training_save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pin:pin},body))})
+  .then(r=>r.json()).then(d=>{
+    if(!d||!d.ok){if(d&&/PIN/.test(d.error||''))TR.pin='';_toast((d&&d.error)||'Not saved');return;}
+    TR.pinAt=Date.now();Object.assign(TR.d,{lists:d.lists,people:d.people,ticks:d.ticks});
+    if(done)done();_trRender();})
+  .catch(()=>_toast('Not saved - no connection'));});}
+function _trSheet(h){const s=document.getElementById('tr-sheet');s.innerHTML='<div class="tr-sh">'+h+'</div>';document.body.classList.add('tr-sheet-on');}
+function _trSheetClose(){document.body.classList.remove('tr-sheet-on');}
+function _trRender(){
+  const top=document.getElementById('tr-top'),body=document.getElementById('tr-body');if(!top||!body)return;
+  const v=TR.stack[TR.stack.length-1]||{v:'home'};
+  let title='Training',act='',h='';
+  const bk='<button class="tr-bk" onclick="trBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>';
+  if(!TR.d){top.innerHTML=bk+'<div class="tr-ti">Training</div>';body.innerHTML='<div class="tr-empty">Loading…</div>';return;}
+  if(v.v==='home'){act='<button class="tr-act" onclick="_trGo({v:\'prog\'})">Progress</button>';h=_trHome();}
+  else if(v.v==='prog'){title='Progress';h=_trProg();}
+  else if(v.v==='person'){title=_trName(v.m);h=_trPerson(v.m);}
+  else if(v.v==='list'){const l=_trList(v.l);title=_trS(l)+' · '+(_trName(v.m).split(' ')[0]);act='<button class="tr-act" onclick="_trEditOpen(\''+v.l+'\')">Edit</button>';h=_trStation(v.m,l);}
+  else if(v.v==='edit'){const l=_trList(v.l);title='Edit · '+_trS(l);h=_trEdit(l);}
+  top.innerHTML=bk+'<div class="tr-ti">'+_mEsc(title)+'</div>'+act;
+  const y=body.scrollTop;body.innerHTML=h;body.scrollTop=y;
+  if(v.v==='home'&&TR.q)_trFilter(TR.q);
+}
+function _trChips(mid){return _trSt(mid).map(id=>{const l=_trList(id);if(!l)return '';const p=_trPct(mid,l);
+  return p>=100?'<span class="tr-chip ok">✓ '+_mEsc(_trS(l))+'</span>':'<span class="tr-chip">'+_mEsc(_trS(l))+' '+p+'%</span>';}).join('');}
+function _trHome(){
+  const team=TR.d.team||[];
+  let h=team.length>12?'<input class="tr-in" id="tr-q" type="search" placeholder="Search" value="'+_mEsc(TR.q)+'" oninput="_trFilter(this.value)">':'';
+  if(!team.length)return h+'<div class="tr-empty">No staff</div>';
+  h+='<div class="tr-group">'+team.map(t=>'<button class="tr-row" data-n="'+_mEsc(t.name.toLowerCase())+'" onclick="_trGo({v:\'person\',m:\''+t.id+'\'})"><div class="tr-av">'+_mEsc(t.name.trim().charAt(0).toUpperCase())+'</div><div class="tr-mid"><div class="tr-nm">'+_mEsc(t.name)+'</div>'+(_trSt(t.id).length?'<div class="tr-chips">'+_trChips(t.id)+'</div>':'')+'</div>'+_TR_CHEV+'</button>').join('')+'</div>';
+  return h;}
+function _trFilter(q){TR.q=q||'';const s=TR.q.trim().toLowerCase();document.querySelectorAll('#tr-body .tr-row[data-n]').forEach(r=>{r.style.display=!s||r.getAttribute('data-n').indexOf(s)>=0?'':'none';});}
+function _trProg(){
+  const lists=_trLists();const team=(TR.d.team||[]).filter(t=>_trSt(t.id).length);
+  if(!team.length)return '<div class="tr-empty">No stations assigned</div>';
+  return '<div class="tr-grid"><table class="tr-tbl"><tr><th></th>'+lists.map(l=>'<th>'+_mEsc(l.id==='packing'?'Pack':_trS(l))+'</th>').join('')+'</tr>'+
+    team.map(t=>{const st=_trSt(t.id);const nm=t.name.trim().split(/\s+/);return '<tr><td>'+_mEsc(nm[0]+(nm[1]?' '+nm[1].charAt(0)+'.':''))+'</td>'+lists.map(l=>{if(st.indexOf(l.id)<0)return '<td></td>';const p=_trPct(t.id,l);
+      return '<td><button class="'+(p>=100?'ok':(p?'':'zero'))+'" onclick="_trGo({v:\'list\',m:\''+t.id+'\',l:\''+l.id+'\'})">'+(p>=100?'✓':p+'%')+'</button></td>';}).join('')+'</tr>';}).join('')+'</table></div>';}
+function _trPerson(mid){
+  const st=_trSt(mid);let h='';
+  if(st.length){h+='<div class="tr-group">'+st.map(id=>{const l=_trList(id);if(!l)return '';const p=_trPct(mid,l),n=_trVis(l).length;
+    return '<button class="tr-row" onclick="_trGo({v:\'list\',m:\''+mid+'\',l:\''+id+'\'})"><div class="tr-mid"><div class="tr-nm">'+_mEsc(_trS(l))+'</div><div class="tr-sub">'+(p>=100?'Complete':_trDone(mid,l)+' of '+n)+'</div><div class="tr-bar'+(p>=100?' ok':'')+'"><i style="width:'+p+'%"></i></div></div><div class="tr-pct'+(p>=100?' ok':'')+'">'+(p>=100?'✓':p+'%')+'</div>'+_TR_CHEV+'</button>';}).join('')+'</div>';}
+  else h+='<div class="tr-empty">No stations assigned</div>';
+  return h+'<button class="tr-btn" onclick="_trAssign(\''+mid+'\')">Assign stations</button>';}
+function _trAssign(mid){_trPin(()=>{
+  const st=_trSt(mid);
+  _trSheet('<h3>'+_mEsc(_trName(mid))+'</h3><div class="tr-shs">Stations</div>'+_trLists().map(l=>'<div class="tr-sw"><span>'+_mEsc(l.name)+'</span><button class="tr-tg'+(st.indexOf(l.id)>=0?' on':'')+'" data-l="'+l.id+'" onclick="this.classList.toggle(\'on\')"></button></div>').join('')+
+    '<div class="tr-btns" style="margin-top:14px"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="_trAssignSave(\''+mid+'\')">Save</button></div>');});}
+function _trAssignSave(mid){const ids=[...document.querySelectorAll('#tr-sheet .tr-tg.on')].map(b=>b.getAttribute('data-l'));
+  _trSave({action:'assign',member:mid,name:_trName(mid),stations:ids},_trSheetClose);}
+function _trStation(mid,l){
+  if(!l)return '<div class="tr-empty">Not found</div>';
+  const js=_trVis(l),p=_trPct(mid,l),dn=_trDone(mid,l);
+  let h='<div class="tr-group tr-sum"><div style="display:flex;align-items:baseline;justify-content:space-between"><div class="tr-big'+(p>=100?' ok':'')+'">'+(p>=100?'Complete':p+'%')+'</div><div class="tr-sub">'+dn+' of '+js.length+'</div></div><div class="tr-bar'+(p>=100?' ok':'')+'"><i style="width:'+p+'%"></i></div></div>';
+  let sec=null,open=false;
+  js.forEach(j=>{const s=j.section||'';
+    if(s!==sec||!open){if(open)h+='</div>';if(s)h+='<div class="tr-h">'+_mEsc(s)+'</div>';h+='<div class="tr-group">';open=true;sec=s;}
+    const r=_trRec(mid,j.id);
+    h+='<div class="tr-job"><div class="tr-jn">'+_mEsc(j.job)+'</div>'+(j.detail?'<div class="tr-jd'+(_trMiss(j)?' miss':'')+'">'+_mEsc(j.detail)+'</div>':'')+
+      (r.note?'<div class="tr-note">'+_mEsc(r.note)+'</div>':'')+
+      '<div class="tr-tk"><button class="tr-tb sh'+(r.shown?' on':'')+'" onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'shown\')">'+(r.shown?'✓ ':'')+'Shown'+(r.shown?'<small>'+_mEsc(_trWhen(r.shown))+'</small>':'')+'</button>'+
+      '<button class="tr-tb'+(r.can?' on':'')+'"'+(r.shown?'':' disabled')+' onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'can\')">'+(r.can?'✓ ':'')+'Can do it'+(r.can?'<small>'+_mEsc(_trWhen(r.can))+'</small>':'')+'</button>'+
+      '<button class="tr-nb'+(r.note?' has':'')+'" onclick="_trNote(\''+mid+'\',\''+j.id+'\')">'+_TR_NOTE+'</button></div></div>';});
+  if(open)h+='</div>';
+  if(!js.length)h+='<div class="tr-empty">No jobs</div>';
+  return h;}
+function _trJob(jid){for(const l of (TR.d.lists||[]))for(const j of (l.jobs||[]))if(j.id===jid)return j;return null;}
+function _trTick(mid,jid,kind){const r=_trRec(mid,jid);const j=_trJob(jid)||{};
+  if(r[kind]){_trPin(()=>_trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">Untick '+(kind==='can'?'Can do it':'Shown')+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b dng" onclick="_trSave({action:\'tick\',member:\''+mid+'\',job:\''+jid+'\',kind:\''+kind+'\',on:false},_trSheetClose)">Untick</button></div>'));return;}
+  _trSave({action:'tick',member:mid,job:jid,kind:kind,on:true});}
+function _trNote(mid,jid){_trPin(()=>{const r=_trRec(mid,jid);const j=_trJob(jid)||{};
+  _trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">'+_mEsc(_trName(mid))+(r.note_at?' · '+_mEsc(_trWhen({at:r.note_at,by:r.note_by})):'')+'</div><textarea class="tr-in" id="tr-note-in" maxlength="500">'+_mEsc(r.note||'')+'</textarea><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="_trSave({action:\'note\',member:\''+mid+'\',job:\''+jid+'\',note:document.getElementById(\'tr-note-in\').value},_trSheetClose)">Save</button></div>');});}
+function _trEditOpen(lid){_trPin(()=>_trGo({v:'edit',l:lid}));}
+function _trEdit(l){
+  if(!l)return '<div class="tr-empty">Not found</div>';
+  let h='<button class="tr-btn" onclick="_trJobSheet(\''+l.id+'\',\'\')">Add job</button>',sec=null,open=false;
+  (l.jobs||[]).forEach(j=>{const s=j.section||'';
+    if(s!==sec||!open){if(open)h+='</div>';if(s)h+='<div class="tr-h">'+_mEsc(s)+'</div>';h+='<div class="tr-group">';open=true;sec=s;}
+    h+='<button class="tr-row'+(j.hidden?' tr-job off':'')+'" style="padding:12px 14px" onclick="_trJobSheet(\''+l.id+'\',\''+j.id+'\')"><div class="tr-mid"><div class="tr-nm">'+_mEsc(j.job)+'</div>'+(j.hidden?'<div class="tr-sub">Hidden</div>':(j.detail?'<div class="tr-jd'+(_trMiss(j)?' miss':'')+'">'+_mEsc(j.detail)+'</div>':''))+'</div>'+_TR_CHEV+'</button>';});
+  if(open)h+='</div>';
+  return h;}
+function _trJobSheet(lid,jid){const l=_trList(lid);const j=jid?_trJob(jid):{job:'',detail:'',section:''};if(!l||!j)return;
+  const secs=[...new Set((l.jobs||[]).map(x=>x.section||'').filter(Boolean))];
+  _trSheet('<h3>'+(jid?'Edit job':'Add job')+'</h3><div class="tr-shs">'+_mEsc(l.name)+'</div>'+
+    '<div class="tr-lbl">Job</div><input class="tr-in" id="tr-j-n" value="'+_mEsc(j.job)+'" maxlength="200">'+
+    '<div class="tr-lbl">Detail</div><textarea class="tr-in" id="tr-j-d" maxlength="600">'+_mEsc(j.detail||'')+'</textarea>'+
+    (secs.length||j.section?'<div class="tr-lbl">Section</div><input class="tr-in" id="tr-j-s" list="tr-secs" value="'+_mEsc(j.section||'')+'" maxlength="80"><datalist id="tr-secs">'+secs.map(s=>'<option value="'+_mEsc(s)+'">').join('')+'</datalist>':'')+
+    (jid?'<div class="tr-btns" style="margin-bottom:8px"><button class="tr-b" onclick="_trSave({action:\'job\',list:\''+lid+'\',job_id:\''+jid+'\',move:-1})">Move up</button><button class="tr-b" onclick="_trSave({action:\'job\',list:\''+lid+'\',job_id:\''+jid+'\',move:1})">Move down</button></div>'+
+      '<div class="tr-btns" style="margin-bottom:8px"><button class="tr-b dng" onclick="_trSave({action:\'job\',list:\''+lid+'\',job_id:\''+jid+'\',hidden:'+(j.hidden?'false':'true')+'},_trSheetClose)">'+(j.hidden?'Show job':'Hide job')+'</button></div>':'')+
+    '<div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="_trJobSave(\''+lid+'\',\''+jid+'\')">Save</button></div>');}
+function _trJobSave(lid,jid){const n=document.getElementById('tr-j-n').value.trim();if(!n){document.getElementById('tr-j-n').focus();return;}
+  const s=document.getElementById('tr-j-s');const b={action:'job',list:lid,job:n,detail:document.getElementById('tr-j-d').value.trim()};
+  if(s)b.section=s.value.trim();if(jid)b.job_id=jid;_trSave(b,_trSheetClose);}
 function _phGoPage(pg){const i=(window._phBtns||[]).findIndex(b=>b.getAttribute('data-page')===pg);if(i>=0)_phGo(i);}
 // the page name shown in the top bar on a phone (the big in-page headings are hidden there)
 function _phTitleSync(){const t=document.getElementById('ph-title');if(!t||!_phMq.matches)return;

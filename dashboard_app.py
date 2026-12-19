@@ -11174,7 +11174,8 @@ _SERVER_KEYS=("device_seen","oven_k_log","noprobe","cook_guide","timers","rot_li
 _DATA_SKIP=frozenset(("popup_ack","books_billcache","cook_log","rot_live","fry_live","foodwatch_log","rotcam_auto_trace","pull_log","rotcam_local_log","rotcam_visit_log",
             "sq_autocomplete_log","mod_id_map","walkin_log","pl_reports","item_costs","oven_k_log","rotcam_credit_log",
             "shadow_credit_log","order_log","rotcam_corrections","packmod_baseline","tables_log","intables_log",
-            "cook_guide","cater_manual","cater_edits","cater_links","order_cart","who_log"))
+            "cook_guide","cater_manual","cater_edits","cater_links","order_cart","who_log",
+            "training_lists","training_people","training_ticks","training_team_cache","training_used_ids"))
 _SECRET_FIELDS={"square_config":"access_token","email_config":"smtp_pass","dialpad":"api_key","label_printer":"relay_key"}   # section -> secret field never shipped to screens
 _PIN_TRIES={}   # ip -> [timestamps of recent failures]
 @app.route("/api/pin_verify",methods=["POST"])
@@ -11254,7 +11255,7 @@ _WHO_PATHS={"/api/product_disable":"Turned item off","/api/product_enable":"Turn
     "/api/rot_reset":"Reset chicken count","/api/fry_put_on":"Put fried on","/api/fry_adjust":"Changed fried count","/api/fry_reset":"Reset fried count",
     "/api/log_drop":"Logged a drop","/api/roster_send":"Sent roster","/api/alarm_settings":"Changed alarm settings",
     "/api/features":"Changed settings","/api/import_square_team":"Imported staff from Square","/api/drygoods_delete":"Deleted dry goods label",
-    "/api/timer":"Set a timer","/api/order_cart":"Changed order cart"}
+    "/api/timer":"Set a timer","/api/order_cart":"Changed order cart","/api/training_save":"Training"}
 _WHO_KEYS={"packdown_checks":"Checklist job","packdown_log":"","jobs_done":"Prep job done","prep_today":"Prep list","prep_scheduled":"Prep list",
     "prep_presets":"Prep presets","prep_saved_lists":"Prep lists","stock_on_hand":"Stock count","suppliers":"Suppliers","products":"Products",
     "recipes":"Recipes","staff":"Staff list","labour":"Labour","service_done":"Service check","batches":"Batches","prodoff_never":"Items settings",
@@ -13745,6 +13746,119 @@ def api_delivery_gross():
     except Exception as e:
         try: return jsonify({"ok":False,"error":e.read().decode()[:200]})
         except Exception: return jsonify({"ok":False,"error":str(e)})
+
+# ══════════════════════════════════════════════════════════════════════════════════════════
+# STAFF TRAINING (Marcel 19 Dec 2026, phone only). One tick list per station; two ticks per job
+# (Shown, then Can do it); staff from the Square team list; a manager/admin PIN to tick, assign or edit.
+# Kept out of /api/data (_DATA_SKIP) — the phone fetches it from /api/training when the app opens.
+#   training_lists  [{id,name,area,hidden,jobs:[{id,job,detail,section,hidden}]}]   (a hidden list keeps its data, shows nowhere)   seeded from static/training_seed.json
+#   training_people {member_id:{name_cache,stations:[list ids],updated_at}}
+#   training_ticks  {member_id:{job_id:{shown:{by,at}|None,can:{by,at}|None,note,note_at,note_by}}}
+# Job ids are never reused; a rename keeps the id; hidden jobs keep their ticks but don't count.
+_TR_ROLES=["admin","manager"]
+_tr_team={"at":0,"list":[]}
+def _tr_lists():
+    tl=db.get("training_lists")
+    if isinstance(tl,list) and tl: return tl
+    try:
+        with open(os.path.join(BASE_DIR,"static","training_seed.json"),encoding="utf-8") as f: seed=json.load(f)
+        tl=[{"id":l["id"],"name":l["name"],"area":l.get("area") or "","hidden":bool(l.get("hidden")),
+             "jobs":[{"id":j["id"],"job":j.get("job") or "","detail":j.get("detail") or "","section":j.get("section") or "","hidden":False} for j in l.get("jobs") or []]}
+            for l in seed.get("lists") or []]
+    except Exception as e:
+        print("training seed:",e); tl=[]
+    if tl: db["training_lists"]=tl
+    return tl
+def _tr_team_list():
+    """Active Square team members [{id,name}], cached 30 min; falls back to the last good copy."""
+    now=time.time()
+    if _tr_team["list"] and now-_tr_team["at"]<1800: return _tr_team["list"]
+    try:
+        out=[];cursor=None
+        for _ in range(5):
+            body={"query":{"filter":{"status":"ACTIVE"}},"limit":200}
+            if cursor: body["cursor"]=cursor
+            j=_sq_sched("/v2/team-members/search",body)
+            for t in j.get("team_members") or []:
+                nm=((t.get("given_name") or "")+" "+(t.get("family_name") or "")).strip()
+                if t.get("id") and nm: out.append({"id":t["id"],"name":nm})
+            cursor=j.get("cursor")
+            if not cursor: break
+        out.sort(key=lambda x:x["name"].lower())
+        if out:
+            _tr_team.update(at=now,list=out); db["training_team_cache"]=out
+            return out
+    except Exception as e: print("training team:",str(e)[:120])
+    _tr_team["at"]=now-1500   # retry in 5 min
+    return _tr_team["list"] or list(db.get("training_team_cache") or [])
+@app.route("/api/training")
+def api_training():
+    with data_lock:
+        lists=_tr_lists()
+    team=_tr_team_list()
+    people=db.get("training_people") or {}
+    ids={t["id"] for t in team}
+    # someone who has left Square but has training history stays visible (name from the cache)
+    extra=[{"id":k,"name":(v or {}).get("name_cache") or "?","left":True} for k,v in people.items() if k not in ids and (v or {}).get("stations")]
+    return jsonify({"ok":True,"lists":lists,"team":team+extra,"people":people,"ticks":db.get("training_ticks") or {}})
+@app.route("/api/training_save",methods=["POST"])
+def api_training_save():
+    d=request.get_json(silent=True) or {}
+    st=_pin_owner(d.get("pin"),_TR_ROLES)
+    if not st: return jsonify({"ok":False,"error":"Needs a manager PIN"}),403
+    by=str(st.get("name") or "Manager")[:40]; now=int(time.time()*1000)
+    act=d.get("action"); mid=str(d.get("member") or "")[:64]
+    with data_lock:
+        lists=_tr_lists()
+        jobs={j["id"]:(l,j) for l in lists for j in l.get("jobs") or []}
+        people=db.setdefault("training_people",{}); ticks=db.setdefault("training_ticks",{})
+        if act in ("tick","note","assign") and not mid: return jsonify({"ok":False,"error":"No person"}),400
+        if act=="tick":
+            jid=d.get("job"); kind=d.get("kind")
+            if jid not in jobs or kind not in ("shown","can"): return jsonify({"ok":False,"error":"Bad job"}),400
+            rec=ticks.setdefault(mid,{}).setdefault(jid,{})
+            if d.get("on"):
+                if kind=="can" and not rec.get("shown"): rec["shown"]={"by":by,"at":now}   # Can do it implies Shown
+                rec[kind]={"by":by,"at":now}
+            else:
+                rec[kind]=None
+                if kind=="shown": rec["can"]=None
+        elif act=="note":
+            jid=d.get("job")
+            if jid not in jobs: return jsonify({"ok":False,"error":"Bad job"}),400
+            rec=ticks.setdefault(mid,{}).setdefault(jid,{})
+            rec["note"]=str(d.get("note") or "")[:500]; rec["note_at"]=now; rec["note_by"]=by
+        elif act=="assign":
+            valid={l["id"] for l in lists if not l.get("hidden")}
+            p=people.setdefault(mid,{})
+            keep=[s for s in (p.get("stations") or []) if s not in valid]   # a hidden list keeps its assignment (Induction hidden 19 Dec)
+            p["stations"]=keep+[s for s in (d.get("stations") or []) if s in valid]
+            p["name_cache"]=str(d.get("name") or p.get("name_cache") or "")[:60]; p["updated_at"]=now
+        elif act=="job":
+            lid=d.get("list"); lst=next((l for l in lists if l["id"]==lid),None)
+            if not lst: return jsonify({"ok":False,"error":"Bad list"}),400
+            jid=d.get("job_id")
+            if jid:
+                if jid not in jobs or jobs[jid][0] is not lst: return jsonify({"ok":False,"error":"Bad job"}),400
+                j=jobs[jid][1]
+                for f in ("job","detail","section"):
+                    if f in d: j[f]=str(d.get(f) or "").strip()[:600]
+                if "hidden" in d: j["hidden"]=bool(d.get("hidden"))
+                if d.get("move") in (-1,1):
+                    a=lst["jobs"]; i=a.index(j); k=i+d["move"]
+                    if 0<=k<len(a): a[i],a[k]=a[k],a[i]
+            else:
+                name=str(d.get("job") or "").strip()[:200]
+                if not name: return jsonify({"ok":False,"error":"Job name needed"}),400
+                used=set(jobs)|set(db.get("training_used_ids") or [])
+                n=len(lst["jobs"])+1
+                while "%s-%02d"%(lid,n) in used: n+=1
+                nid="%s-%02d"%(lid,n)
+                lst["jobs"].append({"id":nid,"job":name,"detail":str(d.get("detail") or "").strip()[:600],"section":str(d.get("section") or "").strip()[:80],"hidden":False})
+                db["training_used_ids"]=sorted(used|{nid})
+        else: return jsonify({"ok":False,"error":"Unknown action"}),400
+        save_data(db)
+    return jsonify({"ok":True,"by":by,"at":now,"lists":lists,"people":people,"ticks":ticks})
 
 @app.route("/api/import_square_team",methods=["POST"])
 def api_import_square_team():
