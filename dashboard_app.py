@@ -1255,13 +1255,19 @@ def _rl_blind(now=None):
     if now-(ROTLOCAL.get("last_ts") or 0)/1000>900 and now-ROTLOCAL["t_on"]>900: return True     # no picture from the camera for 15 min
     return now-ROTLOCAL["t_on"]>=RL_BLIND_SECS and sum(1 for t in _RL_LOCKS if t>now-RL_BLIND_SECS)<2
 def _rl_healthy(): return bool(ROTLOCAL.get("on")) and time.time()*1000-(ROTLOCAL.get("last_ts") or 0)<60000 and not _rl_blind()
+def _rl_live(): return bool(ROTLOCAL.get("on")) and time.time()*1000-(ROTLOCAL.get("last_ts") or 0)<60000
 def _rl_visit_open():
-    e=_RL_ENGINE; return bool(e and e.v) and _rl_healthy()
+    e=_RL_ENGINE; return bool(e and e.v) and _rl_live()               # a visit is still being judged (it needs ~1 min of clear looks after the door shuts)
+def _rl_cooked_before(t):
+    """Has any probe reached cooked today before time t? No row can come out before the first chicken of the day is cooked."""
+    day=datetime.fromtimestamp(t).strftime("%Y-%m-%d"); upto=datetime.fromtimestamp(t).isoformat()
+    return any(isinstance(e,dict) and str(e.get("time","")).startswith(day) and str(e.get("time",""))<=upto for e in list(db.get("cook_log") or [])[-200:])
 def _rl_left(t0,back=420):
     """Did a row leave on a visit around the probe credit at t0? True / False / None = cannot say (visit still going, or blind)."""
     with _RL_LOCK: vs=list(_RL_VISITS); e=_RL_ENGINE; cur=dict(e.v) if e and e.v else None
     if any(v["kind"]=="pull" and v["ts"]/1000>=t0-back and v["t0"]/1000<=t0+60 for v in vs): return True
-    if not _rl_healthy() or (cur and cur["t0"]<=t0+60): return None
+    if cur and cur["t0"]<=t0+60 and _rl_live(): return None           # still judging the visit: wait for it
+    if not _rl_healthy(): return None
     return False
 def _rl_before(t0,back=420):
     """When to look for the BEFORE picture: just before the door opened for this pull; 2 min before the credit if no visit was seen."""
@@ -1336,6 +1342,8 @@ def rotcam_local_loop():
             if im is None: ROTLOCAL.update(on=True,err=err[:80]); time.sleep(6); continue
             with _RL_LOCK:
                 evs=_RL_ENGINE.step(im,time.time()); last=dict(_RL_ENGINE.last)
+                for ev in evs:
+                    if ev["kind"]=="pull" and not _rl_cooked_before(ev["t0"]/1000): ev["kind"]="visit"; ev["why"]="nothing cooked yet"   # morning loading
                 _RL_VISITS.extend({k:v for k,v in ev.items() if k!="_im"} for ev in evs); del _RL_VISITS[:-40]
             ROTLOCAL.update(on=True,err="",shift=[_RL_OFF[0],_RL_OFF[1]],last_ts=int(time.time()*1000),pat=last.get("pat",""),door=bool(last.get("door")),blocked=bool(last.get("blocked")),
                             frames=_RL_ENGINE.frames,ms=int((time.time()-t0)*1000))
@@ -1470,6 +1478,7 @@ def _pull_verify(pid,name,peak,t0):
         left=_rl_left(t0); t_end=time.time()+240
         while left is None and _rl_visit_open() and time.time()<t_end: time.sleep(5); left=_rl_left(t0)   # someone is still at the oven
         if left: decision="keep"
+        elif left is None and decision=="undo": decision="ask"          # the camera cannot say: let staff decide, never take 4 back on our own
     why="probe back to %s° (was %s°), camera: %s"%(hi,peak,camr or "no check")
     if decision=="undo": _pull_undo(pid,name,"re-seated — "+why,int(t0*1000))
     elif decision=="ask": _rot_ask_add("verify","%s %s re-seated?"%(name,datetime.fromtimestamp(t0).strftime("%I:%M").lstrip("0")),pid,name,yes="Keep 4",no="Take back 4",pull_ts=int(t0*1000))
