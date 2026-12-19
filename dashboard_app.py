@@ -11237,7 +11237,8 @@ def _who_now():
 @app.route("/api/who_me")
 def api_who_me():
     w=_who_now()
-    return jsonify({"ok":bool(w),"name":(w or {}).get("name",""),"exp":int(((w or {}).get("exp") or 0)*1000)})
+    return jsonify({"ok":bool(w),"name":(w or {}).get("name",""),"exp":int(((w or {}).get("exp") or 0)*1000),
+                    "training":bool(w and w.get("id") in _TR_ALLOW)})
 @app.route("/api/who_signout",methods=["POST"])
 def api_who_signout():
     tok=request.headers.get("X-Who") or ""
@@ -13756,6 +13757,12 @@ def api_delivery_gross():
 #   training_ticks  {member_id:{job_id:{shown:{by,at}|None,can:{by,at}|None,note,note_at,note_by}}}
 # Job ids are never reused; a rename keeps the id; hidden jobs keep their ticks but don't count.
 _TR_ROLES=["admin","manager"]
+# Marcel 19 Dec at go-live: "I only want it visible in my phone". Only a phone signed in (phone PIN sign-in,
+# X-Who token) as one of these staff records can read or change training; every other screen gets 403.
+_TR_ALLOW={"staff_marcel_admin"}
+def _tr_ok():
+    w=_who_now()
+    return bool(w and w.get("id") in _TR_ALLOW)
 _tr_team={"at":0,"list":[]}
 def _tr_lists():
     tl=db.get("training_lists")
@@ -13793,6 +13800,7 @@ def _tr_team_list():
     return _tr_team["list"] or list(db.get("training_team_cache") or [])
 @app.route("/api/training")
 def api_training():
+    if not _tr_ok(): return jsonify({"ok":False,"error":"Not available"}),403
     with data_lock:
         lists=_tr_lists()
     team=_tr_team_list()
@@ -13803,6 +13811,7 @@ def api_training():
     return jsonify({"ok":True,"lists":lists,"team":team+extra,"people":people,"ticks":db.get("training_ticks") or {}})
 @app.route("/api/training_save",methods=["POST"])
 def api_training_save():
+    if not _tr_ok(): return jsonify({"ok":False,"error":"Not available"}),403
     d=request.get_json(silent=True) or {}
     st=_pin_owner(d.get("pin"),_TR_ROLES)
     if not st: return jsonify({"ok":False,"error":"Needs a manager PIN"}),403

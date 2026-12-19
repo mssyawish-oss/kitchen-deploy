@@ -5523,7 +5523,7 @@ let pinBuf='';
   return _of.call(this,u,o);};})();
 function _phGateOn(){try{return window.matchMedia('(max-width:520px)').matches&&!localStorage.getItem('kioskPage')&&!/[?&]kiosk=/.test(location.search);}catch(e){return false;}}
 function _phWho(){try{const t=localStorage.getItem('whoTok'),x=+localStorage.getItem('whoExp')||0;return (t&&x>Date.now())?{name:localStorage.getItem('whoName')||'',exp:x}:null;}catch(e){return null;}}
-function _phWhoClear(){try{['whoTok','whoName','whoExp'].forEach(k=>localStorage.removeItem(k));}catch(e){}document.body.classList.remove('ph-signed');}
+function _phWhoClear(){try{['whoTok','whoName','whoExp','whoTr'].forEach(k=>localStorage.removeItem(k));}catch(e){}document.body.classList.remove('ph-signed');}
 function _phWhoShow(){const w=_phWho();document.body.classList.toggle('ph-signed',!!w);const b=document.getElementById('ph-home');if(b)b._sig='';}
 function _phSignOut(){const t=localStorage.getItem('whoTok');if(t)fetch('/api/who_signout',{method:'POST'}).catch(()=>{});setTimeout(function(){_phWhoClear();lockApp();},150);}
 setInterval(function(){if(_phGateOn()&&document.body.classList.contains('ph-signed')&&!_phWho()){_phWhoClear();lockApp();}},30000);   // 12 h are up → back to the PIN pad
@@ -5539,7 +5539,7 @@ function updatePinDots(){_renderDots('pin-dots',pinBuf.length);}
 function checkPin(){clearTimeout(_pinAutoT);const buf=pinBuf;if(buf.length<4)return;
   const _ph=_phGateOn();
   (_ph?fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:buf,phone:true})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'})):_pinVerify(buf)).then(d=>{if(d&&d.ok){
-    if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();}
+    if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();_trCheck();}
     pinBuf='';updatePinDots();openDashboard();return;}
     document.getElementById('pin-error').textContent=(d&&d.error)||'Incorrect PIN';pinBuf='';updatePinDots();setTimeout(()=>document.getElementById('pin-error').textContent='',2000);});}
 // ── DEVICE VIEWS: one codebase, three layouts. Bookmark ?view=wall (21" kitchen screen),
@@ -5707,10 +5707,10 @@ function _phHomeRender(){
     return {pg:(b.getAttribute('data-page')||'').replace(/[^a-z]/g,''),svg:sv?sv.outerHTML.replace('class="nav-svg"',''):'',label:_PH_LBL[lb]||lb,badge:on?((bd.textContent||'').trim()||'!'):''};});
   const nEl=document.querySelector('#rl-bbq .rl-hero-num');
   const num=nEl?nEl.textContent.trim():'';
-  const sig=JSON.stringify([rows.map(r=>[r.label,r.badge]),num,(_phWho()||{}).name||'']);if(sig===box._sig)return;box._sig=sig;
+  const sig=JSON.stringify([rows.map(r=>[r.label,r.badge]),num,(_phWho()||{}).name||'',_trOK()]);if(sig===box._sig)return;box._sig=sig;
   const stat=num?('<button id="ph-stat" onclick="_phGoPage(\'probes\')"><div><div class="ps-n">'+_mEsc(num)+'</div><div class="ps-l">CHICKENS AVAILABLE</div></div><svg class="ps-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>'):'';
   const _w=_phWho();const who=_w?('<div id="ph-who"><div class="pw-av">'+_mEsc((_w.name||'?').trim().charAt(0).toUpperCase())+'</div><div class="pw-n">'+_mEsc(_w.name||'')+'</div><button onclick="_phSignOut()">Sign out</button></div>'):'';
-  box.innerHTML=who+stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+_PH_TRAIN+'</div>';
+  box.innerHTML=who+stat+'<div id="ph-grid">'+rows.map((r,i)=>'<button class="ph-tile ph-c-'+r.pg+'" onclick="_phGo('+i+')"><div class="ph-ic">'+r.svg+(r.badge?'<div class="ph-b">'+_mEsc(r.badge)+'</div>':'')+'</div><span>'+_mEsc(r.label)+'</span></button>').join('')+(_trOK()?_PH_TRAIN:'')+'</div>';
 }
 const _PH_TRAIN='<button class="ph-tile ph-c-training" onclick="trOpen()"><div class="ph-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9.5 12 4.5 2 9.5l10 5 10-5Z"/><path d="M6 11.5v5c0 1.4 2.7 3 6 3s6-1.6 6-3v-5"/><path d="M22 9.5v6"/></svg></div><span>Training</span></button>';
 function _phGo(i){const b=(window._phBtns||[])[i];if(!b)return;if(/navTo\(/.test(b.getAttribute('onclick')||''))phHome(false);b.click();_phTitleSync();}
@@ -5729,6 +5729,10 @@ const TR={d:null,stack:[],pin:'',pinAt:0,q:''};
 const TR_SHORT={induction:'Induction',counter:'Counter',packing:'Packing',fry:'Fry',pass:'Pass',grill:'Grill',prep:'Prep'};
 const _TR_CHEV='<svg class="tr-chev" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7.5 7.5 1.5 13.5"/></svg>';
 const _TR_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+// only Marcel's phone (server decides, Marcel 19 Dec): who_me says training:true for his sign-in
+function _trOK(){try{return !!_phWho()&&localStorage.getItem('whoTr')==='1';}catch(e){return false;}}
+function _trSet(on){try{if(on)localStorage.setItem('whoTr','1');else localStorage.removeItem('whoTr');}catch(e){}const b=document.getElementById('ph-home');if(b)b._sig='';_phHomeRender();}
+function _trCheck(){fetch('/api/who_me').then(r=>r.json()).then(d=>_trSet(!!(d&&d.ok&&d.training))).catch(()=>{});}
 function _trS(l){return l?(TR_SHORT[l.id]||l.name):'';}
 function _trVis(l){return (l&&l.jobs||[]).filter(j=>!j.hidden);}
 function _trRec(mid,jid){return (((TR.d||{}).ticks||{})[mid]||{})[jid]||{};}
@@ -5740,7 +5744,7 @@ function _trList(id){return ((TR.d||{}).lists||[]).find(l=>l.id===id);}
 function _trName(mid){const t=((TR.d||{}).team||[]).find(x=>x.id===mid);return t?t.name:((((TR.d||{}).people||{})[mid]||{}).name_cache||'');}
 function _trWhen(t){if(!t||!t.at)return '';const d=new Date(t.at);return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+(t.by?' · '+String(t.by).split(' ')[0]:'');}
 function _trMiss(j){return /\[how-to missing\]|DRAFT/i.test((j.detail||'')+' '+(j.job||''));}
-function trOpen(){
+function trOpen(){if(!_trOK())return;
   let a=document.getElementById('tr-app');
   if(!a){const sh=document.getElementById('app-shell')||document.body;
     a=document.createElement('div');a.id='tr-app';a.innerHTML='<div id="tr-top"></div><div id="tr-body"></div>';sh.appendChild(a);
@@ -11140,7 +11144,7 @@ async function init(){
   await loadAppData();
   if(appData.ui&&appData.ui.theme)applyTheme(appData.ui.theme);   // shared theme wins once data loads
   if(_phGateOn()&&!_phWho()){_phWhoClear();lockApp();}else{openDashboard();_phWhoShow();}
-  if(_phGateOn()&&_phWho())fetch('/api/who_me').then(r=>r.json()).then(d=>{if(!d||!d.ok){_phWhoClear();lockApp();}}).catch(()=>{});   // server forgot the token → sign in again
+  if(_phGateOn()&&_phWho())fetch('/api/who_me').then(r=>r.json()).then(d=>{if(!d||!d.ok){_phWhoClear();lockApp();return;}_trSet(!!d.training);}).catch(()=>{});   // server forgot the token → sign in again
   _applyHiddenNav();
   const _kp=_kioskPage();if(_kp){document.body.classList.add('kiosk');navTo(_kp);}   // dedicated single-page tablet
   renderProbes();renderTimers();
