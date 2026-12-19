@@ -3362,7 +3362,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
     </div>
     <button class="btn btn-primary mt-8" id="btn-add-staff" style="width:100%;" onclick="addStaff()">+ Add staff</button>
     <div class="divider"></div>
-    <div class="section-title">Staff — what each role sees</div>
+    <div class="section-title" id="role-pages-title">Staff — what each role sees</div>
     <div id="role-pages"></div>
     <div class="divider"></div>
     <div class="section-title">Text shifts to staff</div>
@@ -4191,7 +4191,7 @@ const _RP_EXTRA=[['training','Training'],['settings','Settings'],['books','Weekl
 const _RP_DEFAULT_HIDE={training:['cashier','kitchen'],settings:['cashier','kitchen'],books:['cashier','kitchen']};   // same as the server
 function _rpHidden(r,pg){if(r==='admin')return false;const v=(((appData.role_pages||{})[r])||{})[pg];if(v===undefined||v===null)return (_RP_DEFAULT_HIDE[pg]||[]).includes(r);return !!v;}
 function _rpAllKeys(){return _rpPages().map(x=>x[0]).concat(_RP_EXTRA.map(x=>x[0]));}
-function renderRolePages(){const el=document.getElementById('role-pages');if(!el)return;
+function renderRolePages(){const el=document.getElementById('role-pages');if(!el)return;const _r=_phRole(),_t=document.getElementById('role-pages-title');if(_r&&_r!=='admin'){el.style.display='none';el.innerHTML='';if(_t)_t.style.display='none';return;}el.style.display='';if(_t)_t.style.display='';
   el.innerHTML='<table class="rp-tbl"><tr><th></th>'+_RP_ROLES.map(r=>'<th>'+r[1]+'</th>').join('')+'</tr>'+_rpPages().concat(_RP_EXTRA).map(([pg,lb])=>'<tr><td>'+_mEsc(lb)+'</td>'+_RP_ROLES.map(([r])=>{
     if(r==='admin')return '<td><button class="rp-c on fix" disabled>✓</button></td>';const on=!_rpHidden(r,pg);
     return '<td><button class="rp-c'+(on?' on':'')+'" onclick="_rpToggle(\''+r+'\',\''+pg+'\')">✓</button></td>';}).join('')+'</tr>').join('')+'</table>';}
