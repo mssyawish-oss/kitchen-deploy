@@ -2497,6 +2497,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   #lock-screen{background:#000;gap:14px;}
   #lock-screen .lock-illu{display:none!important;}
   body .main-col .top-bar{background:#000!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}   /* iPhone smeared the logo through the frosted bar (19 Dec) */
+  /* iPhone Chrome/Safari (iOS 26) blur the strip under the clock; on an iPhone the header starts below it (Marcel 19 Dec) */
+  body.is-iphone .main-col .top-bar{height:auto!important;min-height:56px;padding-top:50px!important;padding-bottom:4px!important;}
+  body.is-iphone #tr-top{padding-top:50px!important;}
   #lock-screen .pin-pad,#pin-confirm-modal .pin-pad{grid-template-columns:repeat(3,80px);gap:16px 26px;margin-top:6px;}
   #lock-screen .pin-key,#pin-confirm-modal .pin-key{width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.14);border:none;box-shadow:none;color:#fff;font-size:34px;font-weight:400;
     font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:background .35s ease;transform:none!important;filter:none!important;}
@@ -5644,6 +5647,8 @@ function pinBack(){pinBuf=pinBuf.slice(0,-1);updatePinDots();}
 function pinClear(){pinBuf='';updatePinDots();}
 function _renderDots(elId,len){const el=document.getElementById(elId);if(!el)return;const n=Math.max(4,len);let h='';for(let i=0;i<n;i++)h+='<span class="pin-dot'+(i<len?' filled':'')+'"></span>';el.innerHTML=h;}
 function updatePinDots(){_renderDots('pin-dots',pinBuf.length);}
+try{if(/iPhone|iPod/.test(navigator.userAgent))document.documentElement.classList.add('is-iphone');}catch(e){}
+document.addEventListener('DOMContentLoaded',function(){if(document.documentElement.classList.contains('is-iphone'))document.body.classList.add('is-iphone');});
 function _phPin(){return window.matchMedia&&matchMedia('(max-width:520px)').matches;}
 function _phLoad(on){document.body.classList.toggle('ph-loading',!!on&&_phPin());}
 (function(){   // phone pad: act on touch-down (no wait for the finger to lift), light the key, tiny buzz
