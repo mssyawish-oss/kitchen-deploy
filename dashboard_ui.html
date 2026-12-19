@@ -5723,7 +5723,7 @@ function phBack(){
   phHome(true);
 }
 // ── STAFF TRAINING (Marcel 19 Dec 2026, phone only). A tile on the phone home opens a full-screen app over the dash:
-// staff (from Square) → their stations → tick lists (Shown, then Can do it). Viewing is open; ticking, assigning
+// staff (from Square) → their stations → tick lists (Shown, then Completed). Viewing is open; ticking, assigning
 // and editing need a manager/admin PIN, kept for 10 minutes. Data comes from /api/training, never /api/data.
 const TR={d:null,stack:[],pin:'',pinAt:0,q:''};
 const TR_SHORT={induction:'Induction',counter:'Counter',packing:'Packing',fry:'Fry',pass:'Pass',grill:'Grill',prep:'Prep'};
@@ -5819,7 +5819,7 @@ function _trStation(mid,l){
     h+='<div class="tr-job"><div class="tr-jn">'+_mEsc(j.job)+'</div>'+(j.detail?'<div class="tr-jd'+(_trMiss(j)?' miss':'')+'">'+_mEsc(j.detail)+'</div>':'')+
       _trNotes(r).map(n=>'<div class="tr-note">'+_mEsc(n.text)+' <small>'+_mEsc(_trWhen(n))+'</small></div>').join('')+
       '<div class="tr-tk"><button class="tr-tb sh'+(r.shown?' on':'')+'" onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'shown\')">'+(r.shown?'✓ ':'')+'Shown'+(r.shown?'<small>'+_mEsc(_trWhen(r.shown))+'</small>':'')+'</button>'+
-      '<button class="tr-tb'+(r.can?' on':'')+'"'+(r.shown?'':' disabled')+' onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'can\')">'+(r.can?'✓ ':'')+'Can do it'+(r.can?'<small>'+_mEsc(_trWhen(r.can))+'</small>':'')+'</button>'+
+      '<button class="tr-tb'+(r.can?' on':'')+'"'+(r.shown?'':' disabled')+' onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'can\')">'+(r.can?'✓ ':'')+'Completed'+(r.can?'<small>'+_mEsc(_trWhen(r.can))+'</small>':'')+'</button>'+
       '<button class="tr-nb'+(r.note?' has':'')+'" onclick="_trNote(\''+mid+'\',\''+j.id+'\')">'+_TR_NOTE+'</button></div></div>';});
   if(open)h+='</div>';
   if(!js.length)h+='<div class="tr-empty">No jobs</div>';
@@ -5827,7 +5827,7 @@ function _trStation(mid,l){
 function _trNotes(r){const a=Array.isArray(r.notes)?r.notes.slice():(r.note?[{text:r.note,at:r.note_at,by:r.note_by}]:[]);return a.reverse().sort((x,y)=>(y.at||0)-(x.at||0));}
 function _trJob(jid){for(const l of (TR.d.lists||[]))for(const j of (l.jobs||[]))if(j.id===jid)return j;return null;}
 function _trTick(mid,jid,kind){const r=_trRec(mid,jid);const j=_trJob(jid)||{};
-  if(r[kind]){_trPin(()=>_trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">Untick '+(kind==='can'?'Can do it':(r.can?'Shown + Can do it':'Shown'))+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b dng" onclick="_trSave({action:\'tick\',member:\''+mid+'\',job:\''+jid+'\',kind:\''+kind+'\',on:false},_trSheetClose)">Untick</button></div>'));return;}
+  if(r[kind]){_trPin(()=>_trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">Untick '+(kind==='can'?'Completed':(r.can?'Shown + Completed':'Shown'))+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b dng" onclick="_trSave({action:\'tick\',member:\''+mid+'\',job:\''+jid+'\',kind:\''+kind+'\',on:false},_trSheetClose)">Untick</button></div>'));return;}
   _trSave({action:'tick',member:mid,job:jid,kind:kind,on:true});}
 function _trNote(mid,jid){_trPin(()=>{const r=_trRec(mid,jid);const j=_trJob(jid)||{};
   _trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">'+_mEsc(_trName(mid))+(r.note_at?' · '+_mEsc(_trWhen({at:r.note_at,by:r.note_by})):'')+'</div><textarea class="tr-in" id="tr-note-in" maxlength="500"></textarea><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="if(document.getElementById(\'tr-note-in\').value.trim())_trSave({action:\'note\',member:\''+mid+'\',job:\''+jid+'\',note:document.getElementById(\'tr-note-in\').value},_trSheetClose)">Add note</button></div>'+(_trNotes(r).length?'<div class="tr-lbl" style="margin-top:16px">Notes</div>'+_trNotes(r).map(n=>'<div class="tr-nh">'+_mEsc(n.text)+'<small>'+_mEsc(_trWhen(n))+'</small></div>').join(''):''));});}
@@ -5854,7 +5854,7 @@ function _trJobSave(lid,jid){const n=document.getElementById('tr-j-n').value.tri
   if(s)b.section=s.value.trim();if(jid)b.job_id=jid;
   const j=jid?_trJob(jid):null;const who=j?Object.keys(TR.d.ticks||{}).filter(m=>((TR.d.ticks[m]||{})[jid]||{}).can).length:0;
   if(j&&who&&b.detail!==(j.detail||'')){window._trPend=b;
-    _trSheet('<h3>Reset Can do it for everyone?</h3><div class="tr-shs">'+_mEsc(n)+' · '+who+(who===1?' person':' people')+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSave(window._trPend,_trSheetClose)">No</button><button class="tr-b dng" onclick="_trSave(Object.assign({},window._trPend,{reset_can:true}),_trSheetClose)">Yes, reset</button></div>');return;}
+    _trSheet('<h3>Reset Completed for everyone?</h3><div class="tr-shs">'+_mEsc(n)+' · '+who+(who===1?' person':' people')+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSave(window._trPend,_trSheetClose)">No</button><button class="tr-b dng" onclick="_trSave(Object.assign({},window._trPend,{reset_can:true}),_trSheetClose)">Yes, reset</button></div>');return;}
   _trSave(b,_trSheetClose);}
 function _phGoPage(pg){const i=(window._phBtns||[]).findIndex(b=>b.getAttribute('data-page')===pg);if(i>=0)_phGo(i);}
 // the page name shown in the top bar on a phone (the big in-page headings are hidden there)
