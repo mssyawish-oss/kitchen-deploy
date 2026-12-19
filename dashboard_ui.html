@@ -3846,6 +3846,7 @@ function _popAck(ids){ids=(Array.isArray(ids)?ids:[ids]).filter(Boolean);if(!ids
   ids.forEach(i=>{_popAcks[i]=Date.now();});
   fetch('/api/popup_ack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:ids})}).catch(()=>{});}
 function _popSync(d){   // runs on every /temps, before anything can pop
+  window._popAt=Date.now();
   if(Array.isArray(d.reminder_acks))window._remAcks=d.reminder_acks;
   const a=d.popup_acks||{},now=Date.now();
   Object.keys(a).forEach(k=>{_popAcks[k]=Math.max(_popAcks[k]||0,now-a[k]*1000);});
@@ -5922,7 +5923,8 @@ function closeModal(id){document.getElementById(id).classList.remove('open');
 function toggleDayPill(el){el.classList.toggle('on');}
 function toggleOrderDay(el){el.classList.toggle('on');_orderAdj={};updateOrderPreview();}
 let _localSavedAt={};   // keys this device just saved → don't let a stale background GET revert them
-async function loadAppData(){try{const r=await fetch('/api/data');const srv=await r.json();const now=Date.now();Object.keys(srv).forEach(k=>{if(_localSavedAt[k]&&(now-_localSavedAt[k])<30000)return;appData[k]=srv[k];});}catch(e){}appData.packdown_checks=appData.packdown_checks||{};appData.jobs_done=appData.jobs_done||{};appData.stock_on_hand=appData.stock_on_hand||{};appData.ui=appData.ui||{};appData.prep_presets=appData.prep_presets||[];appData.prep_today=appData.prep_today||{};appData.prep_saved_lists=appData.prep_saved_lists||[];if(typeof applyFriedVis==='function')applyFriedVis();}
+async function loadAppData(){try{const r=await fetch('/api/data');const srv=await r.json();const now=Date.now();Object.keys(srv).forEach(k=>{if(_localSavedAt[k]&&(now-_localSavedAt[k])<30000)return;appData[k]=srv[k];});window._dataAt=Date.now();}catch(e){}appData.packdown_checks=appData.packdown_checks||{};appData.jobs_done=appData.jobs_done||{};appData.stock_on_hand=appData.stock_on_hand||{};appData.ui=appData.ui||{};appData.prep_presets=appData.prep_presets||[];appData.prep_today=appData.prep_today||{};appData.prep_saved_lists=appData.prep_saved_lists||[];if(typeof applyFriedVis==='function')applyFriedVis();
+  try{const _t=window._ovTask||'';if(activeAlarmId&&_t.indexOf('__end:')===0){const _id=(window._ovIds||[])[0];if(_id&&_popAcked(_id))silenceAlarmLocal();else _endCheckRender(_t.slice(6));}}catch(e){}}
 async function saveAppData(){
   // NEVER ship products/stock_on_hand with a general save: kiosk/iPad flows (notes, ticks, clock-ins)
   // full-saved a stale copy of the PRODUCT LIST and resurrected deleted items / reverted fresh edits
@@ -10762,6 +10764,9 @@ function _prepCarryDo(){
 }
 function checkAllReminders(){
   if(!_popSynced&&Date.now()-_popT0<20000)return;               // wait to hear what was already dismissed elsewhere
+  // 19 Dec (Bianca's phone): a phone waking from sleep ran this on the copy it had before sleeping and popped
+  // 'Jobs not done' for jobs already ticked or dismissed on other screens. Only act on data from the last 45 s.
+  {const _n=Date.now();if(_n-(window._dataAt||0)>45000||_n-(window._popAt||0)>45000){if(document.visibilityState==='visible'&&!window._remFetching){window._remFetching=true;loadAppData().finally(()=>{window._remFetching=false;});}return;}}
   const now=nowHHMM(),todayDay=(new Date().getDay()+6)%7,dateKey=todayDateStr();
   try{_ovSnoozeCheck();}catch(e){}                              // snoozed popups come back here
   try{  // announce this screen once so every other dash can pick it in the Alarm Center
