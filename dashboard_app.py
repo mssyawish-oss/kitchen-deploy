@@ -13827,7 +13827,13 @@ def api_training_save():
             jid=d.get("job")
             if jid not in jobs: return jsonify({"ok":False,"error":"Bad job"}),400
             rec=ticks.setdefault(mid,{}).setdefault(jid,{})
-            rec["note"]=str(d.get("note") or "")[:500]; rec["note_at"]=now; rec["note_by"]=by
+            txt=str(d.get("note") or "").strip()[:500]
+            if not txt: return jsonify({"ok":False,"error":"Empty note"}),400
+            notes=rec.get("notes")
+            if not isinstance(notes,list):   # older single-note records become the first entry
+                notes=[{"text":rec["note"],"at":rec.get("note_at") or now,"by":rec.get("note_by") or ""}] if rec.get("note") else []
+            notes.append({"text":txt,"at":now,"by":by})   # Marcel 19 Dec: keep and show EVERY note
+            rec["notes"]=notes[-50:]; rec["note"]=txt; rec["note_at"]=now; rec["note_by"]=by
         elif act=="assign":
             valid={l["id"] for l in lists if not l.get("hidden")}
             p=people.setdefault(mid,{})
@@ -13844,6 +13850,12 @@ def api_training_save():
                 for f in ("job","detail","section"):
                     if f in d: j[f]=str(d.get(f) or "").strip()[:600]
                 if "hidden" in d: j["hidden"]=bool(d.get("hidden"))
+                if d.get("reset_can"):   # Marcel 19 Dec: a real how-to change -> everyone is retrained on this job
+                    reset=[]
+                    for m,tk in ticks.items():
+                        r=tk.get(jid)
+                        if r and r.get("can"): reset.append({"member":m,"can":r["can"]}); r["can"]=None
+                    d["reset_from"]=reset
                 if d.get("move") in (-1,1):
                     a=lst["jobs"]; i=a.index(j); k=i+d["move"]
                     if 0<=k<len(a): a[i],a[k]=a[k],a[i]
@@ -13858,7 +13870,7 @@ def api_training_save():
                 db["training_used_ids"]=sorted(used|{nid})
         else: return jsonify({"ok":False,"error":"Unknown action"}),400
         ent={"ts":now,"by":by,"action":act}   # audit trail (ChatGPT review 19 Dec): every change, never shown on screen
-        for f in ("member","job","kind","on","stations","list","job_id","hidden","move"):
+        for f in ("member","job","kind","on","stations","list","job_id","hidden","move","reset_can","reset_from"):
             if f in d: ent[f]=d[f]
         if act=="note": ent["note"]=str(d.get("note") or "")[:500]
         if act=="job": ent.update({f:str(d.get(f))[:600] for f in ("job","detail","section") if f in d})

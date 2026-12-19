@@ -2399,6 +2399,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-jd{font-size:13px;color:rgba(235,235,245,.6);margin-top:3px;line-height:1.38;}
   .tr-jd.miss{color:#ff453a;}
   .tr-note{font-size:13px;color:#fb9b24;margin-top:8px;line-height:1.35;}
+  .tr-note small{color:rgba(251,155,36,.6);font-size:11px;white-space:nowrap;}
+  .tr-nh{font-size:15px;line-height:1.35;padding:10px 2px;border-top:.5px solid rgba(84,84,88,.6);}
+  .tr-nh small{display:block;font-size:12px;color:rgba(235,235,245,.5);margin-top:3px;}
   .tr-tk{display:flex;gap:8px;margin-top:10px;}
   .tr-tb{flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid rgba(118,118,128,.5);background:none;color:#fff;font:600 15px var(--font-body);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 6px;line-height:1.2;}
   .tr-tb small{font-size:11px;font-weight:500;color:rgba(235,235,245,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
@@ -5735,7 +5738,7 @@ function _trLists(){return ((TR.d||{}).lists||[]).filter(l=>!l.hidden);}
 function _trSt(mid){return ((((TR.d||{}).people||{})[mid]||{}).stations||[]).filter(id=>{const l=_trList(id);return l&&!l.hidden;});}
 function _trList(id){return ((TR.d||{}).lists||[]).find(l=>l.id===id);}
 function _trName(mid){const t=((TR.d||{}).team||[]).find(x=>x.id===mid);return t?t.name:((((TR.d||{}).people||{})[mid]||{}).name_cache||'');}
-function _trWhen(t){if(!t||!t.at)return '';const d=new Date(t.at);return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' · '+String(t.by||'').split(' ')[0];}
+function _trWhen(t){if(!t||!t.at)return '';const d=new Date(t.at);return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+(t.by?' · '+String(t.by).split(' ')[0]:'');}
 function _trMiss(j){return /\[how-to missing\]|DRAFT/i.test((j.detail||'')+' '+(j.job||''));}
 function trOpen(){
   let a=document.getElementById('tr-app');
@@ -5814,19 +5817,20 @@ function _trStation(mid,l){
     if(s!==sec||!open){if(open)h+='</div>';if(s)h+='<div class="tr-h">'+_mEsc(s)+'</div>';h+='<div class="tr-group">';open=true;sec=s;}
     const r=_trRec(mid,j.id);
     h+='<div class="tr-job"><div class="tr-jn">'+_mEsc(j.job)+'</div>'+(j.detail?'<div class="tr-jd'+(_trMiss(j)?' miss':'')+'">'+_mEsc(j.detail)+'</div>':'')+
-      (r.note?'<div class="tr-note">'+_mEsc(r.note)+'</div>':'')+
+      _trNotes(r).map(n=>'<div class="tr-note">'+_mEsc(n.text)+' <small>'+_mEsc(_trWhen(n))+'</small></div>').join('')+
       '<div class="tr-tk"><button class="tr-tb sh'+(r.shown?' on':'')+'" onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'shown\')">'+(r.shown?'✓ ':'')+'Shown'+(r.shown?'<small>'+_mEsc(_trWhen(r.shown))+'</small>':'')+'</button>'+
       '<button class="tr-tb'+(r.can?' on':'')+'"'+(r.shown?'':' disabled')+' onclick="_trTick(\''+mid+'\',\''+j.id+'\',\'can\')">'+(r.can?'✓ ':'')+'Can do it'+(r.can?'<small>'+_mEsc(_trWhen(r.can))+'</small>':'')+'</button>'+
       '<button class="tr-nb'+(r.note?' has':'')+'" onclick="_trNote(\''+mid+'\',\''+j.id+'\')">'+_TR_NOTE+'</button></div></div>';});
   if(open)h+='</div>';
   if(!js.length)h+='<div class="tr-empty">No jobs</div>';
   return h;}
+function _trNotes(r){const a=Array.isArray(r.notes)?r.notes.slice():(r.note?[{text:r.note,at:r.note_at,by:r.note_by}]:[]);return a.reverse().sort((x,y)=>(y.at||0)-(x.at||0));}
 function _trJob(jid){for(const l of (TR.d.lists||[]))for(const j of (l.jobs||[]))if(j.id===jid)return j;return null;}
 function _trTick(mid,jid,kind){const r=_trRec(mid,jid);const j=_trJob(jid)||{};
   if(r[kind]){_trPin(()=>_trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">Untick '+(kind==='can'?'Can do it':(r.can?'Shown + Can do it':'Shown'))+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b dng" onclick="_trSave({action:\'tick\',member:\''+mid+'\',job:\''+jid+'\',kind:\''+kind+'\',on:false},_trSheetClose)">Untick</button></div>'));return;}
   _trSave({action:'tick',member:mid,job:jid,kind:kind,on:true});}
 function _trNote(mid,jid){_trPin(()=>{const r=_trRec(mid,jid);const j=_trJob(jid)||{};
-  _trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">'+_mEsc(_trName(mid))+(r.note_at?' · '+_mEsc(_trWhen({at:r.note_at,by:r.note_by})):'')+'</div><textarea class="tr-in" id="tr-note-in" maxlength="500">'+_mEsc(r.note||'')+'</textarea><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="_trSave({action:\'note\',member:\''+mid+'\',job:\''+jid+'\',note:document.getElementById(\'tr-note-in\').value},_trSheetClose)">Save</button></div>');});}
+  _trSheet('<h3>'+_mEsc(j.job)+'</h3><div class="tr-shs">'+_mEsc(_trName(mid))+(r.note_at?' · '+_mEsc(_trWhen({at:r.note_at,by:r.note_by})):'')+'</div><textarea class="tr-in" id="tr-note-in" maxlength="500"></textarea><div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="if(document.getElementById(\'tr-note-in\').value.trim())_trSave({action:\'note\',member:\''+mid+'\',job:\''+jid+'\',note:document.getElementById(\'tr-note-in\').value},_trSheetClose)">Add note</button></div>'+(_trNotes(r).length?'<div class="tr-lbl" style="margin-top:16px">Notes</div>'+_trNotes(r).map(n=>'<div class="tr-nh">'+_mEsc(n.text)+'<small>'+_mEsc(_trWhen(n))+'</small></div>').join(''):''));});}
 function _trEditOpen(lid){_trPin(()=>_trGo({v:'edit',l:lid}));}
 function _trEdit(l){
   if(!l)return '<div class="tr-empty">Not found</div>';
@@ -5847,7 +5851,11 @@ function _trJobSheet(lid,jid){const l=_trList(lid);const j=jid?_trJob(jid):{job:
     '<div class="tr-btns"><button class="tr-b" onclick="_trSheetClose()">Cancel</button><button class="tr-b pri" onclick="_trJobSave(\''+lid+'\',\''+jid+'\')">Save</button></div>');}
 function _trJobSave(lid,jid){const n=document.getElementById('tr-j-n').value.trim();if(!n){document.getElementById('tr-j-n').focus();return;}
   const s=document.getElementById('tr-j-s');const b={action:'job',list:lid,job:n,detail:document.getElementById('tr-j-d').value.trim()};
-  if(s)b.section=s.value.trim();if(jid)b.job_id=jid;_trSave(b,_trSheetClose);}
+  if(s)b.section=s.value.trim();if(jid)b.job_id=jid;
+  const j=jid?_trJob(jid):null;const who=j?Object.keys(TR.d.ticks||{}).filter(m=>((TR.d.ticks[m]||{})[jid]||{}).can).length:0;
+  if(j&&who&&b.detail!==(j.detail||'')){window._trPend=b;
+    _trSheet('<h3>Reset Can do it for everyone?</h3><div class="tr-shs">'+_mEsc(n)+' · '+who+(who===1?' person':' people')+'</div><div class="tr-btns"><button class="tr-b" onclick="_trSave(window._trPend,_trSheetClose)">No</button><button class="tr-b dng" onclick="_trSave(Object.assign({},window._trPend,{reset_can:true}),_trSheetClose)">Yes, reset</button></div>');return;}
+  _trSave(b,_trSheetClose);}
 function _phGoPage(pg){const i=(window._phBtns||[]).findIndex(b=>b.getAttribute('data-page')===pg);if(i>=0)_phGo(i);}
 // the page name shown in the top bar on a phone (the big in-page headings are hidden there)
 function _phTitleSync(){const t=document.getElementById('ph-title');if(!t||!_phMq.matches)return;
