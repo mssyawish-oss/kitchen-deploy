@@ -1348,6 +1348,21 @@ def _rl_log(ev):
         log=list(db.get("rotcam_visit_log",[]) or []); log.append(ev); db["rotcam_visit_log"]=log[-400:]; save_data(db)
     _archive("rotcam",[ev])                                           # kept for good, so the camera and the probes can be compared over weeks
     print("rotcam-local:",ev["kind"],ev["p"],"door",ev["door"],ev["before"],"->",ev["after"])
+# ── Nightly oven-camera accuracy report (rotcam_report.py; read-only, never touches stock) ──
+_RR_DIR=os.path.join(os.path.dirname(os.path.abspath(__file__)),"reports","rotcam")
+def rotcam_report_loop():
+    """Once a day after the watcher stops (rotcam_config report_time, default 22:20): run the report + phone notice."""
+    time.sleep(90)
+    while True:
+        try:
+            cfg=_rotcam_cfg(); now=datetime.now(); day=now.strftime("%Y-%m-%d")
+            if cfg.get("report",True) and now.strftime("%H:%M")>=(cfg.get("report_time") or "22:20") and db.get("rotcam_report_day")!=day:
+                with data_lock: db["rotcam_report_day"]=day; save_data(db)
+                script=os.path.join(os.path.dirname(os.path.abspath(__file__)),"rotcam_report.py")
+                r=subprocess.run([sys.executable,script,day,"--notify"],cwd=os.path.dirname(script),capture_output=True,text=True,timeout=3600)
+                print("rotcam report:",(r.stdout or "").strip()[-200:],(r.stderr or "").strip()[-300:])
+        except Exception as e: print("rotcam_report_loop:",str(e)[:120])
+        time.sleep(300)
 def rotcam_local_loop():
     global _RL_ENGINE
     time.sleep(25)
@@ -2585,6 +2600,19 @@ def _books_ok(): return bool(session.get("books_ok"))
 def manifest():
     return Response(json.dumps({"name":"Bruno's Chicken Shop","short_name":"Bruno's","start_url":"/?style=v2","display":"fullscreen","background_color":"#0a0c10","theme_color":"#0a0c10","orientation":"landscape","icons":[{"src":"/icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}),mimetype="application/manifest+json")
 
+@app.route("/rotcam_report")
+@app.route("/rotcam_report/")
+def rotcam_report_latest():
+    days=sorted(d for d in (os.listdir(_RR_DIR) if os.path.isdir(_RR_DIR) else []) if re.fullmatch(r"\d{4}-\d{2}-\d{2}",d) and os.path.exists(os.path.join(_RR_DIR,d,"index.html")))
+    if not days: return Response("No oven camera report yet.",mimetype="text/plain")
+    return redirect("/rotcam_report/%s/"%days[-1])
+@app.route("/rotcam_report/<day>/")
+@app.route("/rotcam_report/<day>/<path:f>")
+def rotcam_report_file(day,f="index.html"):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}",day) or ".." in f or f.startswith(("/","\\")): return Response(status=404)
+    p=os.path.join(_RR_DIR,day,f)
+    if not os.path.isfile(p): return Response(status=404)
+    return send_file(p,conditional=True)                              # conditional: phones can seek inside the clips
 @app.route("/icon.png")
 def app_icon():
     p=os.path.join(os.path.dirname(os.path.abspath(__file__)),"icon.png")
@@ -15722,7 +15750,8 @@ if __name__=="__main__":
     threading.Thread(target=self_update_loop,daemon=True).start()                 # pull our own updates (no-op off the server)
     threading.Thread(target=rfx_poll_loop,daemon=True).start()
     threading.Thread(target=_rotbuf_loop,daemon=True).start()   # rotisserie-camera buffer for the pull verify
-    threading.Thread(target=rotcam_local_loop,daemon=True).start()   # local (no-Gemini) oven watcher: shadow pull count on the rotisserie card
+    threading.Thread(target=rotcam_local_loop,daemon=True).start()
+    threading.Thread(target=rotcam_report_loop,daemon=True).start()   # nightly camera-vs-probe report + phone notice   # local (no-Gemini) oven watcher: shadow pull count on the rotisserie card
     threading.Thread(target=dock_watch_loop,daemon=True).start()                   # camera look at the probe docks while a probe is quiet                     # ThermoWorks RFX cloud probes (only acts when probe_source=='rfx')
     threading.Thread(target=clock_guard_loop,daemon=True).start()                  # ORDERMATE booted 37 min fast → probe readings all "stale"; keeps the clock honest
     threading.Thread(target=photo_restore_once,daemon=True).start()                # one-shot: pull task_photos from the old server after a migration (gated on a db key)
