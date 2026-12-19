@@ -2357,9 +2357,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
 /* STAFF TRAINING (Marcel 19 Dec 2026): phone-only app, opened from its home tile; tablets + 21 inch never see it */
 #tr-app,#tr-sheet{display:none;}
 .ph-c-training{--c1:#ffd60a;--c2:#ca8a04;--cs:202,138,4;}
-@media(max-width:520px){
-  body .ph-c-training{--c1:#ffcc00;}
-  body.tr-on #tr-app{display:flex;flex-direction:column;position:fixed;inset:0;z-index:150;background:#000;color:#fff;font-family:var(--font-body);}
+/* Training app styles: apply at any width (only ever used once Training is open), so Marcel can use it on his Mac (19 Dec) */
+@media(max-width:520px){body .ph-c-training{--c1:#ffcc00;}}
+  body.tr-on #tr-app{display:flex;flex-direction:column;position:fixed;inset:0;z-index:600;background:#000;color:#fff;font-family:var(--font-body);}
   #tr-top{display:flex;align-items:center;gap:2px;min-height:52px;padding:env(safe-area-inset-top) 10px 0 4px;border-bottom:.5px solid rgba(84,84,88,.6);flex-shrink:0;background:rgba(18,18,20,.92);}
   #tr-top .tr-bk{background:none;border:none;color:#fb9b24;display:flex;align-items:center;padding:8px 4px;}
   #tr-top .tr-bk svg{width:27px;height:27px;}
@@ -2425,7 +2425,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-btn{display:block;width:100%;min-height:48px;border-radius:12px;border:none;background:#1c1c1e;color:#fb9b24;font:600 16px var(--font-body);margin-bottom:14px;}
   body.tr-busy #tr-body,body.tr-busy #tr-sheet .tr-sh{opacity:.55;pointer-events:none;}
   .tr-empty{color:rgba(235,235,245,.45);text-align:center;padding:26px 0;font-size:15px;}
-  body.tr-sheet-on #tr-sheet{display:flex;position:fixed;inset:0;z-index:160;background:rgba(0,0,0,.6);align-items:flex-end;}
+  body.tr-sheet-on #tr-sheet{display:flex;position:fixed;inset:0;z-index:610;background:rgba(0,0,0,.6);align-items:flex-end;}
   #tr-sheet .tr-sh{width:100%;box-sizing:border-box;background:#1c1c1e;border-radius:16px 16px 0 0;padding:18px 16px calc(var(--ph-safe-b) + 8px);max-height:88vh;overflow-y:auto;color:#fff;font-family:var(--font-body);}
   #tr-sheet h3{font-size:17px;font-weight:700;margin:0 0 4px;line-height:1.3;}
   #tr-sheet .tr-shs{font-size:13px;color:rgba(235,235,245,.6);margin:0 0 14px;}
@@ -2442,6 +2442,11 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-tg::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 2px 6px rgba(0,0,0,.25);}
   .tr-tg.on{background:#30d158;}
   .tr-tg.on::after{left:22px;}
+@media(min-width:521px){   /* wide screen (Marcel's Mac): the phone app, centred at phone width */
+  body.tr-on::after{content:"";position:fixed;inset:0;z-index:599;background:rgba(0,0,0,.72);}
+  body.tr-on #tr-app{z-index:600;left:50%;right:auto;width:430px;transform:translateX(-50%);border-left:1px solid #2c2c2e;border-right:1px solid #2c2c2e;--ph-safe-b:16px;}
+  body.tr-sheet-on #tr-sheet{justify-content:center;z-index:610;}
+  #tr-sheet .tr-sh{max-width:430px;}
 }
 /* phone PIN pad, iOS style (Marcel 19 Dec): round keys that light on touch, ring dots, shake on a wrong PIN, spinner while signing in; chicken art hidden. Phones only. */
 #ph-load{display:none;}
@@ -2596,6 +2601,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
       <button class="side-item" onclick="closeSidebar();toggleTheme()"><span class="side-ic" id="side-theme-ic"></span><span>Theme</span></button>
       <button class="side-item" data-rp="notes" onclick="closeSidebar();openNotesModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span><span>Shift Notes</span><span id="notes-badge"></span></button>
       <button class="side-item" data-rp="wholog" onclick="closeSidebar();openWhoLog()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5h6M16 10h6M18 15h4"/></svg></span><span>Who did what</span></button>
+      <button class="side-item" id="side-training" style="display:none" onclick="closeSidebar();trDesk()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span><span>Training</span></button>
       <button class="side-item" data-rp="settings" onclick="closeSidebar();openSettingsModal()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2 17 7M7 17l-1.8 1.8"/></svg></span><span>Settings</span></button>
       <button class="side-item" onclick="closeSidebar();toggleFullscreen()"><span class="side-ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></span><span>Fullscreen</span></button>
     </div>
@@ -5888,6 +5894,15 @@ function trOpen(){if(!_trOK())return;
     a=document.createElement('div');a.id='tr-app';a.innerHTML='<div id="tr-top"></div><div id="tr-body"></div>';sh.appendChild(a);
     const s=document.createElement('div');s.id='tr-sheet';s.onclick=e=>{if(e.target===s)_trSheetClose();};sh.appendChild(s);}
   document.body.classList.add('tr-on');TR.stack=[{v:'home'}];TR.q='';_trRender();_trLoad();}
+// Desktop way in (Marcel 19 Dec, his Mac): open the dash with ?training -> Admin PIN -> Training. After that, that browser
+// (only) shows a Training item in the side menu. Wall screens never sign in this way, so nothing changes there.
+function trDesk(){if(_trOK()){trOpen();return;}
+  requirePin('Admin PIN','Training',function(u){fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:(u&&u.pin)||'',phone:true})}).then(r=>r.json()).then(d=>{
+    if(!d||!d.ok||!d.token){_toast((d&&d.error)||'Not signed in');return;}
+    try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoRole',d.role||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}
+    fetch('/api/who_me').then(r=>r.json()).then(w=>{_trSet(!!(w&&w.ok&&w.training));_trDeskItem();if(_trOK())trOpen();else _toast('No access to Training');});}).catch(()=>_toast('No connection'));},['admin']);}
+function _trDeskItem(){const b=document.getElementById('side-training');if(b)b.style.display=_trOK()?'':'none';}
+document.addEventListener('DOMContentLoaded',function(){_trDeskItem();if(/[?&]training\b/.test(location.search))setTimeout(trDesk,1200);});
 function trClose(){document.body.classList.remove('tr-on','tr-sheet-on');TR.pin='';}
 function _trLoad(){fetch('/api/training').then(r=>r.json()).then(d=>{if(d&&d.ok){TR.d=d;_trRender();}}).catch(()=>{});}
 function _trGo(v){TR.stack.push(v);_trRender();const b=document.getElementById('tr-body');if(b)b.scrollTop=0;}
@@ -5910,8 +5925,9 @@ function _trRender(){
   let title='Training',act='',h='';
   const bk='<button class="tr-bk" onclick="trBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>';
   if(!TR.d){top.innerHTML=bk+'<div class="tr-ti">Training</div>';body.innerHTML='<div class="tr-empty">Loading…</div>';return;}
-  if(v.v==='home'){act='<button class="tr-act" onclick="_trGo({v:\'prog\'})">Progress</button>';h=_trHome();}
+  if(v.v==='home'){act='<button class="tr-act" onclick="_trGo({v:\'lists\'})">Edit lists</button><button class="tr-act" style="margin-left:6px" onclick="_trGo({v:\'prog\'})">Progress</button>';h=_trHome();}
   else if(v.v==='prog'){title='Progress';h=_trProg();}
+  else if(v.v==='lists'){title='Edit lists';h=_trListsView();}
   else if(v.v==='person'){title=_trName(v.m);h=_trPerson(v.m);}
   else if(v.v==='list'){const l=_trList(v.l);title=_trS(l)+' · '+(_trName(v.m).split(' ')[0]);act='<button class="tr-act" onclick="_trEditOpen(\''+v.l+'\')">Edit</button>';h=_trStation(v.m,l);}
   else if(v.v==='edit'){const l=_trList(v.l);title='Edit · '+_trS(l);h=_trEdit(l);}
@@ -5927,6 +5943,9 @@ function _trHome(){
   if(!team.length)return h+'<div class="tr-empty">No staff</div>';
   h+='<div class="tr-group">'+team.map(t=>'<button class="tr-row" data-n="'+_mEsc(t.name.toLowerCase())+'" onclick="_trGo({v:\'person\',m:\''+t.id+'\'})"><div class="tr-av">'+_mEsc(t.name.trim().charAt(0).toUpperCase())+'</div><div class="tr-mid"><div class="tr-nm">'+_mEsc(t.name)+'</div>'+(_trSt(t.id).length?'<div class="tr-chips">'+_trChips(t.id)+'</div>':'<div class="tr-chips"><span class="tr-chip none">No stations</span></div>')+'</div>'+_TR_CHEV+'</button>').join('')+'</div>';
   return h;}
+// Edit lists (Marcel 19 Dec): every visible station, straight to its Edit screen (manager PIN there)
+function _trListsView(){const ls=_trLists();if(!ls.length)return '<div class="tr-empty">No lists</div>';
+  return '<div class="tr-group">'+ls.map(l=>{const n=(l.jobs||[]).length;return '<button class="tr-row" onclick="_trEditOpen(\''+l.id+'\')"><div class="tr-av">'+_mEsc(_trS(l).charAt(0))+'</div><div class="tr-mid"><div class="tr-nm">'+_mEsc(l.name||_trS(l))+'</div><div class="tr-chips"><span class="tr-chip none">'+n+' job'+(n===1?'':'s')+'</span></div></div>'+_TR_CHEV+'</button>';}).join('')+'</div>';}
 function _trFilter(q){TR.q=q||'';const s=TR.q.trim().toLowerCase();document.querySelectorAll('#tr-body .tr-row[data-n]').forEach(r=>{r.style.display=!s||r.getAttribute('data-n').indexOf(s)>=0?'':'none';});}
 function _trProg(){
   const lists=_trLists();const team=(TR.d.team||[]).filter(t=>_trSt(t.id).length);
