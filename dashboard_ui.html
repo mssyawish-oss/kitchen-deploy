@@ -2443,6 +2443,26 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   .tr-tg.on{background:#30d158;}
   .tr-tg.on::after{left:22px;}
 }
+/* phone PIN pad, iOS style (Marcel 19 Dec): round keys that light on touch, ring dots, shake on a wrong PIN, spinner while signing in; chicken art hidden. Phones only. */
+#ph-load{display:none;}
+@media(max-width:520px){
+  #lock-screen{background:#000;gap:14px;}
+  #lock-screen .lock-illu{display:none!important;}
+  #lock-screen .pin-pad{grid-template-columns:repeat(3,80px);gap:16px 26px;margin-top:6px;}
+  #lock-screen .pin-key{width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.14);border:none;box-shadow:none;color:#fff;font-size:34px;font-weight:400;
+    font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:background .35s ease;transform:none!important;filter:none!important;}
+  #lock-screen .pin-key.press{background:rgba(255,255,255,.5);transition:none;}
+  #lock-screen .pin-key:nth-child(10),#lock-screen .pin-key:nth-child(12){background:transparent;font-size:17px!important;}
+  #lock-screen .pin-key:nth-child(10).press,#lock-screen .pin-key:nth-child(12).press{background:transparent;opacity:.4;}
+  #lock-screen .pin-dot{width:13px;height:13px;margin:0 10px;background:transparent;border:1.5px solid #fff;box-shadow:none;transition:background .1s;}
+  #lock-screen .pin-dot.filled{background:#fff;box-shadow:none;}
+  #pin-dots{min-height:30px!important;display:flex;align-items:center;justify-content:center;}
+  #pin-dots.shake{animation:phShake .45s;}
+  body.ph-loading #ph-load{display:flex;position:fixed;inset:0;z-index:1002;background:#000;align-items:center;justify-content:center;}
+  #ph-load svg{width:38px;height:38px;animation:phSpin .9s steps(12) infinite;}
+}
+@keyframes phShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(5px)}}
+@keyframes phSpin{to{transform:rotate(360deg)}}
 /* phone sign-in (Marcel 18 Dec 2026): who is using this phone + Sign out, on the phone home screen */
 #ph-who{display:none;}
 @media(max-width:520px){
@@ -2473,6 +2493,7 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   <div style="color:var(--red);font-size:var(--fs-sm);min-height:18px;" id="pin-error"></div>
 </div>
 
+<div id="ph-load"><svg viewBox="0 0 100 100"><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="1.00" transform="rotate(0 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.92" transform="rotate(30 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.83" transform="rotate(60 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.75" transform="rotate(90 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.67" transform="rotate(120 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.58" transform="rotate(150 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.50" transform="rotate(180 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.42" transform="rotate(210 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.33" transform="rotate(240 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.25" transform="rotate(270 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.17" transform="rotate(300 50 50)"/><rect x="47" y="6" width="6" height="26" rx="3" fill="#fff" opacity="0.15" transform="rotate(330 50 50)"/></svg></div>
 <div id="alarm-flash"></div>
 <div id="probe-alert"><div class="pa-inner"><div id="probe-alert-cards"></div></div></div>
 <div id="alarm-overlay">
@@ -5532,16 +5553,27 @@ setInterval(function(){if(_phGateOn()&&document.body.classList.contains('ph-sign
 // the shop WiFi could read the lot). All checks go to the server, which holds only salted hashes.
 function _pinVerify(pin,roles){return fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,roles:roles||null})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'}));}
 let _pinAutoT=null;   // auto-submit ~600ms after the last digit once 4+ are in (the screen can no longer 'see' a match to submit instantly)
-function pinPress(d){if(pinBuf.length>=8)return;pinBuf+=d;updatePinDots();clearTimeout(_pinAutoT);if(pinBuf.length>=8)setTimeout(checkPin,80);else if(pinBuf.length>=4)_pinAutoT=setTimeout(checkPin,1500);}
+function pinPress(d){if(pinBuf.length>=8)return;pinBuf+=d;updatePinDots();clearTimeout(_pinAutoT);if(pinBuf.length>=8)setTimeout(checkPin,80);else if(pinBuf.length>=4)_pinAutoT=setTimeout(checkPin,_phPin()?350:1500);}
 function pinBack(){pinBuf=pinBuf.slice(0,-1);updatePinDots();}
 function pinClear(){pinBuf='';updatePinDots();}
 function _renderDots(elId,len){const el=document.getElementById(elId);if(!el)return;const n=Math.max(4,len);let h='';for(let i=0;i<n;i++)h+='<span class="pin-dot'+(i<len?' filled':'')+'"></span>';el.innerHTML=h;}
 function updatePinDots(){_renderDots('pin-dots',pinBuf.length);}
+function _phPin(){return window.matchMedia&&matchMedia('(max-width:520px)').matches;}
+function _phLoad(on){document.body.classList.toggle('ph-loading',!!on&&_phPin());}
+(function(){   // phone pad: act on touch-down (no wait for the finger to lift), light the key, tiny buzz
+  function hook(){const pad=document.querySelector('#lock-screen .pin-pad');if(!pad||pad._ph)return;pad._ph=1;
+    pad.querySelectorAll('.pin-key').forEach(function(b){const fn=b.onclick;
+      b.addEventListener('pointerdown',function(e){if(!_phPin())return;e.preventDefault();b.classList.add('press');
+        try{if(navigator.vibrate)navigator.vibrate(8);}catch(x){}if(fn)fn.call(b,e);b._skip=Date.now();});
+      ['pointerup','pointercancel','pointerleave'].forEach(function(t){b.addEventListener(t,function(){setTimeout(function(){b.classList.remove('press');},60);});});
+      b.onclick=function(e){if(b._skip&&Date.now()-b._skip<800)return;if(fn)fn.call(b,e);};});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();})();
 function checkPin(){clearTimeout(_pinAutoT);const buf=pinBuf;if(buf.length<4)return;
-  const _ph=_phGateOn();
+  const _ph=_phGateOn();_phLoad(true);
   (_ph?fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:buf,phone:true})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'})):_pinVerify(buf)).then(d=>{if(d&&d.ok){
     if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();_trCheck();}
-    pinBuf='';updatePinDots();openDashboard();return;}
+    pinBuf='';updatePinDots();openDashboard();setTimeout(function(){_phLoad(false);},700);return;}
+    _phLoad(false);if(_phPin()){const pd=document.getElementById('pin-dots');pd.classList.remove('shake');void pd.offsetWidth;pd.classList.add('shake');try{if(navigator.vibrate)navigator.vibrate([40,40,40]);}catch(x){}}
     document.getElementById('pin-error').textContent=(d&&d.error)||'Incorrect PIN';pinBuf='';updatePinDots();setTimeout(()=>document.getElementById('pin-error').textContent='',2000);});}
 // ── DEVICE VIEWS: one codebase, three layouts. Bookmark ?view=wall (21" kitchen screen),
 // ?view=pad (iPad — probes + checklist) or ?view=phone (checking in). The choice sticks on that
