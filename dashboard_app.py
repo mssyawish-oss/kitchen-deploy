@@ -2712,6 +2712,26 @@ def _status_number(o):
     ref=(o.get("reference_id") or "").strip().lstrip('#')
     if not ref or '-' in ref or len(ref)>12: return ""
     return "#"+ref
+# First time we saw each order READY. Square bumps updated_at again when the order is later marked
+# picked up / completed, which used to put a finished order back on READY for another window (20 Dec).
+_STATUS_READY_AT={}
+def _status_ready_at(o,created):
+    oid=o.get("id"); now=time.time()
+    best=None
+    for fu in (o.get("fulfillments") or []):              # Square's own ready time, when it gives one
+        d=(fu.get("pickup_details") or {}).get("ready_at") or (fu.get("delivery_details") or {}).get("ready_at")
+        t=_parse_dt(d) if d else None
+        if t and (best is None or t.timestamp()<best): best=t.timestamp()
+    if best is None:
+        best=_STATUS_READY_AT.get(oid)
+    if best is None:
+        best=((_parse_dt(o.get("updated_at")) or created).timestamp())
+    _STATUS_READY_AT.setdefault(oid,best)
+    best=min(best,_STATUS_READY_AT[oid])
+    if len(_STATUS_READY_AT)>2000:
+        for k,v in list(_STATUS_READY_AT.items()):
+            if now-v>36*3600: _STATUS_READY_AT.pop(k,None)
+    return best
 def _order_status_payload():
     cfg=_status_cfg(); nows=time.time()
     inprog=[]; ready=[]
@@ -2746,7 +2766,7 @@ def _order_status_payload():
             is_ready=fulfilled
             # stateless ready-time = when Square last changed the order (≈ the bump), so a card only shows
             # in READY for the display window after it was actually bumped — not flooded in on a restart.
-            ready_at=((_parse_dt(o.get("updated_at")) or created).timestamp()) if is_ready else None
+            ready_at=_status_ready_at(o,created) if is_ready else None
         row={"id":oid,"name":_status_name(o),"number":_status_number(o),
              "source":src,"created":int(created.timestamp()*1000)}
         if is_ready:
