@@ -335,12 +335,21 @@ def _notify(db, day, s):
         s["probe_rows"], s["seen"], s["probe_visits"], "-" if s["pct"] is None else "%d%%" % s["pct"], s["cam_only"], s["to_check"])
     hdr = {"Title": "Oven camera report " + datetime.strptime(day, "%Y-%m-%d").strftime("%a %d %b"), "Tags": "chicken", "Click": link, "Actions": "view, Open report, " + link}
     hdr = {k: v.encode("ascii", "ignore").decode() for k, v in hdr.items()}
+    res = "failed"
+    for i in range(4):                                   # ntfy.sh sometimes answers 500: try again (0, 1, 3, 6 min)
+        if i: time.sleep(60 * i)
+        try:
+            ctx = ssl.create_default_context()
+            req = urllib.request.Request("https://ntfy.sh/" + urllib.parse.quote(topic), data=msg.encode(), headers=hdr, method="PUT")
+            with urllib.request.urlopen(req, timeout=15, context=ctx) as r: r.read()
+            res = "sent"; break
+        except Exception as e: res = "failed: " + str(e)[:100]
+    print("report: phone notice", res)
     try:
-        ctx = ssl.create_default_context()
-        req = urllib.request.Request("https://ntfy.sh/" + urllib.parse.quote(topic), data=msg.encode(), headers=hdr, method="PUT")
-        with urllib.request.urlopen(req, timeout=15, context=ctx) as r: r.read()
-        print("report: phone notice sent")
-    except Exception as e: print("report: ntfy failed:", str(e)[:100])
+        os.makedirs(OUT_ROOT, exist_ok=True)
+        with open(os.path.join(OUT_ROOT, "notify.log"), "a", encoding="utf-8") as f:
+            f.write("%s %s try %d: %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), day, i + 1, res))
+    except Exception: pass
 
 
 if __name__ == "__main__":
