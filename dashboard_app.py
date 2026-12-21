@@ -8812,6 +8812,25 @@ def _tables_ask(jpeg):
         return None,(txt or "empty reply"),""
     except Exception as e:
         return None,("error: "+str(e)[:100]),""
+def _tbl_dataset_save(which,jpeg,verdict,raw,reason=""):
+    # Training set for a local (no-Gemini) table watcher (Marcel 22 Dec 2026: "train it like the rotisserie").
+    # Every frame the watch already sends to Gemini is kept with Gemini's answer as its label - no extra AI cost.
+    # tables_dataset/<out|in>/<day>/<ts>_<left|clear|none>.jpg + labels.jsonl per day; days older than 45 pruned.
+    try:
+        day=datetime.now().strftime("%Y-%m-%d"); ts=int(time.time()*1000)
+        d=os.path.join(_TBL_DS_DIR,which,day); os.makedirs(d,exist_ok=True)
+        fn="%d_%s.jpg"%(ts,verdict or "none")
+        with open(os.path.join(d,fn),"wb") as f: f.write(_downscale_jpeg(jpeg,720))
+        with open(os.path.join(d,"labels.jsonl"),"a",encoding="utf-8") as f:
+            f.write(json.dumps({"ts":ts,"file":fn,"verdict":verdict,"raw":(raw or "")[:300],"reason":(reason or "")[:200]})+"\n")
+        if _TBL_DS.get(which)!=day:      # once a day per watch: drop days past the keep window
+            _TBL_DS[which]=day
+            cut=(datetime.now()-timedelta(days=45)).strftime("%Y-%m-%d")
+            for old in os.listdir(os.path.join(_TBL_DS_DIR,which)):
+                if old<cut and len(old)==10: shutil.rmtree(os.path.join(_TBL_DS_DIR,which,old),ignore_errors=True)
+    except Exception as e:
+        print("tables dataset save:",str(e)[:120])
+_TBL_DS_DIR=os.path.join(BASE_DIR,"tables_dataset"); _TBL_DS={}
 def _tables_check_once(force=False,save_preview=False):
     cfg=_tables_cfg(); cam=_cam_by_id(cfg.get("cam"))
     row={"state":TABLESW.get("state"),"raw":"","err":"","desc":""}
@@ -8821,6 +8840,7 @@ def _tables_check_once(force=False,save_preview=False):
     if err or not jpeg:
         TABLESW["err"]=err or "no frame"; row["err"]=TABLESW["err"]; return row
     verdict,raw,reason=_tables_ask(jpeg)
+    _tbl_dataset_save("out",jpeg,verdict,raw,reason)
     TABLESW["at"]=time.time(); TABLESW["raw"]=raw; TABLESW["err"]=""; TABLESW["desc"]=reason
     row["raw"]=raw; row["desc"]=reason
     if verdict is None:
@@ -10138,6 +10158,7 @@ def _intables_check_once(force=False,save_preview=False):
     if err or not jpeg:
         INTABLESW["err"]=err or "no frame"; row["err"]=INTABLESW["err"]; return row
     verdict,raw,reason=_intables_ask(jpeg)
+    _tbl_dataset_save("in",jpeg,verdict,raw,reason)
     INTABLESW["at"]=time.time(); INTABLESW["raw"]=raw; INTABLESW["err"]=""; INTABLESW["desc"]=reason
     row["raw"]=raw; row["desc"]=reason
     if verdict is None:
