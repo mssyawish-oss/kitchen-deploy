@@ -1331,6 +1331,7 @@ def _rl_frame(cam):
     dx,dy=_RL_OFF[0],_RL_OFF[1]
     if dx or dy: im=im.crop((dx,dy,dx+768,dy+512))                   # camera nudged: move the picture back under the fixed crop boxes
     return im,""
+RL_OFF_DEFAULT=(-14,-5)                                              # where the oven has sat in the picture since 15 Dec
 _RL_OFF=[0,0,0.0]                                                    # picture shift (dx,dy) found from the door knobs + when last searched
 _RL_TPL=None
 _RL_LOCKS=[]                                                         # times the door knobs were firmly found (blind check)
@@ -1352,6 +1353,9 @@ def _rl_align(im,force=False,now=None):
         _RL_LOCKS.append(now or time.time()); del _RL_LOCKS[:-20]
     if best>=0.62 and (bx,by)!=(_RL_OFF[0],_RL_OFF[1]) and best-cur>=0.1:
         mv=max(abs(bx-_RL_OFF[0]),abs(by-_RL_OFF[1])); _RL_OFF[0],_RL_OFF[1]=bx,by
+        try:                                                         # remember it: a restart must not forget where the oven is (20 Dec)
+            with data_lock: db["rotcam_local_off"]=[bx,by]; save_data(db)
+        except Exception: pass
         if mv>=5: print("rotcam_local: camera shifted, crops moved by",bx,by,"score",round(best,2))
         return mv
     return 0
@@ -1387,6 +1391,9 @@ def rotcam_report_loop():
 def rotcam_local_loop():
     global _RL_ENGINE
     time.sleep(25)
+    try:                                                             # last known picture shift; morning light scores the knobs ~0.6, under the 0.62 a fresh find needs
+        _o=db.get("rotcam_local_off") or RL_OFF_DEFAULT; _RL_OFF[0],_RL_OFF[1]=int(_o[0]),int(_o[1])
+    except Exception: pass
     while True:
         try:
             if not _rl_active(): ROTLOCAL.update(on=False,blind=False,t_on=0); _RL_ENGINE=None; del _RL_LOCKS[:]; time.sleep(60); continue
