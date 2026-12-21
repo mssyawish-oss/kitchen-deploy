@@ -465,7 +465,7 @@ def check_probe_status(pid,temp):
             ps["last_val"]=temp; ps["last_change_at"]=_now
         if ps.get("cycle_start") is None: ps["cycle_start"]=_now   # first reading of a fresh cook = "row went on"
         if ps["peak_temp"] is None or temp>ps["peak_temp"]: ps["peak_temp"]=temp
-        _shr=None; _pk_before=ps.get("peak_temp")
+        _shr=None; _pk_before=ps.get("peak_temp"); _step_prev=ps.get("step_prev"); ps["step_prev"]=temp
         try:                                  # TRIAL pull-detector runs on every reading, shadow-only
             _shr=_shadow_step(ps.setdefault("sh",{}),temp,_now,_shadow_cfg())
             if _shr: threading.Thread(target=_shadow_credit,args=(pid,probe_names.get(pid,"Probe %d"%pid),_shr),daemon=True).start()
@@ -563,7 +563,9 @@ def check_probe_status(pid,temp):
         # never fires. The step detector sees it: cooked, a sharp step DOWN, then climbing in the new bird.
         # Count it as the pull of the cooked row, then start tracking the new row. Same-bird re-seat guard:
         # going back into the SAME cooked bird returns to about its old peak, so it must sit 5+ below it.
+        _moved=False
         if _shr=="new" and not ps["removed"] and _pk_before and _pk_before>=count_temp and temp<=_pk_before-5:
+            _moved=True
             _pn=probe_names.get(pid,f"Probe {pid}")
             threading.Thread(target=_record_pull,args=(pid,_pn,temp,_pk_before,ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
             threading.Thread(target=_probe_credit_stock,args=(pid,_pn,temp,_pk_before),daemon=True).start()
@@ -572,6 +574,25 @@ def check_probe_status(pid,temp):
             # use-by paper ticket on pull removed 5 Dec 2026 (Marcel: not needed)
             ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":time.time(),"cycle_min":temp,
                        "status":"idle","low_since_pull":None,"pull_pending_at":None,"pull_min":None})
+        # BIG ONE-READING DROP (Marcel 20 Dec 2026): the probe goes from a cooked row straight into the next row,
+        # which is already hot, so the reading falls 8+ degrees in ONE reading but stays above the pull line.
+        # The rule above waits for a 6-degree climb within 10 min; a nearly-cooked row climbs slower than that
+        # (20 Dec 4:53pm: 82.9 -> 72.1, back to 78 only after 10 min 10 s), so that row was never counted.
+        # Count it on the drop itself. Below the pull line the normal pull rule (with its confirm window) decides.
+        # Same-bird re-seat is caught afterwards by _pull_verify (probe back near its old peak → ask / take back).
+        try: _sd=float(settings.get("probe_step_drop",8.0))
+        except (TypeError,ValueError): _sd=8.0
+        if (_sd>0 and not _moved and not ps["removed"] and not ps.get("pull_pending_at") and _step_prev is not None
+                and _step_prev>=count_temp and _pk_before and _pk_before>=count_temp and (_step_prev-temp)>=_sd
+                and temp>=pull and not (ps.get("sh") or {}).get("reseated")):
+            _pn=probe_names.get(pid,f"Probe {pid}")
+            threading.Thread(target=_record_pull,args=(pid,_pn,temp,_pk_before,ps.get("cook_start"),ps.get("cycle_start")),daemon=True).start()
+            threading.Thread(target=_probe_credit_stock,args=(pid,_pn,temp,_pk_before),daemon=True).start()
+            if ps["removal_timer"]: ps["removal_timer"].cancel()
+            t=threading.Timer(0.5,trigger_timer_start,args=(pid,));t.daemon=True;ps["removal_timer"]=t;t.start()
+            ps.update({"removed":False,"peak_temp":temp,"printed":False,"cook_start":None,"cycle_start":time.time(),"cycle_min":temp,
+                       "status":"idle","low_since_pull":None,"pull_pending_at":None,"pull_min":None})
+            ps["sh"]={}                       # the step detector must not count this same drop again later
 
 def _rfx_saver():
     # 'Battery saver' probe mode: owner sets the RFX probes to a 2-3 degree transmission interval in the
