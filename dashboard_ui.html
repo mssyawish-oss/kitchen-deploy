@@ -8554,7 +8554,7 @@ function renderRotLive(rot){
   el.innerHTML=`<div class="rl-card ${alvl==='crit'?'crit':alvl==='warn'?'warn':''}" onclick="ackStock('bbq')"><div class="rl-top"><div class="rl-chip"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 23a7 7 0 0 0 7-7c0-2.2-1.1-4.1-2.7-5.8-.5 1.1-1.3 1.9-2.1 2.2.6-2.4-.4-4.9-2.8-7-.3 2.7-2.1 4.1-3.5 5.6A7 7 0 0 0 5 16a7 7 0 0 0 7 7Z"/></svg></div>${cookHtml}${modePill}</div>
     <div class="rl-hero">${lowPill}<div class="rl-heroRow"><button class="rl-step" onclick="event.stopPropagation();rotStep(-0.25)" title="Quarter bird down">&minus;</button><div class="rl-hero-num" style="color:${numCol};font-size:${_rlNumSize(fmtBird(avail))};">${fmtBird(avail)}</div><button class="rl-step" onclick="event.stopPropagation();rotStep(0.25)" title="Quarter bird up">+</button></div><div class="rl-hero-lab">available</div></div>
     ${_rotAskHtml(asks)}
-    <div class="rl-foot"><div class="rl-foot-stat"><span class="rl-foot-num">${fmtBird(rot.sold_today||0)}</span><span class="rl-foot-lab">sold today</span></div>${rateHtml}<div class="rl-foot-src">${rot.square?'<span class="rl-dot"></span> Square live':'○ manual'}</div>${camLine}</div>
+    <div class="rl-foot"><div class="rl-foot-stat"><span class="rl-foot-num">${fmtBird(rot.sold_today||0)}</span><span class="rl-foot-lab">sold today</span></div>${rateHtml}</div>
     ${staleHtml}
     <div class="rl-actions"><button class="rl-abtn rl-add" onclick="putOnRow()">+ Cooked row</button><button class="rl-abtn rl-remove" onclick="removeRow()">&minus; Row</button><button class="rl-abtn rl-adjust" onclick="openAdjust('bbq')">Adjust</button>${window.DASH_V2?`<button class="rl-abtn rl-adjust" onclick="openPullLog(event)">Pull log</button>`:''}</div>
     ${_pullLogHtml(rot.pulls)}
@@ -9399,7 +9399,7 @@ function prodOffSettings(){
 // bell / silence-all / Alarm Center silence → mute every currently-off product for 1 hour
 function silenceProductsOff(){_prodOffMuteAll();if(typeof stopAlarm==='function')stopAlarm('prod-off');checkProductsOff();if(typeof _broadcastSilence==='function')_broadcastSilence('prodoff');}
 // ── Remote restart (apply backend updates from the dash) ──
-function checkUpdateBanner(){const b=document.getElementById('update-banner');if(!b)return;b.style.display=appData.backend_update_pending?'flex':'none';}
+function checkUpdateBanner(){const b=document.getElementById('update-banner');if(!b)return;b.style.display='none';}   // Marcel 23 Dec: staff never get a Restart button (Settings > System keeps it)
 function _agoStr(s){s=Math.max(0,s);if(s<60)return Math.round(s)+'s ago';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';return Math.round(s/86400)+' d ago';}
 // Screen readout — so a layout problem on a real device can be diagnosed with numbers instead of
 // guesswork. Shows the actual viewport, which view mode is active, and whether the current page
@@ -9430,7 +9430,7 @@ async function checkGeminiHealth(){
     const el=document.getElementById('gemini-banner'); if(!el) return;
     const r=await fetch('/api/gemini_health',{cache:'no-store'}); const d=await r.json();
     const down=d && d.ok===false;
-    el.style.display=down?'flex':'none';
+    el.style.display='none';   // Marcel 23 Dec: not for staff — the AI-down email still goes to Marcel
     if(down){const sub=document.getElementById('gemini-banner-sub');
       if(sub&&d.err) sub.textContent='Tap to top up.';}
   }catch(e){}
