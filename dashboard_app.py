@@ -4623,12 +4623,29 @@ def api_product_search():
     hits.sort(key=lambda it:(it.get("kind")=="modifier",not it["name"].lower().startswith(q)))   # items first, best match first
     return jsonify({"ok":True,"items":hits[:30],"scope":scope,"hidden_catering":(n_catering if scope!="both" else 0)})
 
+def _psrch_keeper():
+    # Marcel 23 Dec: the Items page opened on an old index and listed things as OFF that were already back on,
+    # then corrected itself ~10 s later. Rebuild every 45 s while the shop is open so the index is never old.
+    time.sleep(60)
+    while True:
+        try:
+            h=datetime.now().hour
+            if 7<=h<23 and time.time()-_PSRCH_CACHE["at"]>40 and not _PSRCH_CACHE["building"]: _psrch_build()
+        except Exception as e: print("psrch_keeper:",str(e)[:120])
+        time.sleep(45)
 @app.route("/api/product_index")
 def api_product_index():
     """The whole search index in one go, so the ITEMS panel searches on the tablet with no server trip per letter
     (Marcel 9 Nov: search too laggy). Add-ons switched off from the dash are deleted from Square and live in
     mod_86_bin, so they are added back here as off rows."""
+    fresh=bool(request.args.get("fresh"))
     if not _PSRCH_CACHE["items"]: _psrch_build()
+    elif fresh and time.time()-_PSRCH_CACHE["at"]>15:
+        # page just opened: answer with the real state (a ~3 s build) rather than an old list
+        if not _psrch_build():                       # a build is already running: wait for it
+            for _ in range(30):
+                if not _PSRCH_CACHE["building"]: break
+                time.sleep(0.2)
     elif time.time()-_PSRCH_CACHE["at"]>180 and not _PSRCH_CACHE["building"]:
         threading.Thread(target=_psrch_build,daemon=True).start()
     if not _PSRCH_CACHE["items"]: return jsonify({"ok":False,"error":"couldn't load the menu from Square - try again"})
@@ -15854,6 +15871,7 @@ if __name__=="__main__":
     threading.Thread(target=intables_loop,daemon=True).start()
     threading.Thread(target=noprobe_loop,daemon=True).start()
     threading.Thread(target=_psrch_build,daemon=True).start()   # ITEMS search ready before the first tap
+    threading.Thread(target=_psrch_keeper,daemon=True).start()  # keep it fresh so the Items page opens on the real state
     # Cook Guide removed from every screen (Marcel 11 Dec 2026: nobody uses it, hard to understand): its nightly rebuild no longer runs.
     try: _archive_backfill()
     except Exception as e: print("archive backfill:",e)

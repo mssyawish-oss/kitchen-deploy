@@ -4524,7 +4524,7 @@ function lpSave(){
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/label_printer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';})
-    .catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function lpTest(){
   const g=id=>document.getElementById(id),st=g('lp-status');
@@ -4536,7 +4536,7 @@ function lpTest(){
     .then(r=>r.json()).then(d=>{
       st.textContent=d.ok?'Sent ✓':(d.error||'Failed');
       st.style.color=d.ok?'var(--green)':'var(--red)';
-    }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function lpBrotherFind(){
   const g=id=>document.getElementById(id),st=g('lp-status');
@@ -4545,7 +4545,7 @@ function lpBrotherFind(){
     const f=(d&&d.found)||[];
     if(f.length){g('lp-brother-ip').value=f[0];st.textContent='Found '+f.length+' printer'+(f.length>1?'s':'')+': '+f.join(', ');st.style.color='var(--green)';}
     else{st.textContent='No Brother printer found.';st.style.color='var(--amber)';}
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function lpBrotherTest(){
   const g=id=>document.getElementById(id),st=g('lp-status');
@@ -4556,7 +4556,7 @@ function lpBrotherTest(){
     .then(r=>r.json()).then(d=>{
       st.textContent=d.ok?'Sent ✓':(d.error||'Failed');
       st.style.color=d.ok?'var(--green)':'var(--red)';
-    }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function kdsLoad(){
   const g=id=>document.getElementById(id); if(!g('kds-enabled'))return;
@@ -4574,7 +4574,7 @@ function kdsLoad(){
     if((d.bumped||[]).length) h+='<div>Recently bumped: '+d.bumped.map(b=>_mEsc(b.name)).join(', ')+'</div>';
     if(d.age!=null) h+='<div style="opacity:.6">Last looked '+d.age+'s ago.</div>';
     g('kds-reading').innerHTML=h;
-  }).catch(()=>{g('kds-reading').textContent='Could not reach the server.';});
+  }).catch(()=>{g('kds-reading').textContent='No connection. Try again.';});
 }
 function kdsSave(){
   const g=id=>document.getElementById(id),st=g('kds-status');
@@ -4582,7 +4582,7 @@ function kdsSave(){
     interval:parseInt(g('kds-interval').value)||6};
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/kds_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function kdsTest(){
   const g=id=>document.getElementById(id),st=g('kds-status'),pv=g('kds-preview'),rd=g('kds-reading');
@@ -4597,7 +4597,7 @@ function kdsTest(){
     if((d.bumped_keys||[]).length) h+='<div style="margin-top:4px;opacity:.8">Bumped (ready): '+d.bumped_keys.map(_mEsc).join(', ')+'</div>';
     rd.innerHTML=h;
     if(d.frame) pv.innerHTML='<div style="font-size:var(--fs-sm);color:var(--muted);margin-bottom:4px">What the reader is looking at:</div><img src="'+d.frame+'" style="max-width:100%;border-radius:10px;border:1px solid var(--border)">';
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function tablesLoad(){
   fetch('/api/tables_status').then(r=>r.json()).then(d=>{
@@ -4622,7 +4622,7 @@ function tablesSave(){
   if(!body.cam){st.textContent='Pick the outside camera first.';st.style.color='var(--amber)';return;}
   st.textContent='Saving\u2026';st.style.color='var(--muted)';
   fetch('/api/tables_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved \u2713':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved \u2713':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function tablesTest(){
   const st=document.getElementById('tb-status'),img=document.getElementById('tb-preview'),cap=document.getElementById('tb-preview-cap');
@@ -4632,7 +4632,7 @@ function tablesTest(){
     const r=d.row||{};st.textContent='AI says: '+((r.raw==='LEFT'||r.state==='left')?'FOOD LEFT on a table':'all clear')+(r.raw?(' ('+r.raw+')'):'')+(r.err?(' \u2014 '+r.err):'');
     st.style.color=(r.raw==='LEFT'||r.state==='left')?'var(--amber)':'var(--green)';
     if(img){if(r.preview){img.src=r.preview;img.style.display='';if(cap){cap.textContent=(r.desc?('AI: '+r.desc):'');cap.style.display='';}}else{img.style.display='none';if(cap)cap.style.display='none';}}
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 // "Table cleared" log (31 Oct): cleared rows carry kind:'cleared' + wait_min. Summary = today's clears + average wait.
 function _tblClearSummary(log){const day=new Date().toDateString();const c=log.filter(e=>e.kind==='cleared'&&new Date(e.ts).toDateString()===day);
@@ -4743,7 +4743,7 @@ function ovenSave(){
   if(body.enabled&&!body.email){st.textContent='Enter the ddc.unox.com email first.';st.style.color='var(--amber)';return;}
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/oven_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';g('ov-password').value='';if(d.ok)setTimeout(ovenLoad,1500);}).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';g('ov-password').value='';if(d.ok)setTimeout(ovenLoad,1500);}).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function ovenTest(){
   const st=document.getElementById('ov-status'),img=document.getElementById('ov-preview'),cap=document.getElementById('ov-preview-cap');
@@ -4756,7 +4756,7 @@ function ovenTest(){
     else msg+='Camera: '+(k.error||k.err||'failed')+'.';
     st.textContent=msg;st.style.color=(c.ok&&k.ok)?'var(--green)':'var(--amber)';
     if(img){if(k.preview){img.src=k.preview;img.style.display='';if(cap){cap.style.display='';}}else{img.style.display='none';if(cap)cap.style.display='none';}}
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function ovenFire(){const st=document.getElementById('ov-status');fetch('/api/oven_fire',{method:'POST'}).then(()=>{if(st){st.textContent='Test alarm raised';st.style.color='var(--muted)';}}).catch(()=>{});}
 function ovenLogLoad(){
@@ -4827,7 +4827,7 @@ function packevSave(){
   if(body.enabled&&!sources.length){st.textContent='Tick at least one order source.';st.style.color='var(--amber)';return;}
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/packev_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function packevTest(){
   const st=document.getElementById('pk-status'),img=document.getElementById('pk-preview'),cap=document.getElementById('pk-preview-cap');
@@ -4837,13 +4837,13 @@ function packevTest(){
     if(!d.ok){st.textContent=d.error||'Failed';st.style.color='var(--red)';if(img)img.style.display='none';if(cap)cap.style.display='none';return;}
     st.textContent='Camera OK'+(d.desc?(' — AI sees: '+d.desc):'');st.style.color='var(--green)';
     if(img&&d.preview){img.src=d.preview;img.style.display='';if(cap){cap.textContent='';cap.style.display='';}}
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function _packevItems(items){return (items||[]).map(it=>_mEsc(String(it.q||1)+'x '+(it.n||''))+(it.mods&&it.mods.length?' <span style="color:var(--muted);">('+_mEsc(it.mods.join(', '))+')</span>':'')).join(' · ');}
 function _packevVerdict(ai){
   if(!ai)return '';
   const v=String(ai.verdict||'?'),col=(v==='PACKED'||v==='OK')?'var(--green)':(v==='CHECK'||v==='NOT VISIBLE')?'var(--red)':'var(--amber)';
-  return '<div style="font-size:var(--fs-sm);margin-top:4px;"><b style="color:'+col+';">AI: '+_mEsc(v)+'</b>'+(ai.claim?(' <span style="color:var(--muted);">(claim: '+_mEsc(ai.claim)+')</span>'):'')+' '+_mEsc(ai.reason||'')+(ai.seen?('<div style="color:var(--muted);">Seen: '+_mEsc(ai.seen)+'</div>'):'')+'</div>';
+  return '<div style="font-size:var(--fs-sm);margin-top:4px;"><b style="color:'+col+';">'+_mEsc(v)+'</b> '+_mEsc(ai.reason||'')+(ai.seen?('<div style="color:var(--muted);">Seen: '+_mEsc(ai.seen)+'</div>'):'')+'</div>';
 }
 function packevListLoad(){
   const box=document.getElementById('pk-list'); if(!box)return;
@@ -4869,7 +4869,7 @@ function packevAsk(oid){
   if(out)out.innerHTML='<div style="font-size:var(--fs-sm);color:var(--muted);margin-top:4px;">Asking the AI to look at the photos…</div>';
   fetch('/api/packev_ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({oid:oid,claim:(inp&&inp.value)||''})})
     .then(r=>r.json()).then(d=>{if(out)out.innerHTML=d.ok?_packevVerdict(d.ai):'<div style="font-size:var(--fs-sm);color:var(--red);">'+_mEsc(d.error||'Failed')+'</div>';})
-    .catch(()=>{if(out)out.innerHTML='<div style="font-size:var(--fs-sm);color:var(--red);">Could not reach the server.</div>';});
+    .catch(()=>{if(out)out.innerHTML='<div style="font-size:var(--fs-sm);color:var(--red);">No connection. Try again.</div>';});
 }
 let _packevAlarm=false;
 function startPackevAlarm(){if(!_acfg('packev').enabled)return;if(_packevAlarm)return;_packevAlarm=true;const t0=Date.now();
@@ -4884,7 +4884,7 @@ function handlePackev(p){
       tile.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><b style="color:var(--amber);font-size:var(--fs-md);flex:1;min-width:0;">⚠ Check this delivery order</b></div>'
         +(p.img?('<img src="'+p.img+'" onclick="_tablesEnlarge(this.src)" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;display:block;cursor:zoom-in;background:#000;" alt="pack photo">'):'')
         +'<div style="font-size:var(--fs-sm);color:var(--text);margin:5px 0 2px;"><b>'+_mEsc(p.name||'')+'</b> <span style="color:var(--muted);">'+_mEsc(p.src||'')+'</span></div>'
-        +'<div style="font-size:var(--fs-sm);color:var(--muted);margin:0 0 8px;line-height:1.25;">AI: '+_mEsc(p.desc||'an item may be missing')+'</div>'
+        +'<div style="font-size:var(--fs-sm);color:var(--muted);margin:0 0 8px;line-height:1.25;">'+_mEsc(p.desc||'an item may be missing')+'</div>'
         +'<button class="btn btn-primary" style="width:100%;font-size:var(--fs-md);" onclick="ackPackev()">Checked it</button>';
     }
     if(_acfg('packev').enabled) startPackevAlarm();
@@ -4914,7 +4914,7 @@ function intablesSave(){
   if(!body.cam){st.textContent='Pick the inside camera first.';st.style.color='var(--amber)';return;}
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/intables_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function intablesTest(){
   const st=document.getElementById('in-status'),img=document.getElementById('in-preview'),cap=document.getElementById('in-preview-cap');
@@ -4924,7 +4924,7 @@ function intablesTest(){
     const r=d.row||{};st.textContent='AI says: '+((r.raw==='LEFT'||r.state==='left')?'FOOD LEFT on a table':'all clear')+(r.raw?(' ('+r.raw+')'):'')+(r.err?(' — '+r.err):'');
     st.style.color=(r.raw==='LEFT'||r.state==='left')?'var(--amber)':'var(--green)';
     if(img){if(r.preview){img.src=r.preview;img.style.display='';if(cap){cap.textContent=(r.desc?('AI: '+r.desc):'');cap.style.display='';}}else{img.style.display='none';if(cap)cap.style.display='none';}}
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function intablesLogLoad(){
   const box=document.getElementById('in-log'); if(!box)return;
@@ -4995,7 +4995,7 @@ function frontdoorSave(){
   if(!body.cam){st.textContent='Pick the front-door camera first.';st.style.color='var(--amber)';return;}
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/frontdoor_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function frontdoorTest(){
   const st=document.getElementById('fd-status'),img=document.getElementById('fd-preview'),cap=document.getElementById('fd-preview-cap');
@@ -5006,7 +5006,7 @@ function frontdoorTest(){
     st.textContent='AI says: '+(isin?'CUSTOMER at the door':'entrance empty')+(r.raw?(' ('+r.raw+')'):'')+(r.err?(' — '+r.err):'');
     st.style.color=isin?'#38bdf8':'var(--green)';
     if(img){if(r.preview){img.src=r.preview;img.style.display='';if(cap){cap.textContent=(r.desc?('AI: '+r.desc):'');cap.style.display='';}}else{img.style.display='none';if(cap)cap.style.display='none';}}
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function frontdoorLogLoad(){
   const box=document.getElementById('fd-log'); if(!box)return;
@@ -5041,7 +5041,7 @@ function walkinSave(){
   st.textContent='Saving…';st.style.color='var(--muted)';
   fetch('/api/walkin_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';})
-    .catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function walkinLogLoad(){
   const box=document.getElementById('wi-log');if(!box)return;
@@ -5073,7 +5073,7 @@ function walkinTest(){
     st.innerHTML='Customer camera: <b>'+d.customer_seen+'</b> &middot; Staff camera: <b>'+d.staff_seen+'</b> &middot; '
       +(d.would_alert?'<b style="color:var(--amber);">would alert now</b>':'no alert')+(d.cam_error?(' &middot; '+_mEsc(d.cam_error)):'');
     st.style.color='var(--text)';
-  }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+  }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 // ── display food watch: which hot/cold trays are running low or empty ──
 let _dwTrays=[];
@@ -5120,7 +5120,7 @@ function displaySave(){
   fetch('/api/display_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>r.json()).then(d=>{st.textContent=d.ok?'Saved ✓':'Failed';st.style.color=d.ok?'var(--green)':'var(--red)';
       if(d.ok&&d.config){_dwTrays=(d.config.trays||[]).map(t=>({id:t.id,name:t.name,cam:t.cam,crop:t.crop||null}));dwRenderTrays();}})
-    .catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    .catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function displayTest(){
   const st=document.getElementById('dw-status'),box=document.getElementById('dw-test');
@@ -5143,7 +5143,7 @@ function displayTest(){
         +'<div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:var(--fs-md);">'+_mEsc(t.name)+'</div>'
         +'<div style="font-size:var(--fs-sm);color:var(--muted);">'+(t.err?_mEsc(t.err):('AI said: '+_mEsc(t.raw||'—')))+'</div></div>'
         +_dwBadge(t.level)+'</div>').join('');
-    }).catch(()=>{st.textContent='Could not reach the server.';st.style.color='var(--red)';});
+    }).catch(()=>{st.textContent='No connection. Try again.';st.style.color='var(--red)';});
 }
 function dwLogLoad(){
   const box=document.getElementById('dw-log');if(!box)return;
@@ -5186,7 +5186,7 @@ function dwSetArea(i){
     if(t.crop&&t.crop.w>0.02){img.onload=()=>{const R=img.getBoundingClientRect();bx.style.display='block';bx.style.left=(t.crop.x*R.width)+'px';bx.style.top=(t.crop.y*R.height)+'px';bx.style.width=(t.crop.w*R.width)+'px';bx.style.height=(t.crop.h*R.height)+'px';};if(img.complete)img.onload();cur={...t.crop};}
     document.getElementById('dw-cropsave').onclick=()=>{if(cur&&cur.w>0.02&&cur.h>0.02){_dwTrays[i].crop={x:+cur.x.toFixed(4),y:+cur.y.toFixed(4),w:+cur.w.toFixed(4),h:+cur.h.toFixed(4)};}dwRenderTrays();ov.remove();};
     document.getElementById('dw-cropclear').onclick=()=>{_dwTrays[i].crop=null;dwRenderTrays();ov.remove();};
-  }).catch(()=>{const w=document.getElementById('dw-cropwrap');if(w)w.innerHTML='<div style="color:#f88;padding:30px;">Could not reach the server.</div>';});
+  }).catch(()=>{const w=document.getElementById('dw-cropwrap');if(w)w.innerHTML='<div style="color:#f88;padding:30px;">No connection. Try again.</div>';});
 }
 // on-dash status tile + optional alarm
 let _dwAlarm=false;
@@ -5459,7 +5459,7 @@ function compWizSend(){
         if(nx){nx.disabled=false;nx.textContent='Send voucher';}
         if(!d||!d.ok){_cwErr((d&&d.error)||'Failed');return;}
         compWizFinish(d);
-      }).catch(()=>{if(nx){nx.disabled=false;nx.textContent='Send voucher';}_cwErr('Could not reach the server.');});
+      }).catch(()=>{if(nx){nx.disabled=false;nx.textContent='Send voucher';}_cwErr('No connection. Try again.');});
   });
 }
 function compWizFinish(d){
@@ -5529,7 +5529,7 @@ function compRemoveVoucher(ts){
       body:JSON.stringify({code:_compCode,staff_pin:(u&&u.pin)||'',ts:ts})}).then(r=>r.json()).then(d=>{
       if(d&&d.ok){_toast&&_toast('Voucher removed');compLoad();}
       else{_toast&&_toast((d&&d.error)||'Could not remove');}
-    }).catch(()=>_toast&&_toast('Could not reach the server.'));
+    }).catch(()=>_toast&&_toast('No connection. Try again.'));
   },['admin']);
 }
 function compRefreshStatus(){
@@ -5540,7 +5540,7 @@ function compRefreshStatus(){
       if(!d||!d.ok){_compStatus('Check failed: '+((d&&d.error)||'unknown'),'var(--red)');return;}
       _compStatus('Checked '+d.checked+' voucher'+(d.checked===1?'':'s')+' ✓','var(--green)');
       compLoad();
-    }).catch(()=>_compStatus('Could not reach the server.','var(--red)'));
+    }).catch(()=>_compStatus('No connection. Try again.','var(--red)'));
 }
 function compTestSms(){
   if(!_compUnlocked){requireCompCode(()=>{_compUnlocked=true;compLoad();compTestSms();});return;}
@@ -5550,7 +5550,7 @@ function compTestSms(){
   fetch('/api/comp_sms_test',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({code:_compCode,phone:to})}).then(r=>r.json()).then(d=>{
       _compStatus(d&&d.ok?'Test text sent ✓':('SMS failed: '+((d&&d.error)||'unknown')),d&&d.ok?'var(--green)':'var(--red)');
-    }).catch(()=>_compStatus('Could not reach the server.','var(--red)'));
+    }).catch(()=>_compStatus('No connection. Try again.','var(--red)'));
   },{yesLabel:'Send',placeholder:'04xx xxx xxx'});
 }
 function compTestMms(){
@@ -5561,7 +5561,7 @@ function compTestMms(){
   fetch('/api/comp_mms_test',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({code:_compCode,phone:to})}).then(r=>r.json()).then(d=>{
       _compStatus(d&&d.ok?'Test MMS sent ✓':('MMS failed: '+((d&&d.error)||'unknown')),d&&d.ok?'var(--green)':'var(--red)');
-    }).catch(()=>_compStatus('Could not reach the server.','var(--red)'));
+    }).catch(()=>_compStatus('No connection. Try again.','var(--red)'));
   },{yesLabel:'Send',placeholder:'04xx xxx xxx'});
 }
 function compResend(ts){
@@ -5579,7 +5579,7 @@ function compResend(ts){
       if(!d||!d.ok){_compStatus('Could not resend.','var(--red)');return;}
       _compStatus('Resent to '+d.phone+' ✓'+(d.note?('  —  '+d.note):''),'var(--green)');
       compLoad();
-    }).catch(()=>_compStatus('Could not reach the server.','var(--red)'));
+    }).catch(()=>_compStatus('No connection. Try again.','var(--red)'));
   },{yesLabel:'Resend'});
 }
 function _ganFmt(g){const d=String(g||'').replace(/\D/g,'');return d.length>=8?d.replace(/(\d{4})(?=\d)/g,'$1 '):String(g||'');}
@@ -5587,7 +5587,7 @@ function compVerify(gan){
   fetch('/api/comp_verify?gan='+encodeURIComponent(gan)).then(r=>r.json()).then(d=>{
     if(!d||!d.ok){_toast('Could not check the voucher.');return;}
     _toast('Code '+gan+': '+(d.state||'?')+(d.balance!=null?(' · $'+d.balance.toFixed(2)+' left'):''));
-  }).catch(()=>_toast('Could not reach the server.'));
+  }).catch(()=>_toast('No connection. Try again.'));
 }
 function compSetup(){
   if(!_compUnlocked){requireCompCode(()=>{_compUnlocked=true;compLoad();compSetup();});return;}
@@ -5632,7 +5632,7 @@ function compSetupSave(){
           _csStatus(x&&x.ok?('ClickSend connected ✓'+(x.account?(' as '+x.account):'')):('ClickSend rejected it: '+((x&&x.error)||'unknown')),
                     x&&x.ok?'var(--green)':'var(--red)');
         }).catch(()=>{});
-    }).catch(()=>_csStatus('Could not reach the server.','var(--red)'));
+    }).catch(()=>_csStatus('No connection. Try again.','var(--red)'));
 }
 function compCheckCreds(){
   if(!_compUnlocked){requireCompCode(()=>{_compUnlocked=true;compLoad();compCheckCreds();});return;}
@@ -5641,7 +5641,7 @@ function compCheckCreds(){
     body:JSON.stringify({code:_compCode})}).then(r=>r.json()).then(d=>{
       if(d&&d.ok){_compStatus('ClickSend connected ✓'+(d.account?(' as '+d.account):'')+(d.balance!=null?('  ·  balance '+d.balance):''),'var(--green)');}
       else{_compStatus('ClickSend rejected it: '+((d&&d.error)||'unknown'),'var(--red)');}
-    }).catch(()=>_compStatus('Could not reach the server.','var(--red)'));
+    }).catch(()=>_compStatus('No connection. Try again.','var(--red)'));
 }
 function _toast(msg){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;left:50%;bottom:calc(var(--nav-h) + 18px);transform:translateX(-50%);background:var(--surface2);color:var(--text);border:1px solid var(--border2);border-radius:var(--radius);padding:11px 16px;font-size:var(--fs-md);font-weight:600;z-index:600;box-shadow:0 10px 34px rgba(0,0,0,.55);max-width:90vw;text-align:center;transition:opacity .35s;';document.body.appendChild(t);}t.textContent=msg;t.style.opacity='1';clearTimeout(window._toastT);window._toastT=setTimeout(()=>{t.style.opacity='0';},4000);}
 function toggleFullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else document.exitFullscreen();}
@@ -5660,7 +5660,7 @@ function _phSignOut(){const t=localStorage.getItem('whoTok');if(t)fetch('/api/wh
 setInterval(function(){if(_phGateOn()&&document.body.classList.contains('ph-signed')&&!_phWho()){_phWhoClear();lockApp();}},30000);   // 12 h are up → back to the PIN pad
 // PINs never reach the browser any more (they were shipped to every screen in /api/data — anyone on
 // the shop WiFi could read the lot). All checks go to the server, which holds only salted hashes.
-function _pinVerify(pin,roles){return fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,roles:roles||null})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'}));}
+function _pinVerify(pin,roles){return fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin,roles:roles||null})}).then(r=>r.json()).catch(()=>({ok:false,error:'No connection. Try again.'}));}
 let _pinAutoT=null;   // auto-submit ~600ms after the last digit once 4+ are in (the screen can no longer 'see' a match to submit instantly)
 function pinPress(d){if(pinBuf.length>=8)return;pinBuf+=d;updatePinDots();clearTimeout(_pinAutoT);if(pinBuf.length>=8)setTimeout(checkPin,80);else if(pinBuf.length>=4)_pinAutoT=setTimeout(checkPin,_phPin()?350:1500);}
 function pinBack(){pinBuf=pinBuf.slice(0,-1);updatePinDots();}
@@ -5681,7 +5681,7 @@ function _phLoad(on){document.body.classList.toggle('ph-loading',!!on&&_phPin())
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();})();
 function checkPin(){clearTimeout(_pinAutoT);const buf=pinBuf;if(buf.length<4)return;
   const _ph=_phGateOn();_phLoad(true);
-  (_ph?fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:buf,phone:true})}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not reach the server.'})):_pinVerify(buf)).then(d=>{if(d&&d.ok){
+  (_ph?fetch('/api/pin_verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:buf,phone:true})}).then(r=>r.json()).catch(()=>({ok:false,error:'No connection. Try again.'})):_pinVerify(buf)).then(d=>{if(d&&d.ok){
     if(_ph&&d.token){try{localStorage.setItem('whoTok',d.token);localStorage.setItem('whoName',d.name||'');localStorage.setItem('whoRole',d.role||'');localStorage.setItem('whoExp',String(Date.now()+(d.hours||12)*3600000));}catch(e){}_phWhoShow();_trCheck();}
     pinBuf='';updatePinDots();openDashboard();setTimeout(function(){_phLoad(false);},1300);return;}
     _phLoad(false);if(_phPin()){const pd=document.getElementById('pin-dots');pd.classList.remove('shake');void pd.offsetWidth;pd.classList.add('shake');try{if(navigator.vibrate)navigator.vibrate([40,40,40]);}catch(x){}}
@@ -6838,7 +6838,7 @@ function loadFocusView(){
   fetch('/api/camera_test?cam=cl&full=1',{method:'POST'}).then(r=>r.json()).then(function(d){
     if(d.ok&&d.preview){const wrap=document.getElementById('cam2-focus-wrap');wrap.style.display='block';const im=document.getElementById('cam2-focus-img');im.onload=function(){drawFocusBox();};im.src=d.preview;st.textContent='Tap the photo to set the focus.';}
     else{st.style.color='var(--red)';st.textContent='Could not load: '+(d.error||'save & enable the checklist camera first');}
-  }).catch(function(){st.style.color='var(--red)';st.textContent='Could not reach the server.';});
+  }).catch(function(){st.style.color='var(--red)';st.textContent='No connection. Try again.';});
 }
 function setFocusCenter(ev){const im=ev.target,r=im.getBoundingClientRect();_focus.cx=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));_focus.cy=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));drawFocusBox();}
 function drawFocusBox(){
@@ -6855,7 +6855,7 @@ function drawFocusBox(){
 function saveFocus(){
   const z=parseFloat((document.getElementById('cam2-zoom')||{}).value)||1;
   const st=document.getElementById('cam2-focus-status');st.style.color='var(--muted)';st.textContent='Saving…';
-  fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',crop:{zoom:z,cx:_focus.cx,cy:_focus.cy}})}).then(r=>r.json()).then(function(d){if(d.ok){st.style.color='var(--green)';st.textContent=z>1.01?('Saved — checklist photos now zoom '+z.toFixed(1)+'× on that spot.'):'Saved — no zoom (full frame).';loadAppData();}else{st.style.color='var(--red)';st.textContent='Could not save.';}}).catch(function(){st.style.color='var(--red)';st.textContent='Could not reach the server.';});
+  fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',crop:{zoom:z,cx:_focus.cx,cy:_focus.cy}})}).then(r=>r.json()).then(function(d){if(d.ok){st.style.color='var(--green)';st.textContent=z>1.01?('Saved — checklist photos now zoom '+z.toFixed(1)+'× on that spot.'):'Saved — no zoom (full frame).';loadAppData();}else{st.style.color='var(--red)';st.textContent='Could not save.';}}).catch(function(){st.style.color='var(--red)';st.textContent='No connection. Try again.';});
 }
 function clearFocus(){const zEl=document.getElementById('cam2-zoom');if(zEl)zEl.value=1;_focus={cx:0.5,cy:0.5};drawFocusBox();fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',crop:{}})}).then(r=>r.json()).then(function(){const st=document.getElementById('cam2-focus-status');st.style.color='var(--green)';st.textContent='Zoom cleared — full frame.';loadAppData();});}
 function gemHealthLoad(force){
@@ -6876,7 +6876,7 @@ function saveAiKey(){const k=document.getElementById('ai-key'),st=document.getEl
 function _logTime(it){if(it.ts)return _dt12(it.ts);if(/^\d{1,2}:\d{2}/.test(it.time||''))return _t12(it.time);const d=new Date(it.time);return isNaN(d)?(it.time||''):_dt12(d);}
 function renderPhotoLog(){const box=document.getElementById('photo-log');if(!box)return;const items=[];(appData.packdown_log||[]).forEach(e=>{if(e.photo&&e.done)items.push({photo:e.photo,name:e.taskName||'Task',time:e.time,ts:e.ts});});Object.entries(appData.jobs_done||{}).forEach(([jid,v])=>{if(v&&v.photo){const job=(appData.quiet_jobs||[]).find(j=>j.id===jid);items.push({photo:v.photo,name:job?job.text:'Job',time:v.time,ts:v.ts});}});items.sort((a,b)=>(b.ts||0)-(a.ts||0));const recent=items.slice(0,48);if(!recent.length){box.innerHTML='<div style="color:var(--muted);font-size:var(--fs-sm);">No photos yet</div>';return;}box.innerHTML=recent.map(it=>`<div style="width:92px;text-align:center;"><img src="/photos/${it.photo}" onclick="enlargePhoto('${it.photo}')" style="width:92px;height:92px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--border2);cursor:pointer;"><div style="font-size:var(--fs-xs);color:var(--text);margin-top:3px;line-height:1.2;max-height:24px;overflow:hidden;">${it.name}</div><div style="font-size:var(--fs-xs);color:var(--muted);">${_logTime(it)}</div></div>`).join('');}
 function saveCameraConfig(which){const P=which==='cl'?'cam2-':'cam-';const g=id=>document.getElementById(P+id);const body={ip:g('ip').value.trim(),port:g('port').value.trim(),channel:g('channel').value.trim(),url_override:g('url').value.trim(),enabled:g('enabled').checked};if(which==='cl')body.which='cl';const u=g('user').value;if(u)body.user=u;const p=g('pass').value;if(p)body.pass=p;camStatus('Saving…','muted',which);fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(d.ok){camStatus(d.enabled?('Saved — '+(which==='cl'?'checklist ':'')+'camera ON.'):('Saved (off'+(which==='cl'?' — checklist falls back to the main camera).':' — tasks use PIN).')),'green',which);loadAppData();}else camStatus('Could not save.','red',which);});}
-function copyMainCamera(){_askPrompt('Which channel is the checklist camera on?','3',function(ch){if(ch===null||ch===undefined)return;const chn=parseInt(ch,10);if(isNaN(chn)){camStatus('Enter a channel number (e.g. 3).','red','cl');return;}camStatus('Copying main camera login…','muted','cl');fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',copy_from_main:true,channel:chn,enabled:true})}).then(r=>r.json()).then(d=>{if(d.ok){camStatus('Copied — checklist camera ON (channel '+chn+'). Testing…','green','cl');loadAppData();setTimeout(()=>testCamera('cl'),700);}else camStatus('Could not copy.','red','cl');}).catch(()=>camStatus('Could not reach the server.','red','cl'));},{numeric:true,yesLabel:'Copy login'});}
+function copyMainCamera(){_askPrompt('Which channel is the checklist camera on?','3',function(ch){if(ch===null||ch===undefined)return;const chn=parseInt(ch,10);if(isNaN(chn)){camStatus('Enter a channel number (e.g. 3).','red','cl');return;}camStatus('Copying main camera login…','muted','cl');fetch('/api/camera_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({which:'cl',copy_from_main:true,channel:chn,enabled:true})}).then(r=>r.json()).then(d=>{if(d.ok){camStatus('Copied — checklist camera ON (channel '+chn+'). Testing…','green','cl');loadAppData();setTimeout(()=>testCamera('cl'),700);}else camStatus('Could not copy.','red','cl');}).catch(()=>camStatus('No connection. Try again.','red','cl'));},{numeric:true,yesLabel:'Copy login'});}
 function testCamera(which){const P=which==='cl'?'cam2-':'cam-';camStatus('Contacting camera…','muted',which);const pv=document.getElementById(P+'preview');if(pv)pv.innerHTML='';saveCameraConfig(which);setTimeout(()=>{fetch('/api/camera_test'+(which==='cl'?'?cam=cl':''),{method:'POST'}).then(r=>r.json()).then(d=>{if(d.ok&&d.preview){camStatus('Camera OK ✓','green',which);if(pv)pv.innerHTML='<img src="'+d.preview+'" style="max-width:100%;border-radius:var(--r-sm);border:1px solid var(--border2);">';}else camStatus('Could not get a photo: '+(d.error||'unknown'),'red',which);});},600);}
 
 function _uiBusy(){const ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable))return true;return !!document.querySelector('.modal-overlay.open');}
@@ -7256,7 +7256,7 @@ function _o2Send(){
   if(btn)btn.disabled=true;if(st)st.textContent='Sending…';
   fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[s.id]:lines},suppliers:[{id:s.id,name:s.name,email:s.email,cc:s.cc||[],account:s.account||'',order_note:s.order_note||'',order_sms:s.order_sms||''}],copy_to:_o2Cat.copy_to||[],days:'',delivery:_o2DateLabel(_o2DelivFor(s)),late:_o2Late(s,_o2DelivFor(s))})})
    .then(r=>r.json()).then(d=>{if(d.ok&&d.sent){_toast('✓ Order sent to '+s.name);_o2Done(true);}else{if(btn)btn.disabled=false;if(st)st.textContent='Not sent. Try again.';}})
-   .catch(()=>{if(btn)btn.disabled=false;if(st)st.textContent='Could not reach the server.';});
+   .catch(()=>{if(btn)btn.disabled=false;if(st)st.textContent='No connection. Try again.';});
 }
 function _o2RevClose(){const o=document.getElementById('o2-rev');if(o)o.style.display='none';}
 function _o2Done(sent){
@@ -7887,8 +7887,8 @@ function _orunSendConfirmed(){
         if(appData.stock_on_hand)delete appData.stock_on_hand[p.id];});
       _orunBatchOn={};saveKeys(['stock_on_hand']);renderOrderRun();
       _toast&&_toast('Order sent — counts cleared for '+sup.name);}
-    else{st.textContent='Error: '+(d.error||'failed');st.style.color='var(--red)';}
-  }).catch(()=>{done();st.textContent='Could not reach the server. Order not sent.';st.style.color='var(--red)';});
+    else{st.textContent='Order not sent. Try again.';st.style.color='var(--red)';}
+  }).catch(()=>{done();st.textContent='No connection. Order not sent.';st.style.color='var(--red)';});
 }
 function _orunPastOpen(){
   const sup=_orunSup; if(!sup){_toast&&_toast('Pick a supplier first.');return;}
@@ -7988,7 +7988,7 @@ function sendSupplierOrder(sid){
   fetch('/api/send_orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orders:{[sid]:items},suppliers,days:daysStr})}).then(r=>r.json()).then(d=>{
     if(d.ok){if(btn){btn.textContent='✓ Sent to '+supName;btn.style.background='var(--green)';btn.style.borderColor='var(--green)';btn.disabled=true;}}
     else{_toast&&_toast('Order not sent. Try again.');if(btn){btn.disabled=false;btn.textContent='Send to '+supName;}}
-  }).catch(()=>{_toast&&_toast('Could not reach the server.');if(btn){btn.disabled=false;btn.textContent='Send to '+supName;}});
+  }).catch(()=>{_toast&&_toast('No connection. Try again.');if(btn){btn.disabled=false;btn.textContent='Send to '+supName;}});
 }
 // ===== Batches: named sets of items + quantities, added to an order when the batch is chosen =====
 let _beItems=[];   // items being edited: [{pid,qty}]
@@ -8265,7 +8265,7 @@ async function removeProduct(ref){
     // verify the save actually landed — on this shop's WiFi a silent failure meant the row vanished
     // on screen, the server kept it, and the 60s refresh "resurrected" it (owner hit this 9 Aug)
     const ok=await saveKeys(['products']);
-    if(!ok){list.splice(i,0,p);renderProductAdmin();_toast&&_toast('Could not reach the server. Nothing was deleted.');}
+    if(!ok){list.splice(i,0,p);renderProductAdmin();_toast&&_toast('No connection. Nothing was deleted.');}
     else _toast&&_toast('"'+(p.name||'Item')+'" deleted.');
   },'Delete');
 }
@@ -9050,9 +9050,9 @@ function _poSummary(lg){
   const n=a=>(a||[]).length,bits=[];
   if(n(lg.enabled))bits.push('<span style="color:var(--green);">'+n(lg.enabled)+' switched on</span>');
   if(n(lg.skipped))bits.push(n(lg.skipped)+' left off');
-  if(n(lg.addons))bits.push('<span style="color:var(--amber);">'+n(lg.addons)+' add-on'+(n(lg.addons)>1?'s':'')+' need the Square app</span>');
+  if(n(lg.addons))bits.push('<span style="color:var(--amber);">'+n(lg.addons)+' add-on'+(n(lg.addons)>1?'s':'')+' need turning on at the till</span>');
   if(n(lg.failed))bits.push('<span style="color:var(--red);">'+n(lg.failed)+' failed</span>');
-  if(n(lg.scheduled))bits.push('<span style="color:#67e8f9;">'+n(lg.scheduled)+' on a Square timer</span>');   // was stuck after </html> since 22 Jul and showed as text
+  if(n(lg.scheduled))bits.push('<span style="color:#67e8f9;">'+n(lg.scheduled)+' on a timer</span>');   // was stuck after </html> since 22 Jul and showed as text
   const t=_t12(new Date(lg.at||Date.now()));
   _poStatus(bits.length?(t+' &middot; '+bits.join(' &middot; ')):'');
 }
@@ -9070,16 +9070,16 @@ function _poJobSummary(j){
   const bits=[],name=j.label?(_mEsc(j.label)+': '):'';
   const verb=j.action==='off'?'switched off':'switched on';
   if(j.ok)bits.push('<span style="color:var(--green);">'+j.ok+' '+verb+'</span>');
-  if(j.pending)bits.push('<span style="color:var(--amber);">'+j.pending+' still updating in Square</span>');
+  if(j.pending)bits.push('<span style="color:var(--amber);">'+j.pending+' still updating</span>');
   if(j.addon)bits.push('<span style="color:var(--amber);">'+j.addon+' add-on'+(j.addon>1?'s':'')+' need the Square app</span>');
-  if(j.fail)bits.push('<span style="color:var(--red);">'+j.fail+' failed'+((j.errors||[]).length?(' &mdash; '+_mEsc(j.errors[j.errors.length-1])):'')+'</span>');
+  if(j.fail)bits.push('<span style="color:var(--red);">'+j.fail+' could not be changed. Try again.</span>');
   return name+(bits.join(' &middot; ')||'Nothing to do');
 }
 function _poWatchJob(jid){
   clearTimeout(_poJobT);
   const tick=()=>fetch('/api/product_job/'+encodeURIComponent(jid),{cache:'no-store'}).then(r=>r.json()).then(d=>{
     const j=d&&d.ok&&d.job;
-    if(!j){_poStatus('Lost track of the job — check the list','var(--amber)');return;}
+    if(!j){_poStatus('Check the list','var(--amber)');return;}
     const col=j.action==='off'?'var(--amber)':'var(--green)';
     if(j.state!=='done'){
       _poProgress(j.done,j.total,(j.action==='off'?'Switching off ':'Switching on ')+(j.current||j.label||''),col);
@@ -9094,7 +9094,7 @@ function _poRunJob(action,ops,label){
   _poProgress(0,ops.length,(action==='off'?'Switching off ':'Switching on ')+(label||''),action==='off'?'var(--amber)':'var(--green)');
   fetch('/api/product_job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:action,ops:ops,label:label||''})})
     .then(r=>r.json()).then(d=>{if(d&&d.ok){_poWatchJob(d.job);_pjBarTick();}else _poStatus('Could not start. Try again.','var(--red)');})
-    .catch(()=>_poStatus('Could not reach the server.','var(--red)'));
+    .catch(()=>_poStatus('No connection. Try again.','var(--red)'));
 }
 // Items jobs keep running on the server after the panel closes (owner, 12 Nov 2026: show it's still going).
 // A small pill at the top of every page shows the running job, then a tick (or a warning) and goes away.
@@ -9112,7 +9112,7 @@ function _pjBarTick(){clearTimeout(_pjBarT);
       live.forEach(x=>{_pjBarSeen[x.id]=1;});_pjBarT=setTimeout(_pjBarTick,1500);return;}
     const fin=js.filter(j=>j.state==='done'&&_pjBarSeen[j.id]);
     if(fin.length){const j=fin[fin.length-1];fin.forEach(x=>{delete _pjBarSeen[x.id];});
-      const bad=(j.fail||0)+(j.pending||0);
+      const bad=(j.fail||0);   // pending ones land a moment later: not a failure
       _pjBarShow(bad?('<b>'+_mEsc(j.label)+'</b> · '+bad+' could not be changed'):('<b>✓ '+_mEsc(j.label)+'</b> · done'),bad?'#f59e0b':'#22c55e',100);
       setTimeout(_pjBarHide,bad?12000:4000);}
     _pjBarT=setTimeout(_pjBarTick,6000);
@@ -9134,7 +9134,7 @@ function poRunAll(){
     const ops=list.filter(o=>!never.has(String(o.item||'').toUpperCase())).map(o=>({id:o.id,kind:o.kind||'',name:o.item||''}));
     if(!ops.length){_poStatus('Nothing to switch on','var(--green)');checkProductsOff();return;}
     _poRunJob('on',ops,'Turn all on');
-  }).catch(()=>_poStatus('Could not reach the server.','var(--red)'));
+  }).catch(()=>_poStatus('No connection. Try again.','var(--red)'));
 }
 function prodOffTurnOnG(i){
   const g=_pdOffGrpAt(i);if(!g)return;
@@ -9188,9 +9188,9 @@ function prodOffTurnOnOne(id){
   _poStatus('Switching on&hellip;',null,true);
   fetch('/api/product_enable',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})})
     .then(r=>r.json()).then(d=>{
-      _poStatus(d&&d.ok?'Switched on \u2713':( (d&&/add-on/i.test(d.error||''))?'This add-on must be switched on in the Square app':'Could not switch on'),d&&d.ok?'var(--green)':'var(--red)');
+      _poStatus(d&&d.ok?'Switched on \u2713':( (d&&/add-on/i.test(d.error||''))?'Turn this add-on on at the till':'Could not switch on'),d&&d.ok?'var(--green)':'var(--red)');
       checkProductsOff();
-    }).catch(()=>_poStatus('Could not reach the server',/**/'var(--red)'));
+    }).catch(()=>_poStatus('No connection. Try again',/**/'var(--red)'));
 }
 function prodOffSilenceAll(mode){_prodOffMuteAll(mode==='hour'?3600000:undefined);if(typeof stopAlarm==='function')stopAlarm('prod-off');checkProductsOff();if(typeof _broadcastSilence==='function')_broadcastSilence('prodoff');_prodOffRenderModal();}
 function _poNeverChips(){
@@ -9207,12 +9207,12 @@ function poNeverRemove(i){if(appData.prodoff_never)appData.prodoff_never.splice(
 // ITEMS search (Marcel 9 Nov): the whole menu is held on the tablet so every letter filters instantly. One row per
 // product family (GREEK SALAD = sizes + pack side + add-on) with Turn off all and a dropdown for each one. A tap
 // shows straight away; the server job does Square in the background, and the row settles when the index agrees.
-let _poIdx=null,_poFams=[],_poOpt={},_poOpen={},_poIdxBusy=false;
+let _poIdx=null,_poFams=[],_poOpt={},_poOpen={},_poIdxBusy=false,_poIdxAt=0;
 const _PO_ALIAS={'POTATO PUMPKIN':'ROAST POTATOES PUMPKIN','SCALLOP POTATOES':'SCALLOPED POTATOES'};
-function _poIdxLoad(then){
+function _poIdxLoad(then,fresh){
   if(_poIdxBusy){return;}_poIdxBusy=true;
-  fetch('/api/product_index',{cache:'no-store'}).then(r=>r.json()).then(d=>{_poIdxBusy=false;
-    if(d&&d.ok){_poIdx=d.items||[];if(then)then();}
+  fetch('/api/product_index'+(fresh?'?fresh=1':''),{cache:'no-store'}).then(r=>r.json()).then(d=>{_poIdxBusy=false;
+    if(d&&d.ok){_poIdx=d.items||[];_poIdxAt=Date.now();if(then)then();}
     else if(!_poIdx){const b=document.getElementById('po-search-results');if(b)b.innerHTML='<div style="font-size:var(--fs-sm);color:var(--red);">Search did not work. Try again.</div>';}
   }).catch(()=>{_poIdxBusy=false;});
 }
@@ -9286,7 +9286,8 @@ const _PDP_NAV=[['CHICKEN & PACKS','CHICKEN & PACKS'],['SIDES & SNACKS','SIDES &
 // "switch off everything with ..." groups (Marcel 13 Nov): offered as a choice, never done silently
 const _PDP_KW=[{k:'TENDERS',re:/TENDER/},{k:'NUGGETS',re:/NUGGET/},{k:'SLIDERS',re:/SLIDER/},{k:'WINGS',re:/WING/},{k:'CHIPS (incl. kids fries)',re:/^(CHIPS|KIDS FRIES)$/}];
 function _pdpLimLoad(){fetch('/api/pos_limits',{cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.ok){_pdpLim=d.limits||[];_pdpBot();}}).catch(()=>{});}
-function pdpOpen(){if(!_pdpMenu)pdpLoad();else pdpRender();_poIdxLoad(pdpRender);_pdpLimLoad();
+function _pdpOld(){return !_poIdx||Date.now()-_poIdxAt>20000;}   // on/off state too old to show (Marcel 23 Dec)
+function pdpOpen(){_poIdxBusy=false;if(typeof checkProductsOff==='function')checkProductsOff();if(!_pdpMenu)pdpLoad();else pdpRender();_poIdxLoad(pdpRender,_pdpOld());_pdpLimLoad();
   clearInterval(_pdpT);_pdpT=setInterval(()=>{const pg=document.getElementById('page-products');
     if(!pg||!pg.classList.contains('active')){clearInterval(_pdpT);_pdpT=null;return;}_poIdxLoad(()=>{pdpRender();_pdpPopRefresh();});_pdpLimLoad();},8000);}
 function pdpLoad(fresh){fetch('/api/pos_menu'+(fresh?'?fresh=1':''),{cache:'no-store'}).then(r=>r.json()).then(d=>{
@@ -9312,7 +9313,7 @@ function _pdpKwRows(name){const N=String(name||'').toUpperCase();const kw=_PDP_K
   const its=_poIdx.filter(it=>_pdpPlain(it)&&!it.combo&&kw.re.test(String(it.name||'').toUpperCase()));
   return {k:kw.k,rows:_poRows(its),names:[...new Set(its.map(i=>i.kind==='modifier'?(i.name+' (add-on)'):i.name))]};}
 function _pdpBot(){const el=document.getElementById('pdp-bot');if(!el)return;
-  if(!_poIdx){el.innerHTML='';return;}
+  if(_pdpOld()){el.innerHTML='<div class="pdp-bot-h">SWITCHED OFF</div><div class="pdp-bot-l"><span class="pdp-none">&hellip;</span></div>';return;}
   // one chip per product with anything off (plain menu only — catering/Christmas are never in here)
   const fams={};_poIdx.filter(it=>_pdpPlain(it)&&!it.combo).forEach(it=>{const k=_poKey(it);
     const f=fams[k]=fams[k]||{name:'',sized:false};const sz=(it.vars||[]).length>1;
@@ -9327,7 +9328,7 @@ function _pdpBot(){const el=document.getElementById('pdp-bot');if(!el)return;
     +(lim?'<span style="width:100%;height:0;"></span><span class="pdp-bot-h" style="width:auto;padding:5px 4px 0 0;color:var(--amber);">LIMITS</span>'+lim:'')+'</div>';}
 function pdpRender(){_pdpBot();const side=document.getElementById('pdp-side'),grid=document.getElementById('pdp-grid');if(!side||!grid||!_pdpMenu)return;
   const q=((document.getElementById('pdp-search')||{}).value||'').trim().toLowerCase();
-  const offIn=sec=>sec.items.filter(i=>!i.combo&&_pdpState(_pdpRows(i.name)).n).length;
+  const offIn=sec=>_pdpOld()?0:sec.items.filter(i=>!i.combo&&_pdpState(_pdpRows(i.name)).n).length;
   const bySec={};_pdpMenu.forEach(s=>bySec[s.name]=s);
   const btn=(k,l,n)=>'<button class="pdp-nav'+(k===_pdpSec&&!q?' on':'')+'" data-sec="'+_mEsc(k)+'" onclick="pdpSec(this.dataset.sec)">'+_mEsc(l)+(n?'<span class="pdp-n">'+n+'</span>':'')+'</button>';
   side.innerHTML=_PDP_NAV.filter(([k])=>bySec[k]).map(([k,l])=>btn(k,l,offIn(bySec[k]))).join('')
@@ -9338,7 +9339,7 @@ function pdpRender(){_pdpBot();const side=document.getElementById('pdp-side'),gr
   if(!items.length){grid.innerHTML='<div class="pdp-msg">'+(q?'No match.':'Nothing in this section.')+'</div>';return;}
   grid.innerHTML=items.map(i=>{let tag='',cls='';
     if(i.combo)tag='<b class="pdp-tg pack">PACK</b>';
-    else if(_poIdx){const st=_pdpState(_pdpRows(i.name));if(st.all){tag='<b class="pdp-tg off">OFF</b>';cls=' off';}else if(st.n)tag='<b class="pdp-tg part">'+st.n+' off</b>';}
+    else if(!_pdpOld()){const st=_pdpState(_pdpRows(i.name));if(st.all){tag='<b class="pdp-tg off">OFF</b>';cls=' off';}else if(st.n)tag='<b class="pdp-tg part">'+st.n+' off</b>';}
     return '<div class="pdp-t'+cls+'" data-id="'+i.id+'" onclick="pdpTap(this.dataset.id)"><div class="pdp-im"'+(i.img?' style="background-image:url(\''+i.img+'\')"':'')+'></div><div class="pdp-nm">'+_mEsc(i.name)+'</div>'+tag+'</div>';}).join('');}
 function pdpSec(k){_pdpSec=k;const s=document.getElementById('pdp-search');if(s)s.value='';pdpRender();}
 function _pdpFind(id){for(const s of (_pdpMenu||[]))for(const i of s.items)if(i.id===id)return i;return null;}
@@ -9361,7 +9362,7 @@ function pdpTap(id){const it=_pdpFind(id);if(!it)return;
 function pdpTapName(n){_pdpCur=n;_pdpPopKind={name:n};_pdpPopShow('<h2>'+_mEsc(n)+'</h2>'+_pdpPopBody(n));}
 function _pdpPopBody(name){const rows=_pdpRows(name),st=_pdpState(rows),kw=_pdpKwRows(name);
   let h='<div style="height:8px"></div>';
-  if(!rows.length)return h+'<div class="pdp-sub" style="color:var(--amber);">Not found. Tap Refresh.</div>'+_pdpModsHtml(name);
+  if(!rows.length)return h+'<div class="pdp-sub" style="color:var(--amber);">Not found</div>'+_pdpModsHtml(name);
   const what=[...new Set(rows.map(r=>r.label))].join(' · ');
   if(st.all)h+='<button class="pdp-big grn" onclick="pdpAll(\'on\')">Switch ON all '+_mEsc(name)+'<small>'+_mEsc(what)+'</small></button>';
   else h+='<button class="pdp-big red" onclick="pdpAll(\'off\')">Switch off '+(rows.length>1?'ALL ':'')+_mEsc(name)+(rows.length>1?'<small>'+_mEsc(what)+'</small>':'')+'</button>'
@@ -9521,7 +9522,7 @@ function restartDashboard(){
 }
 function _showRestartOverlay(){let o=document.getElementById('restart-ov');if(!o){o=document.createElement('div');o.id='restart-ov';o.style.cssText='position:fixed;inset:0;z-index:700;background:rgba(5,7,10,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;text-align:center;padding:24px;';document.body.appendChild(o);}o.innerHTML='<div style="width:44px;height:44px;border:4px solid rgba(255,255,255,.2);border-top-color:#f0a93a;border-radius:50%;animation:spin 1s linear infinite;"></div><div style="font-size:var(--fs-lg);font-weight:700;">Restarting the dashboard…</div>';o.style.display='flex';}
 function _pollBackUp(){fetch('/api/data',{cache:'no-store'}).then(r=>{if(r.ok)location.reload();else throw 0;}).catch(()=>setTimeout(_pollBackUp,2000));}
-function enableProduct(id,el){if(el){el.disabled=true;el.textContent='Turning on…';}fetch('/api/product_enable',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}).then(r=>r.json()).then(d=>{if(el){if(d.ok){el.textContent='✓ On';if(d.warn&&typeof _toast==='function')_toast('⚠ '+d.warn);const row=el.closest('.prodoff-row');if(row)row.style.opacity='.45';}else{el.disabled=false;el.textContent='Try again';if(el)el.title=d.error||'';if(d.error&&typeof _toast==='function')_toast('Square: '+d.error);}}setTimeout(checkProductsOff,1500);}).catch(()=>{if(el){el.disabled=false;el.textContent='Try again';}});}
+function enableProduct(id,el){if(el){el.disabled=true;el.textContent='Turning on…';}fetch('/api/product_enable',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}).then(r=>r.json()).then(d=>{if(el){if(d.ok){el.textContent='✓ On';if(d.warn&&typeof _toast==='function')_toast('⚠ '+d.warn);const row=el.closest('.prodoff-row');if(row)row.style.opacity='.45';}else{el.disabled=false;el.textContent='Try again';if(el)el.title=d.error||'';if(d.error&&typeof _toast==='function')_toast('Could not turn on. Try again.');}}setTimeout(checkProductsOff,1500);}).catch(()=>{if(el){el.disabled=false;el.textContent='Try again';}});}
 function checkStockPrompt(){
   if(appData.stock_prompt_enabled===false)return;   // turned off in settings
   const ls=document.getElementById('lock-screen');if(ls&&!ls.classList.contains('hidden'))return;   // not on lock screen
@@ -9631,7 +9632,7 @@ function _rtPrint(){
     if(btn)btn.disabled=false;
     if(d.ok&&d.printed){_toast('✓ '+_rtQty+' recipe tag'+(_rtQty>1?'s':'')+' printed');closeModal('recipetag-modal');}
     else{if(st){st.textContent='Print failed. Check the printer and try again.';st.style.color='var(--red)';}}
-  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 function printRecipeTag(id){const r=(appData.recipes||[]).find(x=>x.id===id);if(!r)return;openDryGoods(r.name||'',r.category||'DRY GOODS');}
 function _fillRecipeCats(){const dl=document.getElementById('recipe-cat-list');if(!dl)return;const cats=[];(appData.recipes||[]).forEach(r=>{if(r.category&&!cats.includes(r.category))cats.push(r.category);});dl.innerHTML=cats.map(c=>'<option value="'+c.replace(/"/g,'')+'">').join('');}
@@ -10054,7 +10055,7 @@ function _kdCard(o,cfg){
 function _kdFit(){const g=document.getElementById('orders-grid'),c=g&&g.querySelector('.kd');if(!c||!c.offsetWidth)return;g.style.setProperty('--k',Math.max(.5,Math.min(.62,c.offsetWidth/640)).toFixed(3)+'px');g.classList.toggle('tight',window.innerWidth>1180&&g.clientHeight<700);}
 window.addEventListener('resize',_kdFit);
 function caterDone(id,done,btn){if(btn){btn.disabled=true;btn.textContent='…';}
-  fetch('/api/cater_done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,done:done})}).then(r=>r.json()).then(d=>{pollOrders();if(typeof _toast==='function')_toast(d.ok?(done?'Marked completed':'Back to open'):(d.error||'Could not save'));}).catch(()=>{if(btn){btn.disabled=false;btn.textContent=done?'Done':'Undo';}});}
+  fetch('/api/cater_done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,done:done})}).then(r=>r.json()).then(d=>{pollOrders();if(typeof _toast==='function')_toast(d.ok?(done?'Marked completed':'Back to open'):'Could not save');}).catch(()=>{if(btn){btn.disabled=false;btn.textContent=done?'Done':'Undo';}});}
 function renderOrdersPage(){
   const grid=document.getElementById('orders-grid'),empty=document.getElementById('orders-empty'),cnt=document.getElementById('orders-count');if(!grid)return;
   const cids=new Set((_ordersData.cater||[]).map(o=>o.id));
@@ -10108,7 +10109,7 @@ function _cpCombos(id){const me=_cpSel.ex,cs=_ordersData.cater||[],ids=new Set(c
 function _cpCombine(){const me=_cpSel.ex,rows=_cpCombos(me.id),w=o=>(o.ftype==='DELIVERY'?'Delivery ':'Pickup ')+(o.due?_cpWhen(o.due):'');
   document.getElementById('cpick-title').textContent='Combine with '+(me.cust||me.name||'');
   document.getElementById('cpick-body').innerHTML='<div style="max-height:64vh;overflow-y:auto;">'+(rows.length?rows.map(r=>'<div class="cp-row" onclick="_cpJoin(\''+r.id+'\')"><div class="l"><div class="n">'+_mEsc(r.cust||r.name||'')+(r.same?' <span class="ord-tag sched">SAME CUSTOMER</span>':'')+'</div><div class="i">'+_mEsc(w(r))+' · '+_mEsc(_ordJoin(r.items).map(x=>x.q+'× '+x.n).join(', '))+'</div></div><div class="r">$'+(r.total||0).toFixed(2)+'<br><span class="oc-paid '+(r.paid!==false?'ok">PAID':'no">NOT PAID')+'</span></div></div>').join(''):'<div style="padding:20px;color:var(--muted);">No other orders</div>')+'</div><div style="margin-top:14px;"><button class="btn" onclick="openCaterEdit(\''+me.id+'\')">Back</button></div>';}
-function _cpPost(url,body,ok){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(!d.ok){_toast(d.error||'Could not save');return false;}closeModal('cpick-modal');pollOrders();_toast(ok);return true;}).catch(()=>{_toast('Could not save');return false;});}
+function _cpPost(url,body,ok){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{if(!d.ok){_toast('Could not save');return false;}closeModal('cpick-modal');pollOrders();_toast(ok);return true;}).catch(()=>{_toast('Could not save');return false;});}
 function _cpJoin(id){const me=_cpSel.ex,r=_cpCombos(me.id).find(o=>o.id===id);if(!r)return;
   _askConfirm('Combine these orders?',(me.cust||me.name||'')+' $'+(me.total||0).toFixed(2)+' + '+(r.cust||r.name||'')+' $'+(r.total||0).toFixed(2)+(me.due?'. '+(me.ftype==='DELIVERY'?'Delivery ':'Pickup ')+_cpWhen(me.due):''),()=>_cpPost('/api/cater_link',{main:me.id,child:id},'Orders combined'),'Combine',false);}
 function _cpSplit(id){_askConfirm('Separate this order?','',()=>_cpPost('/api/cater_link',{split:id},'Order separated'),'Separate',false);}
@@ -10146,7 +10147,7 @@ function _cpSave(btn){if(!_cpSel)return;const g=id=>(document.getElementById(id)
   let bad=false;[['name','cpf-name-l'],['phone','cpf-phone-l'],['date','cpf-date-l'],['time','cpf-time-l']].slice(0,_cpSel.onl&&!_cpSel.ex.due&&!body.date&&!body.time?1:4).filter(x=>!(_cpSel.onl&&x[0]==='phone')).forEach(([k,l])=>{const e=document.getElementById(l);const m=!body[k];if(e)e.classList.toggle('miss',m);if(m)bad=true;});
   if(bad)return;btn.disabled=true;btn.textContent='Saving…';
   fetch(_cpSel.onl?'/api/cater_edit':'/api/cater_mark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{
-    if(!d.ok){btn.disabled=false;btn.textContent='Save';if(typeof _toast==='function')_toast(d.error||'Could not save');return;}
+    if(!d.ok){btn.disabled=false;btn.textContent='Save';if(typeof _toast==='function')_toast('Could not save');return;}
     closeModal('cpick-modal');setOrdView('cater');pollOrders();if(typeof _toast==='function')_toast('Catering order saved');}).catch(()=>{btn.disabled=false;btn.textContent='Save';});}
 function _cpUnmark(){if(!_cpSel)return;const id=_cpSel.id;_askConfirm('Remove this from catering?','',function(){
   fetch('/api/cater_unmark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(()=>{closeModal('cpick-modal');pollOrders();});},'Remove');}
@@ -10272,7 +10273,7 @@ function _doPrintLabels(){
       },1400);
     }
     else{if(st){st.textContent='Print failed. Check the printer and try again.';st.style.color='var(--red)';}}
-  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 // ===== Just-prepped label prompt =====
 // Opens straight after a prep item is ticked. Use-by comes from that item's preset shelf life, counted
@@ -10349,7 +10350,7 @@ function _pl2Print(){
     if(btn)btn.disabled=false;
     if(d.ok&&d.printed){_toast('\u2713 '+_pl2Qty+' label'+(_pl2Qty>1?'s':'')+' printed');closeModal('preplbl-modal');}
     else{if(st){st.textContent='Print failed. Check the printer and try again.';st.style.color='var(--red)';}}
-  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 // ── DRY GOODS PACKAGING LABELS — its own section, saved for one-tap re-print ──
 let _dgQty=1,_dgStaff='',_dgBanner='DRY GOODS';
@@ -10410,7 +10411,7 @@ function _ctPrint(){
     if(btn)btn.disabled=false;
     if(d.ok&&d.printed){_toast('✓ '+(d.printed_count||_ctQty)+' catering label'+(_ctQty>1?'s':'')+' printed');if(st)st.textContent='';}
     else{if(st){st.textContent='Print failed. Check the printer and try again.';st.style.color='var(--red)';}}
-  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 function openSauceLabels(){
   const g=id=>document.getElementById(id);
@@ -10443,7 +10444,7 @@ function _slPrint(noName){
     if(btn)btn.disabled=false;
     if(d.ok&&d.printed){_toast('✓ '+(d.printed_count||_slQty)+' sauce label'+(_slQty>1?'s':'')+' printed');if(st)st.textContent='';}
     else{if(st){st.textContent='Print failed. Check the printer and try again.';st.style.color='var(--red)';}}
-  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(btn)btn.disabled=false;if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 function _dgManualStaff(){ requirePin('Manager PIN','Print a dry-goods label with no name',()=>{ _dgStaff=''; _dgPrintGo(); }, SETTINGS_ROLES); }
 function _dgStep(d){_dgQty=Math.max(1,Math.min(50,_dgQty+d));const q=document.getElementById('dg-qty');if(q)q.textContent=_dgQty;_dgPrev();}
@@ -10471,7 +10472,7 @@ function _dgPrintGo(save){
     if(btn)btn.disabled=false; if(b2)b2.disabled=false;
     if(d.ok&&d.printed){_toast('✓ '+_dgQty+' label'+(_dgQty>1?'s':'')+' printed'+(save?' & saved':''));if(st)st.textContent='';if(save)_dgLoadList();}
     else{if(st){st.textContent='Print failed. Check the printer and try again.';st.style.color='var(--red)';}}
-  }).catch(()=>{if(btn)btn.disabled=false;if(b2)b2.disabled=false;if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(btn)btn.disabled=false;if(b2)b2.disabled=false;if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 function _dgTixSize(t){const n=String(t).length,w=Math.max(...String(t).split(/\s+/).map(x=>x.length),1);   // long names shrink so the whole name fits, like the printed tag
   const z=n<=12?20:n<=20?17:n<=30?14:n<=42?12:10;return Math.min(z,Math.floor(150/w))+'px';}
@@ -10722,12 +10723,12 @@ function alarmSetTone(key,val){alarmSet(key,'sound_preset',val);const c=_acfg(ke
 function alarmPreviewTone(key){const c=_acfg(key);if(c.sound_preset&&_TONES[c.sound_preset]){try{_TONES[c.sound_preset].fn(c.volume);}catch(e){}}else _alarmSynth(key,c.volume);}
 function _openSettingsModal(){const cfg=appData.email_config||{};document.getElementById('cfg-email').value=cfg.smtp_user||'';document.getElementById('cfg-apppass').value='';document.getElementById('server-url-display').textContent=window.location.origin;var _su=document.getElementById('status-url-display');if(_su)_su.textContent=window.location.origin+'/status';const sq=appData.square_config||{};document.getElementById('sq-token').value='';document.getElementById('sq-token').placeholder=sq.has_access_token?'Saved - leave blank to keep':'Access token';document.getElementById('sq-location').value=sq.location_id||'';document.getElementById('sq-threshold').value=sq.busy_threshold||3;if(serverSettings&&serverSettings.cooked_temp)syncProbeSettingsUI(serverSettings);rfxLoad();loadCookLog();fillRotisserieSettings();editingStaff=null;setBtn('btn-add-staff','+ Add staff');renderStaffAdmin();fillCameraSettings();fillAiKey();gemHealthLoad();fillFeatures();fillGoogle();dialpadLoad();walkinLoad();tablesLoad();packevLoad();ovenLoad();intablesLoad();frontdoorLoad();displayLoad();kdsLoad();lpLoad();plLoad();renderCamsList();openModal('settings-modal');setupSettingsTabs();showSettingsTab('General');loadSalesFeed();if(!_salesFeedTimer)_salesFeedTimer=setInterval(loadSalesFeed,8000);renderDeployHealth();loadAppData().then(renderDeployHealth);}
 function saveSquareConfig(){const access_token=document.getElementById('sq-token').value.trim();const location_id=document.getElementById('sq-location').value.trim();const busy_threshold=parseInt(document.getElementById('sq-threshold').value)||3;appData.square_config={access_token,location_id,busy_threshold};const s=document.getElementById('square-status');saveAppData().then(()=>{s.textContent='Saved ✓';s.style.color='var(--green)';});}
-async function testSquare(){const access_token=document.getElementById('sq-token').value.trim();const location_id=document.getElementById('sq-location').value.trim();const busy_threshold=parseInt(document.getElementById('sq-threshold').value)||3;appData.square_config={access_token,location_id,busy_threshold};const s=document.getElementById('square-status');s.textContent='Testing...';s.style.color='var(--muted)';await saveAppData();try{const r=await fetch('/api/test_square',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(d.ok){s.textContent='✓ Connected — '+d.count+' sale'+(d.count==1?'':'s')+' in last 30 min';s.style.color='var(--green)';}else{s.textContent='Error: '+d.error;s.style.color='var(--red)';}}catch(e){s.textContent='Could not reach the server.';s.style.color='var(--red)';}}
+async function testSquare(){const access_token=document.getElementById('sq-token').value.trim();const location_id=document.getElementById('sq-location').value.trim();const busy_threshold=parseInt(document.getElementById('sq-threshold').value)||3;appData.square_config={access_token,location_id,busy_threshold};const s=document.getElementById('square-status');s.textContent='Testing...';s.style.color='var(--muted)';await saveAppData();try{const r=await fetch('/api/test_square',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json();if(d.ok){s.textContent='✓ Connected — '+d.count+' sale'+(d.count==1?'':'s')+' in last 30 min';s.style.color='var(--green)';}else{s.textContent='Error: '+d.error;s.style.color='var(--red)';}}catch(e){s.textContent='No connection. Try again.';s.style.color='var(--red)';}}
 function fillGoogle(){const p=document.getElementById('google-conn-pill');if(p){const on=!!appData.google_connected;p.textContent=on?'● connected':'○ not connected';p.style.color=on?'var(--green)':'var(--muted)';}['g-cid','g-csec','g-rtok'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});const s=document.getElementById('google-status');if(s)s.textContent='';}
 function saveGoogleConfig(){const body={};const cid=document.getElementById('g-cid').value.trim();const csec=document.getElementById('g-csec').value.trim();const rtok=document.getElementById('g-rtok').value.trim();if(cid)body.client_id=cid;if(csec)body.client_secret=csec;if(rtok)body.refresh_token=rtok;const s=document.getElementById('google-status');s.textContent='Saving…';s.style.color='var(--muted)';fetch('/api/google_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{s.textContent=d.configured?'Saved ✓':'Saved, but still missing a field.';s.style.color=d.configured?'var(--green)':'var(--amber)';loadAppData().then(fillGoogle);}).catch(()=>{s.textContent='Could not save.';s.style.color='var(--red)';});}
-function testGoogle(){const s=document.getElementById('google-status');s.textContent='Testing Gmail + Drive…';s.style.color='var(--muted)';fetch('/api/google_test').then(r=>r.json()).then(d=>{if(d.ok){s.innerHTML='✓ '+(d.detail||'Connected');s.style.color='var(--green)';}else{s.textContent='✗ '+(d.error||'failed');s.style.color='var(--red)';}}).catch(()=>{s.textContent='Could not reach the server.';s.style.color='var(--red)';});}
+function testGoogle(){const s=document.getElementById('google-status');s.textContent='Testing Gmail + Drive…';s.style.color='var(--muted)';fetch('/api/google_test').then(r=>r.json()).then(d=>{if(d.ok){s.innerHTML='✓ '+(d.detail||'Connected');s.style.color='var(--green)';}else{s.textContent='✗ '+(d.error||'failed');s.style.color='var(--red)';}}).catch(()=>{s.textContent='No connection. Try again.';s.style.color='var(--red)';});}
 async function saveEmailConfig(){const email=document.getElementById('cfg-email').value.trim();const pass=document.getElementById('cfg-apppass').value.trim();const status=document.getElementById('email-status');if(!email||!pass){status.textContent='Enter email and password.';status.style.color='var(--red)';return;}appData.email_config={smtp_host:'smtp.gmail.com',smtp_port:587,smtp_user:email,smtp_pass:pass.replace(/\s/g,''),from_addr:email};await saveAppData();status.textContent='Saved ✓';status.style.color='var(--green)';}
-async function testEmail(){const status=document.getElementById('email-status');status.textContent='Sending...';status.style.color='var(--muted)';try{const r=await fetch('/api/test_email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:(appData.email_config||{}).smtp_user||''})});const d=await r.json();status.textContent=d.ok?'Sent ✓':'Could not send the test email.';status.style.color=d.ok?'var(--green)':'var(--red)';}catch(e){status.textContent='Could not reach the server.';status.style.color='var(--red)';}}
+async function testEmail(){const status=document.getElementById('email-status');status.textContent='Sending...';status.style.color='var(--muted)';try{const r=await fetch('/api/test_email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:(appData.email_config||{}).smtp_user||''})});const d=await r.json();status.textContent=d.ok?'Sent ✓':'Could not send the test email.';status.style.color=d.ok?'var(--green)':'var(--red)';}catch(e){status.textContent='No connection. Try again.';status.style.color='var(--red)';}}
 // Self-healing: collapse duplicate staff (same name). Keeps ONE row per person, preferring the most
 // recent non-blank PIN — which cleans up the legacy double-ups the old edit bug left behind (it pushed a
 // new row with the changed PIN instead of updating the old one → two rows, same name, different PINs).
@@ -11093,7 +11094,7 @@ function tcAuditRun(days){
   fetch('/api/timecard_audit?days='+days).then(r=>r.json()).then(d=>{
     if(!d.ok){box.innerHTML='<div style="color:var(--red);font-size:var(--fs-sm);padding:8px 2px;">Could not run the check.</div>';return;}
     appData.timecard_audit=d; tcAuditShow(d);
-  }).catch(()=>{box.innerHTML='<div style="color:var(--red);font-size:var(--fs-sm);padding:8px 2px;">Could not reach the server.</div>';});
+  }).catch(()=>{box.innerHTML='<div style="color:var(--red);font-size:var(--fs-sm);padding:8px 2px;">No connection. Try again.</div>';});
 }
 function tcAuditShow(d){
   const box=document.getElementById('tc-audit');if(!box)return;
@@ -11144,7 +11145,7 @@ function importSquareTeam(){
     _dedupeStaff();saveKeys(['staff']);renderTeamPage();
     const need=(appData.staff||[]).filter(s=>!(s.has_pin||s.pin)).length;
     if(st){st.innerHTML='Imported '+added+' new, updated '+updated+' &middot; '+(d.count||0)+' from Square. '+(need?('<b style="color:var(--amber);">'+need+' still need a PIN</b>'):'All have PINs ✓');st.style.color='var(--green)';}
-  }).catch(()=>{if(st){st.textContent='Could not reach the server.';st.style.color='var(--red)';}});
+  }).catch(()=>{if(st){st.textContent='No connection. Try again.';st.style.color='var(--red)';}});
 }
 function toggleOnShift(i){const L=_labour(),s=(appData.staff||[])[i];if(!s||!s.name)return;const k=L.on.indexOf(s.name);if(k>=0){L.on.splice(k,1);Object.keys(L.assign).forEach(st=>{if(L.assign[st]===s.name)delete L.assign[st];});}else L.on.push(s.name);appData.labour=L;saveKeys(['labour']);renderTeamPage();}
 function assignStation(i){
@@ -11276,8 +11277,8 @@ function clearNotes(){_askConfirm('Clear all shift notes?','',function(){appData
 
 // ── PROFIT REPORTS + COOK LOG ──
 function plLoad(){fetch('/api/pl_config').then(r=>r.json()).then(d=>{const g=id=>document.getElementById(id);if(!g('pl-daily-on'))return;g('pl-daily-on').checked=!!d.daily_enabled;g('pl-daily-time').value=d.daily_time||'23:30';g('pl-weekly-on').checked=!!d.weekly_enabled;g('pl-weekly-day').value=d.weekly_day||'mon';g('pl-weekly-time').value=d.weekly_time||'07:00';g('pl-monthly-on').checked=!!d.monthly_enabled;g('pl-monthly-time').value=d.monthly_time||'07:00';g('pl-to').value=d.to||'';const s=g('pl-status');if(d.last_note){s.textContent=d.last_note;s.style.color='var(--muted)';}}).catch(()=>{});}
-function plSave(){const g=id=>document.getElementById(id),s=g('pl-status');const body={daily_enabled:g('pl-daily-on').checked,daily_time:g('pl-daily-time').value.trim()||'23:30',weekly_enabled:g('pl-weekly-on').checked,weekly_day:g('pl-weekly-day').value,weekly_time:g('pl-weekly-time').value.trim()||'07:00',monthly_enabled:g('pl-monthly-on').checked,monthly_time:g('pl-monthly-time').value.trim()||'07:00',to:g('pl-to').value.trim()};s.textContent='Saving…';s.style.color='var(--muted)';fetch('/api/pl_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{s.textContent=d.ok?'Saved ✓':'Failed';s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='Could not reach the server.';s.style.color='var(--red)';});}
-function plSend(kind){const g=id=>document.getElementById(id),s=g('pl-status');s.textContent='Sending the '+kind+' profit report…';s.style.color='var(--muted)';fetch('/api/pl_send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,to:g('pl-to').value.trim()})}).then(r=>r.json()).then(d=>{s.textContent=d.ok?('Sent ✓ to '+d.to+(d.summary?' — '+d.summary:'')):('Error: '+(d.error||'unknown'));s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='Could not reach the server.';s.style.color='var(--red)';});}
+function plSave(){const g=id=>document.getElementById(id),s=g('pl-status');const body={daily_enabled:g('pl-daily-on').checked,daily_time:g('pl-daily-time').value.trim()||'23:30',weekly_enabled:g('pl-weekly-on').checked,weekly_day:g('pl-weekly-day').value,weekly_time:g('pl-weekly-time').value.trim()||'07:00',monthly_enabled:g('pl-monthly-on').checked,monthly_time:g('pl-monthly-time').value.trim()||'07:00',to:g('pl-to').value.trim()};s.textContent='Saving…';s.style.color='var(--muted)';fetch('/api/pl_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).then(d=>{s.textContent=d.ok?'Saved ✓':'Failed';s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='No connection. Try again.';s.style.color='var(--red)';});}
+function plSend(kind){const g=id=>document.getElementById(id),s=g('pl-status');s.textContent='Sending the '+kind+' profit report…';s.style.color='var(--muted)';fetch('/api/pl_send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,to:g('pl-to').value.trim()})}).then(r=>r.json()).then(d=>{s.textContent=d.ok?('Sent ✓ to '+d.to+(d.summary?' — '+d.summary:'')):('Error: '+(d.error||'unknown'));s.style.color=d.ok?'var(--green)':'var(--red)';}).catch(()=>{s.textContent='No connection. Try again.';s.style.color='var(--red)';});}
 function plPreview(kind){window.open('/api/pl_send?kind='+encodeURIComponent(kind)+'&preview=1','_blank');}
 let _salesFeedTimer=null;
 function loadSalesFeed(){
