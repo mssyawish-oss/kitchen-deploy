@@ -2760,16 +2760,33 @@ def _status_ready_at(o,created):
         for k,v in list(_STATUS_READY_AT.items()):
             if now-v>36*3600: _STATUS_READY_AT.pop(k,None)
     return best
+def _status_sched(o):
+    return any(((fu.get("pickup_details") or {}).get("schedule_type") or (fu.get("delivery_details") or {}).get("schedule_type"))=="SCHEDULED"
+               for fu in (o.get("fulfillments") or []))
+def _status_is_cater(o,src,cdone,cv):
+    # Catering orders (made on the dash, catering items, or handled in the catering list) stay off the
+    # customer board. The dash's own catering orders are never bumped in Square, so they used to sit
+    # on IN PROGRESS for days (Lee C / Karmen C, 15-22 Dec).
+    if src.lower()=="kitchen dashboard" or o.get("id") in cdone: return True
+    for li in o.get("line_items") or []:
+        if "CATER" in ((li.get("name") or "")+" "+(li.get("variation_name") or "")).upper(): return True
+        if li.get("catalog_object_id") in cv: return True
+    return False
 def _order_status_payload():
     cfg=_status_cfg(); nows=time.time()
+    _cdone=set((db.get("cater_done") or {}).keys())|set((db.get("cater_links") or {}).keys())|{l.get("main") for l in (db.get("cater_links") or {}).values() if isinstance(l,dict)}
+    try: _cv=_cater_var_ids()
+    except Exception: _cv=set()
     inprog=[]; ready=[]
     for o in (_KDS_RAW.get("orders") or []):
         oid=o.get("id")
         if not oid or not o.get("fulfillments"): continue
         src=((o.get("source") or {}).get("name") or "").strip()
         if src.lower() in cfg["hide"]: continue
+        if _status_is_cater(o,src,_cdone,_cv): continue   # Marcel 22 Dec: catering never goes on the customer board
         created=_parse_dt(o.get("created_at"))
         if not created: continue
+        if (nows-created.timestamp())>12*3600 and not _status_sched(o): continue   # a non-scheduled order still open after 12h is stuck, not cooking
         # SCHEDULED pre-orders only appear once they're near their pickup time — a same-day later order
         # (or tomorrow's) shouldn't clutter the board hours early. Show only within `sched_lead_min`
         # (default 30) minutes before the scheduled pickup/deliver time.
