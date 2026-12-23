@@ -12383,6 +12383,19 @@ CATER_LABELS=[
  {"id":"d_lemon","group":"Dressings","name":"LEMON & OLIVE OIL","kind":"DRESSING","forwhat":"Greek Salad","diet":"VEGAN · GLUTEN FREE","contains":"MUSTARD","size":"62"},
  {"id":"d_honeymus","group":"Dressings","name":"HONEY MUSTARD","kind":"DRESSING","forwhat":"Pumpkin & Beetroot · Broccoli & Greens","diet":"GLUTEN FREE · DAIRY FREE","contains":"MUSTARD","size":"62"},
  {"id":"d_yoghurt","group":"Dressings","name":"HONEY YOGHURT","kind":"DRESSING","forwhat":"Ancient Grains Salad","diet":"VEGETARIAN · GLUTEN FREE","contains":"DAIRY","size":"62"},
+ # Christmas reheat + serving labels (Marcel 23 Dec 2026): fixed artwork, 62 mm wide, black & white. Files in static/xmas_labels/.
+ {"id":"x_reheat_mac","group":"Christmas - reheat","name":"MAC & CHEESE","png":"xmas_labels/reheat_mac.png","size":"62"},
+ {"id":"x_reheat_scallop","group":"Christmas - reheat","name":"SCALLOPED POTATOES","png":"xmas_labels/reheat_scallop.png","size":"62"},
+ {"id":"x_reheat_roastveg","group":"Christmas - reheat","name":"ROAST POTATOES & PUMPKIN","png":"xmas_labels/reheat_roastveg.png","size":"62"},
+ {"id":"x_reheat_chicken","group":"Christmas - reheat","name":"ROAST CHICKEN","png":"xmas_labels/reheat_chicken.png","size":"62"},
+ {"id":"x_reheat_turkey","group":"Christmas - reheat","name":"ROAST TURKEY","png":"xmas_labels/reheat_turkey.png","size":"62"},
+ {"id":"x_reheat_gravy","group":"Christmas - reheat","name":"GRAVY","png":"xmas_labels/reheat_gravy.png","size":"62"},
+ {"id":"x_serve_greek","group":"Christmas - serving","name":"GREEK SALAD","png":"xmas_labels/serve_greek.png","size":"62"},
+ {"id":"x_serve_broccoli","group":"Christmas - serving","name":"BROCCOLI & GREENS","png":"xmas_labels/serve_broccoli.png","size":"62"},
+ {"id":"x_serve_pumpkin","group":"Christmas - serving","name":"PUMPKIN & BEETROOT","png":"xmas_labels/serve_pumpkin.png","size":"62"},
+ {"id":"x_serve_grains","group":"Christmas - serving","name":"ANCIENT GRAINS SALAD","png":"xmas_labels/serve_grains.png","size":"62"},
+ {"id":"x_serve_chickavo","group":"Christmas - serving","name":"CHICKEN AVOCADO SALAD","png":"xmas_labels/serve_chickavo.png","size":"62"},
+ {"id":"x_serve_slaw","group":"Christmas - serving","name":"SLAW","png":"xmas_labels/serve_slaw.png","size":"62"},
 ]
 def _cater_items():
     x=db.get("cater_labels")
@@ -12390,6 +12403,8 @@ def _cater_items():
 def _render_cater_png(it,size="100"):
     """Catering label artwork (landscape for 100 mm, square for 62 mm). Black on white for the Brother."""
     from PIL import Image,ImageDraw,ImageFont
+    if it.get("png"):   # fixed artwork (Christmas labels): print the file as is, whatever size button is on
+        return Image.open(os.path.join(BASE_DIR,"static",it["png"])).convert("L")
     DPMM=300/25.4; TAPE=732
     fdir="C:\\Windows\\Fonts"
     def bahn(sz,style="Bold Condensed"):
@@ -12497,7 +12512,7 @@ def api_cater_label_print():
     except (TypeError,ValueError): qty=1
     try:
         img=_render_cater_png(it,size)
-        if size=="100": img=img.rotate(90,expand=True)    # the tape is 62 mm wide: a 100 mm label runs along it
+        if size=="100" and not it.get("png"): img=img.rotate(90,expand=True)    # the tape is 62 mm wide: a 100 mm label runs along it
     except Exception as e: return jsonify({"ok":False,"error":"render: %s"%e})
     printed=0; note=""
     for _ in range(qty):
