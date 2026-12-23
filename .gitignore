@@ -18,3 +18,8 @@ kds_bumped.json
 who_tokens.json
 who_tokens.json.tmp
 reports/
+
+# Day run sheets pulled from Square hold customer names/phones - never synced (same rule as kitchen_data.json)
+CHRISTMAS_EVE_ORDERS.md
+*_ORDERS.md
+__pycache__/
