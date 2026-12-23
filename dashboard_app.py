@@ -903,6 +903,18 @@ def send_email(to,subject,body,cc=None):
 # ── SQUARE POS — poll recent payments to gauge how busy we are ──
 SQUARE_BASE="https://connect.squareup.com"        # sandbox: https://connect.squareupsandbox.com
 SQUARE_VERSION="2026-01-22"
+# 24 Dec 2026: the Christmas pre-orders live on a SECOND Square location ("Bruno's Christmas"). The order sweeps below
+# read the shop's location plus these, so those orders reach the Orders page, the kitchen board, alarms and tickets.
+# db["square_config"]["extra_location_ids"] (a list) overrides this default; [] turns it off.
+SQUARE_EXTRA_LOCS=["LW86VVSJNCGYQ"]
+def _sq_locs(cfg):
+    """The shop's Square location plus any extra locations the dashboard follows (deduped, shop first)."""
+    loc=(cfg.get("location_id") or "").strip(); out=[loc] if loc else []
+    ex=cfg.get("extra_location_ids"); ex=SQUARE_EXTRA_LOCS if ex is None else ex
+    for x in (ex if isinstance(ex,(list,tuple)) else []):
+        x=str(x or "").strip()
+        if x and x not in out: out.append(x)
+    return out
 square_status={"sales_last_30min":0,"busy":False,"error":"","configured":False}
 
 def query_square_recent(cfg,minutes=30):
@@ -1924,7 +1936,7 @@ def query_square_sales(cfg,minutes=40,states=("OPEN","COMPLETED")):
     bm=_rot_map()
     fm=_fried_map();out=[];allo=[];cursor=None
     for _pg in range(8):   # paginate so a full-day catch-up isn't truncated
-        q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":list(states)}},"sort":{"sort_field":"CREATED_AT","sort_order":"ASC"}},"limit":500}
+        q={"location_ids":_sq_locs(cfg),"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":list(states)}},"sort":{"sort_field":"CREATED_AT","sort_order":"ASC"}},"limit":500}
         if cursor: q["cursor"]=cursor
         req=urllib.request.Request(SQUARE_BASE+"/v2/orders/search",data=json.dumps(q).encode(),headers={"Authorization":"Bearer "+token,"Square-Version":SQUARE_VERSION,"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=12,context=SSL_CTX) as r: data=json.loads(r.read().decode())
@@ -1981,7 +1993,7 @@ def _kds_fetch(cfg):
     def _search(states,begin,maxpg):
         res=[]; cursor=None
         for _pg in range(maxpg):
-            q={"location_ids":[loc],"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":states}},"sort":{"sort_field":"CREATED_AT","sort_order":"ASC"}},"limit":500}
+            q={"location_ids":_sq_locs(cfg),"query":{"filter":{"date_time_filter":{"created_at":{"start_at":begin}},"state_filter":{"states":states}},"sort":{"sort_field":"CREATED_AT","sort_order":"ASC"}},"limit":500}
             if cursor: q["cursor"]=cursor
             req=urllib.request.Request(SQUARE_BASE+"/v2/orders/search",data=json.dumps(q).encode(),headers={"Authorization":"Bearer "+token,"Square-Version":SQUARE_VERSION,"Content-Type":"application/json"})
             with urllib.request.urlopen(req,timeout=12,context=SSL_CTX) as r: data=json.loads(r.read().decode())
@@ -2021,6 +2033,8 @@ def _kds_fetch(cfg):
             note=(li.get("note") or "").strip()
             if note: it["note"]=note
             items.append(it)
+        xloc=bool(o.get("location_id") and o.get("location_id")!=loc)   # on the Christmas (extra) location
+        if xloc: cater=True                                               # every one of those is a pre-order: Orders page card + alarms
         ff=[(fu.get("state") or "").upper() for fu in (o.get("fulfillments") or [])]
         fulfilled=bool(ff) and all(s in ("PREPARED","COMPLETED","CANCELED","CANCELLED","FAILED") for s in ff)
         sched=False; due=None; rname=""; phone=""; ftype=""
@@ -2042,7 +2056,7 @@ def _kds_fetch(cfg):
                     "created":o.get("created_at"),"fulfilled":fulfilled,
                     "picked":(bool(ff) and all(s=="COMPLETED" for s in ff)),   # courier/customer has collected it
                     "birds":round(birds,2),"cater":cater,"paid":paid,"due_amt":due_amt,"ftype":ftype,
-                    "cust":rname,"phone":phone})
+                    "cust":rname,"phone":phone,"xloc":xloc})
         if o.get("_ed"): out[-1].update(o["_ed"])
     return out
 # ── EDITED + COMBINED CATERING ORDERS (Marcel 13 Dec 2026) ─────────────────────────────────────────────
@@ -2155,7 +2169,7 @@ def _cater_manual_refresh(cfg,force=False):
         ids=list(man.keys())
         for i in range(0,len(ids),100):
             try:
-                req=urllib.request.Request(SQUARE_BASE+"/v2/orders/batch-retrieve",data=json.dumps({"location_id":loc,"order_ids":ids[i:i+100]}).encode(),headers=hdr)
+                req=urllib.request.Request(SQUARE_BASE+"/v2/orders/batch-retrieve",data=json.dumps({"order_ids":ids[i:i+100]}).encode(),headers=hdr)
                 with urllib.request.urlopen(req,timeout=12,context=SSL_CTX) as r:
                     for o in (json.loads(r.read().decode()).get("orders") or []): raw[o.get("id")]=o
             except Exception as e: print("cater_manual:",str(e)[:120])
@@ -2370,6 +2384,7 @@ def _orders_refresh(cfg):
                 a=dict(m); a["reason"]="Catering order"; a["cater_alert"]=True; alerts.append(a); alert_ids.add(m["id"])
         for b in cater_list:                               # 8:30pm the night before (Marcel 3 Dec 2026)
             k=b["id"]+"|eve"
+            if b.get("xloc"): continue                      # Christmas-location pre-orders: 100+ booked for one day; no night-before popup each
             if k in cseen or b["id"] in alert_ids or b["id"] in cdone: continue
             eve=_cater_eve_at(b); du=_parse_dt(b.get("due"))
             if not eve or not du or now<eve: continue
