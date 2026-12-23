@@ -357,15 +357,18 @@ def _record_pull(pid,name,pull_temp,peak_temp,cook_start,cycle_start,counted=Tru
     total_mins=round((now-cycle_start)/60) if cycle_start else None   # from "row went on" to pulled
     hot_mins=round((now-cook_start)/60) if cook_start else None       # from reaching Almost-ready to pulled
     bpr=_rot_cfg().get("bpr",4) or 4
+    cold=_oven_cold()
+    if cold: counted=False                                  # oven off: the probe was not in the rotisserie
     entry={"ts":int(now*1000),"probe":pid,"name":name,
            "pull_temp":round(pull_temp,1) if pull_temp is not None else None,
            "peak_temp":round(peak_temp,1) if peak_temp is not None else None,
            "total_mins":total_mins,"hot_mins":hot_mins,"birds":bpr if counted else 0,"counted":bool(counted),"oven_avg":_oven_avg(cycle_start)}
+    if cold: entry["oven_off"]=True
     try:
         with data_lock:
             log=db.setdefault("pull_log",[]); log.append(entry); db["pull_log"]=log[-300:]; save_data(db)
         _archive("pulls",[entry])
-        _batch_auto_start(entry.get("pull_temp"))   # a pull IS a batch landing on the bench
+        if not cold: _batch_auto_start(entry.get("pull_temp"))   # a pull IS a batch landing on the bench
     except Exception as e: print(f"record_pull:{e}")
 
 def record_cook(pid,name,temp,cook_mins):
@@ -633,6 +636,15 @@ def _oven_c():
     c=OVEN_T.get("c")
     if c is None or (time.time()-(OVEN_T.get("seen") or 0))>300: return None
     return c if c>float(settings.get("cooked_temp",82))+10 else None
+def _oven_cold():
+    """True when the rotisserie's own oven probe is fresh and reads room temperature (oven off). A probe that 'cooks'
+    and drops then was in something else (23 Dec 2026, 8:44-8:49pm: three probes tested on a turkey in another oven,
+    oven at 22°C, credited 12 chickens that did not exist). Real rows: the oven was never below 57°C (641 pulls)."""
+    c=OVEN_T.get("c")
+    if c is None or (time.time()-(OVEN_T.get("seen") or 0))>300: return False
+    try: lim=float(settings.get("probe_oven_min",40.0))
+    except (TypeError,ValueError): lim=40.0
+    return lim>0 and c<lim
 def _oven_note(o):
     OVEN_T.update(o or {"c":None})
     if o and (not OVEN_HIST or o["seen"]-OVEN_HIST[-1][0]>=50):
@@ -1579,6 +1591,7 @@ def _probe_credit_stock(pid,name,temp,peak=None):
     # Adds one row (birds_per_row) of cooked chickens to available and logs it in the same credit trail
     # the camera uses, so the on-screen log shows exactly what happened.
     if _rot_mode()!="probe": return
+    if _oven_cold(): return                              # oven off: not a rotisserie row (see _oven_cold)
     bpr=_rot_cfg().get("bpr",4) or 4
     try: rot_put_on(1,batch=False)                       # +bpr birds to 'available' (also persists rot_live)
     # NO batch timer here: _record_pull fires on the same confirmed pull and already started one.
