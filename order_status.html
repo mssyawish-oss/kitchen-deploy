@@ -285,15 +285,16 @@ function _overflows(){return ['prog-list','ready-list'].some(id=>{const l=docume
 const IDLE_ANIM_SRC='/static/idle_anim.html';
 let _idleOn=false;
 // Christmas 2026 (Marcel 25 Dec): the red Merry Christmas clip replaces the idle animation until the end of 25 Dec.
-const XMAS_SRC='/static/xmas_2026.mp4', XMAS_UNTIL=new Date(2026,11,26,0,0,0).getTime();
+const XMAS_SRC_L='/static/xmas_2026.mp4', XMAS_SRC_P='/static/xmas_2026_portrait.mp4', XMAS_UNTIL=new Date(2026,11,26,0,0,0).getTime();
 let _idleXmas=false;
 function _xmasNow(){ return Date.now()<XMAS_UNTIL; }
+function _xmasSrc(){ return window.innerHeight>window.innerWidth ? XMAS_SRC_P : XMAS_SRC_L; }   // tall screen = portrait clip
 function _idleStart(){
   if(_idleOn)return; _idleOn=true; _idleXmas=_xmasNow();
   const fr=document.getElementById('idle-frame'), v=document.getElementById('idle-xmas');
   if(_idleXmas && v){
     if(fr){ fr.setAttribute('src','about:blank'); fr.style.display='none'; }
-    if(v.getAttribute('src')!==XMAS_SRC) v.setAttribute('src',XMAS_SRC);
+    const xs=_xmasSrc(); if(v.getAttribute('src')!==xs) v.setAttribute('src',xs);
     v.style.display='block'; const pr=v.play(); if(pr&&pr.catch) pr.catch(()=>{});
     return;
   }
@@ -306,7 +307,8 @@ function _idleStop(){
   if(fr) fr.setAttribute('src','about:blank');   // fully stop the animation while orders are showing
   if(v){ v.pause(); v.removeAttribute('src'); v.load(); v.style.display='none'; }
 }
-setInterval(()=>{ if(_idleOn && _idleXmas && !_xmasNow()){ _idleStop(); _idleStart(); } },60000);  // back to the normal animation after Christmas Day
+setInterval(()=>{ if(_idleOn && _idleXmas && !_xmasNow()){ _idleStop(); _idleStart(); } },60000);
+window.addEventListener('resize',()=>{ if(_idleOn && _idleXmas){ const v=document.getElementById('idle-xmas'); if(v && v.getAttribute('src')!==_xmasSrc()){ _idleStop(); _idleStart(); } } });  // back to the normal animation after Christmas Day
 function render(){
   const b=document.querySelector('.board');b.classList.remove('d1','d2');b.classList.toggle('big',BIG);
   const empty=!DATA.in_progress.length && !DATA.ready.length;
