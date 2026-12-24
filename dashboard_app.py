@@ -906,7 +906,7 @@ SQUARE_VERSION="2026-01-22"
 # 24 Dec 2026: the Christmas pre-orders live on a SECOND Square location ("Bruno's Christmas"). The order sweeps below
 # read the shop's location plus these, so those orders reach the Orders page, the kitchen board, alarms and tickets.
 # db["square_config"]["extra_location_ids"] (a list) overrides this default; [] turns it off.
-SQUARE_EXTRA_LOCS=["LW86VVSJNCGYQ"]
+SQUARE_EXTRA_LOCS=[]   # 25 Dec 2026 (Marcel): Christmas orders off the dashboard; he works from the Square KDS and paper slips. Was ["LW86VVSJNCGYQ"]
 def _sq_locs(cfg):
     """The shop's Square location plus any extra locations the dashboard follows (deduped, shop first)."""
     loc=(cfg.get("location_id") or "").strip(); out=[loc] if loc else []
