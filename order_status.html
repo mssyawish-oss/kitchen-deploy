@@ -285,7 +285,7 @@ function _overflows(){return ['prog-list','ready-list'].some(id=>{const l=docume
 const IDLE_ANIM_SRC='/static/idle_anim.html';
 let _idleOn=false;
 // Christmas 2026 (Marcel 25 Dec): the red Merry Christmas clip replaces the idle animation until the end of 25 Dec.
-const XMAS_SRC_L='/static/xmas_2026.mp4', XMAS_SRC_P='/static/xmas_2026_portrait.mp4', XMAS_UNTIL=new Date(2026,11,26,0,0,0).getTime();
+const XMAS_SRC_L='/static/xmas_2026.mp4', XMAS_SRC_P='/static/xmas_2026_portrait.mp4?v=2', XMAS_UNTIL=new Date(2026,11,26,0,0,0).getTime();
 let _idleXmas=false;
 function _xmasNow(){ return Date.now()<XMAS_UNTIL; }
 function _xmasSrc(){ return window.innerHeight>window.innerWidth ? XMAS_SRC_P : XMAS_SRC_L; }   // tall screen = portrait clip
