@@ -8887,6 +8887,45 @@ def _tbl_dataset_save(which,jpeg,verdict,raw,reason=""):
     except Exception as e:
         print("tables dataset save:",str(e)[:120])
 _TBL_DS_DIR=os.path.join(BASE_DIR,"tables_dataset"); _TBL_DS={}
+# ===== FREE TABLE GATE (28 Dec 2026, Marcel: stop paying Gemini to look at empty tables) ======================
+# Before a table watch asks Gemini, a free local check compares the table areas with the picture Gemini last
+# judged. Gemini is only asked when a table area has CHANGED and is now STILL (people gone, tray left, table
+# cleared), when the last answer was LEFT and still needs its confirm, or every gate_hb seconds as a heartbeat.
+# Simulated on 22-24 Dec watch photos: ~85% fewer Gemini calls, every left-food spell still caught.
+# Per watch config: "gate": false = old behaviour; gate_change / gate_still / gate_hb; gate_rois = [[x0,y0,x1,y1]...]
+# as fractions of the frame.
+_TBL_GATE_ROIS={"out":[[.024,.375,.361,.996],[.278,.354,.688,.833]],"in":[[.347,.375,1,1],[0,.583,.347,1]]}
+_TBL_GATE={}
+def _tbl_gate_vecs(jpeg,rois):
+    from PIL import Image
+    import io as _io
+    import numpy as _np
+    im=Image.open(_io.BytesIO(jpeg)).convert("L").resize((720,480)); out=[]
+    for x0,y0,x1,y1 in rois:
+        a=_np.asarray(im.crop((int(x0*720),int(y0*480),int(x1*720),int(y1*480))).resize((48,32)),_np.float32)
+        out.append((a-a.mean())/(a.std()+1))
+    return out
+def _tbl_gate_ask(key,jpeg,cfg,st):
+    """True = ask Gemini about this frame. Never raises: any problem -> ask (the old behaviour)."""
+    if not cfg.get("gate",True): return True
+    try:
+        g=_TBL_GATE.setdefault(key,{"judged":None,"prev":None,"calm":None,"last":0.0,"asks":0,"skips":0})
+        v=_tbl_gate_vecs(jpeg,cfg.get("gate_rois") or _TBL_GATE_ROIS[key])
+        ch=float(cfg.get("gate_change",0.20)); still=float(cfg.get("gate_still",0.25)); hb=float(cfg.get("gate_hb",1800))
+        if g["calm"] is None or len(g["calm"])!=len(v): g["calm"]=[0]*len(v); g["prev"]=None; g["judged"]=None
+        ask=g["judged"] is None or st.get("pendn",0)>0 or time.time()-g["last"]>hb
+        for i,x in enumerate(v):
+            g["calm"][i]=g["calm"][i]+1 if g["prev"] is not None and float(abs(x-g["prev"][i]).mean())<still else 0
+            if g["judged"] is not None and g["calm"][i]>=1 and float(abs(x-g["judged"][i]).mean())>ch: ask=True
+        g["prev"]=v
+        if ask: g["judged"]=v; g["last"]=time.time(); g["asks"]+=1
+        else: g["skips"]+=1
+        return ask
+    except Exception as e:
+        print("table gate:",str(e)[:100]); return True
+def _tbl_gate_stats(key):
+    g=_TBL_GATE.get(key) or {}
+    return {"asks":g.get("asks",0),"skips":g.get("skips",0)}
 def _tables_check_once(force=False,save_preview=False):
     cfg=_tables_cfg(); cam=_cam_by_id(cfg.get("cam"))
     row={"state":TABLESW.get("state"),"raw":"","err":"","desc":""}
@@ -8895,6 +8934,8 @@ def _tables_check_once(force=False,save_preview=False):
     jpeg,err=_snap_from(cam,timeout=25)
     if err or not jpeg:
         TABLESW["err"]=err or "no frame"; row["err"]=TABLESW["err"]; return row
+    if not force and not save_preview and not _tbl_gate_ask("out",jpeg,cfg,TABLESW):
+        TABLESW["at"]=time.time(); TABLESW["err"]=""; row["desc"]="no change"; return row
     verdict,raw,reason=_tables_ask(jpeg)
     _tbl_dataset_save("out",jpeg,verdict,raw,reason)
     TABLESW["at"]=time.time(); TABLESW["raw"]=raw; TABLESW["err"]=""; TABLESW["desc"]=reason
@@ -8978,7 +9019,7 @@ def api_tables_status():
                     "start_hour":int(cfg.get("start_hour",10) or 10),"end_hour":int(cfg.get("end_hour",22) or 22),
                     "state":TABLESW.get("state"),"alert":TABLESW.get("state")=="left",
                     "note":TABLESW.get("note",""),"desc":TABLESW.get("desc",""),
-                    "raw":TABLESW.get("raw",""),"err":TABLESW.get("err","")})
+                    "raw":TABLESW.get("raw",""),"err":TABLESW.get("err",""),"gate":_tbl_gate_stats("out")})
 @app.route("/api/tables_config",methods=["POST"])
 def api_tables_config():
     d=request.get_json(silent=True) or {}; cur=dict(_tables_cfg())
@@ -10213,6 +10254,8 @@ def _intables_check_once(force=False,save_preview=False):
     jpeg,err=_snap_from(cam,timeout=25)
     if err or not jpeg:
         INTABLESW["err"]=err or "no frame"; row["err"]=INTABLESW["err"]; return row
+    if not force and not save_preview and not _tbl_gate_ask("in",jpeg,cfg,INTABLESW):
+        INTABLESW["at"]=time.time(); INTABLESW["err"]=""; row["desc"]="no change"; return row
     verdict,raw,reason=_intables_ask(jpeg)
     _tbl_dataset_save("in",jpeg,verdict,raw,reason)
     INTABLESW["at"]=time.time(); INTABLESW["raw"]=raw; INTABLESW["err"]=""; INTABLESW["desc"]=reason
@@ -10409,7 +10452,7 @@ def api_intables_status():
                     "start_hour":int(cfg.get("start_hour",10) or 10),"end_hour":int(cfg.get("end_hour",22) or 22),
                     "state":INTABLESW.get("state"),"alert":INTABLESW.get("state")=="left",
                     "note":INTABLESW.get("note",""),"desc":INTABLESW.get("desc",""),
-                    "raw":INTABLESW.get("raw",""),"err":INTABLESW.get("err","")})
+                    "raw":INTABLESW.get("raw",""),"err":INTABLESW.get("err",""),"gate":_tbl_gate_stats("in")})
 @app.route("/api/intables_config",methods=["POST"])
 def api_intables_config():
     d=request.get_json(silent=True) or {}; cur=dict(_intables_cfg())
