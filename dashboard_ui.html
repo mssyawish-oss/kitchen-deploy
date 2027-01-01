@@ -2443,6 +2443,9 @@ body.style-v2 .tag{border-radius:999px;padding:3px 10px;}
   body.tr-busy #tr-body,body.tr-busy #tr-sheet .tr-sh{opacity:.55;pointer-events:none;}
   .tr-empty{color:rgba(235,235,245,.45);text-align:center;padding:26px 0;font-size:15px;}
   body.tr-sheet-on #tr-sheet{display:flex;position:fixed;inset:0;z-index:610;background:rgba(0,0,0,.6);align-items:flex-end;}
+  /* the Manager PIN pad (z 200) opened BEHIND Training on the phone, so Assign stations / ticks "did nothing" (Marcel 1 Jan) */
+  body.tr-on #pin-confirm-modal{z-index:650;}
+  body.tr-on #toast{z-index:660!important;}
   #tr-sheet .tr-sh{width:100%;box-sizing:border-box;background:#1c1c1e;border-radius:16px 16px 0 0;padding:18px 16px calc(var(--ph-safe-b) + 8px);max-height:88vh;overflow-y:auto;color:#fff;font-family:var(--font-body);}
   #tr-sheet h3{font-size:17px;font-weight:700;margin:0 0 4px;line-height:1.3;}
   #tr-sheet .tr-shs{font-size:13px;color:rgba(235,235,245,.6);margin:0 0 14px;}
